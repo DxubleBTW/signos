@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppState } from '@shared/state'
 import type { Settings } from '@shared/settings'
 import { useAppState, useAppearance, useSettings } from '../common/hooks'
+import { useInk } from '../common/ink'
 import { LiveRegion } from '../common/LiveRegion'
+import { Pop } from '../common/Pop'
 import { useCoach } from '../common/useHands'
 import { overlayView, type OverlayView } from '../lib/viewModel'
 import { Answers } from './Answers'
@@ -14,6 +16,7 @@ export function OverlayApp() {
   const state = useAppState()
   const settings = useSettings()
   useAppearance(settings)
+  useInk()
 
   if (!state || !settings) {
     return (
@@ -60,7 +63,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
     const active = document.activeElement
     if (active && active !== document.body && active.isConnected) return
     headingRef.current?.focus({ preventScroll: false })
-  }, [state.phase])
+  }, [state.phase, view.heading])
 
   // Esc means No while a question is shown.
   useEffect(() => {
@@ -84,9 +87,10 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
   const words = view.words && <Words words={view.words} editing={editing} onEditingChange={setEditing} offerFeedback={offerFeedback} />
 
   const heading = (
-    <div className="phase-heading">
+    // The key makes a new heading come in with a hop.
+    <div className="phase-heading" key={view.heading} data-solid>
       {view.message && !view.decision && <p className="message">{view.message}</p>}
-      <h2 ref={headingRef} tabIndex={-1} className={view.decision ? 'question' : undefined}>
+      <h2 ref={headingRef} tabIndex={-1} className={view.decision ? 'question' : view.heading.length < 19 ? 'short' : undefined}>
         {view.heading}
       </h2>
       {view.detail && <p className="muted detail">{view.detail}</p>}
@@ -104,7 +108,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
       <header className="bar">
         <h1 className="status">
           <span className="sr-only">SignOS: </span>
-          {view.status}
+          <Pop text={view.status} />
         </h1>
         <div className="bar-buttons">
           <button type="button" onClick={() => void window.signos.updateSettings({ compact: !compact })}>
@@ -160,7 +164,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
                   ))}
                 </ul>
               )}
-            <Answers decision={view.decision} autoRunAt={state.autoRunAt} autoRunSeconds={settings.autoRunSeconds} listening={view.listening} />
+              <Answers decision={view.decision} autoRunAt={state.autoRunAt} autoRunSeconds={settings.autoRunSeconds} thumbs={view.listening && state.source !== 'clip'} />
             </>
           )}
           {view.fix && (

@@ -20,7 +20,7 @@ function WhatItDoes() {
       </p>
       <ul className="spaced">
         <li>Sign reading makes mistakes. Check the words, and click one to change it.</li>
-        <li>Closing a window, pressing Enter and saving always ask first. SignOS never sends an email for you.</li>
+        <li>Typing, pasting, closing a window, pressing Enter and saving always ask first. SignOS never sends an email for you.</li>
         <li>
           While SignOS listens, your camera video goes to Sign-Speak, which reads the signs. Some sentences go to Claude,
           an AI from Anthropic, as words only. You can turn Claude off in settings.
@@ -97,7 +97,7 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
     await window.signos.closePanel()
   }
 
-  const practice = usePractice(settings.cameraId)
+  const practice = usePractice(settings.cameraId, step === 1)
   const last = step === STEPS.length - 1
 
   return (
@@ -111,7 +111,7 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
           <HandMark pose={step === 4 ? (state.phase === 'done' ? 'up' : 'open') : 'rest'} />
         )}
       </div>
-      <div className="onboarding-step">
+      <div className="onboarding-step" key={step}>
         <p className="muted">
           Step {step + 1} of {STEPS.length}
         </p>

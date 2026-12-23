@@ -1,19 +1,23 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 
 /*
- * SignOS base styles. One background, one text color, one gray, one accent.
- * Contrast (checked by hand):
- *   light  text 17.8:1, gray 6.1:1, accent 6.7:1, red 6.5:1 on #FFFFFF
- *   dark   text 16.0:1, gray 8.0:1, accent 8.6:1, red 7.7:1 on #16191B
+ * SignOS base styles. Bubblegum pink, plum ink, a plum gray and one electric blue. The dark theme swaps them around.
+ * --soft is the background with a little of the accent in it, for things to press.
+ * Contrast (worked out):
+ *   light  text 13.2:1, gray 5.7:1, blue 5.7:1, red 5.5:1 on #FFD3EA, and at least 4.5:1 on --soft
+ *   dark   text 15.1:1, gray 8.9:1, pink 8.3:1, red 9.3:1 on #2C0B36
  */
 
 :root {
-  --bg: #ffffff;
-  --fg: #14181b;
-  --gray: #59636b;
-  --accent: #00666b;
-  --on-accent: #ffffff;
-  --danger: #b3261e;
+  --bg: #ffd3ea;
+  --fg: #260a3d;
+  --gray: #644a70;
+  --accent: #2d2bf5;
+  --on-accent: #ffd3ea;
+  --danger: #b00020;
+  --soft: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  /* The darkest of the balls. */
+  --ball: var(--fg);
 
   /* Drawn by the Braille Institute so that letters are hard to mix up. */
   --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
@@ -22,12 +26,16 @@
   --s1: 1rem;
   --s2: 1.25rem;
   --s3: 1.75rem;
-  --s4: 2.5rem;
+  --s4: 2.75rem;
 
-  /* Fast out, soft stop. Motion only answers what the user or SignOS just did. */
+  /* --ease for things that leave or slide. --spring for things that arrive: past the mark, then back. */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --trace: #00666b;
-  --trace-light: #ffffff;
+  --spring: linear(0, 0.058, 0.205, 0.401, 0.612, 0.811, 0.979, 1.105, 1.187, 1.227, 1.232, 1.209, 1.17, 1.122, 1.073, 1.029, 0.993, 0.967, 0.952, 0.946, 0.947, 0.954, 0.964, 0.976, 0.987, 0.997, 1.004, 1.009, 1.012, 1.013, 1.012, 1.01, 1);
+  /* For big things, which should not swing as far. */
+  --settle: linear(0, 0.065, 0.215, 0.396, 0.574, 0.729, 0.852, 0.941, 1.001, 1.035, 1.051, 1.054, 1.05, 1.041, 1.031, 1.022, 1.013, 1.007, 1.003, 1, 0.998, 0.997, 0.997, 0.997, 1);
+  --trace: #2d2bf5;
+  --trace-light: #ffd3ea;
+  --round: 20px;
 
   --gap: 1rem;
   --target: 44px;
@@ -36,23 +44,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #16191b;
-    --fg: #f2f4f5;
-    --gray: #a7b0b6;
-    --accent: #5cc4c6;
-    --on-accent: #16191b;
-    --danger: #ff8a80;
+    --bg: #2c0b36;
+    --fg: #ffe9f5;
+    --gray: #d0b0cd;
+    --accent: #ff8fce;
+    --on-accent: #2c0b36;
+    --danger: #ffa79b;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #16191b;
-  --fg: #f2f4f5;
-  --gray: #a7b0b6;
-  --accent: #5cc4c6;
-  --on-accent: #16191b;
-  --danger: #ff8a80;
+  --bg: #2c0b36;
+  --fg: #ffe9f5;
+  --gray: #d0b0cd;
+  --accent: #ff8fce;
+  --on-accent: #2c0b36;
+  --danger: #ffa79b;
   color-scheme: dark;
 }
 
@@ -97,15 +105,17 @@ figure {
 
 h1 {
   font-size: var(--s3);
-  font-weight: 700;
-  line-height: 1.2;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
 }
 
 h2 {
   text-wrap: balance;
   font-size: var(--s2);
-  font-weight: 700;
-  line-height: 1.25;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 h3 {
@@ -155,56 +165,96 @@ a {
   outline: none;
 }
 
-/* Buttons */
+/*
+ * Buttons. The color spreads from where the pointer comes in (--px and --py, see ink.ts),
+ * a press squashes the button, and letting go lets it spring back.
+ */
 
 button {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   font: inherit;
   font-size: var(--s1);
   font-weight: 700;
   min-height: var(--target);
   min-width: var(--target);
   padding: 0.5rem 1rem;
-  border: 2px solid var(--gray);
-  border-radius: 4px;
-  background: var(--bg);
+  border: 0;
+  border-radius: 16px;
+  background: var(--soft);
   color: var(--fg);
   cursor: pointer;
   text-align: center;
   line-height: 1.25;
-  transition: background-color 120ms, color 120ms, border-color 120ms, transform 120ms var(--ease);
+  transition:
+    color 140ms,
+    background-color 140ms,
+    border-radius 420ms var(--spring),
+    scale 480ms var(--spring),
+    rotate 480ms var(--spring);
 }
 
-button:hover {
-  border-color: var(--fg);
+button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: var(--px, 50%);
+  top: var(--py, 50%);
+  width: 220%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: -50% -50%;
+  scale: 0;
+  transition: scale 380ms var(--ease);
+}
+
+button:hover:not(:disabled) {
+  color: var(--on-accent);
+  border-radius: 24px 14px 22px 16px;
+  scale: 1.02;
+}
+
+button:hover:not(:disabled)::before {
+  scale: 1;
 }
 
 button:active:not(:disabled) {
-  transform: scale(0.97);
+  scale: 1.05 0.88;
+  transition-duration: 140ms, 140ms, 90ms, 90ms, 90ms;
 }
 
 button.primary {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--on-accent);
 }
 
-button.primary:hover {
-  background: var(--bg);
-  color: var(--accent);
+button.primary::before {
+  background: var(--fg);
+}
+
+button.primary:hover:not(:disabled) {
+  color: var(--bg);
 }
 
 button.big {
-  min-height: 64px;
+  min-height: 68px;
   width: 100%;
   font-size: var(--s2);
+  font-weight: 800;
   padding: 0.75rem 1rem;
+  border-radius: 26px;
+}
+
+button.big:hover:not(:disabled) {
+  border-radius: 36px 22px 32px 24px;
 }
 
 /* A button that reads like a link, for small secondary steps. */
 button.link {
   min-width: 0;
-  border-color: transparent;
+  overflow: visible;
   background: transparent;
   padding-left: 0;
   padding-right: 0;
@@ -214,21 +264,33 @@ button.link {
   text-align: left;
 }
 
-button.link:hover {
-  border-color: transparent;
-  text-decoration-thickness: 2px;
+button.link::before {
+  display: none;
+}
+
+button.link:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration-thickness: 3px;
 }
 
 button.danger {
-  border-color: var(--danger);
   color: var(--danger);
+}
+
+button.danger::before {
+  background: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  color: var(--bg);
 }
 
 button:disabled {
   cursor: not-allowed;
   color: var(--gray);
-  border-style: dashed;
-  background: var(--bg);
+  outline: 2px dashed var(--gray);
+  outline-offset: -2px;
+  background: transparent;
   text-decoration: none;
 }
 
@@ -249,11 +311,26 @@ select {
   min-height: var(--target);
   padding: 0.5rem 0.75rem;
   border: 2px solid var(--gray);
-  border-radius: 4px;
+  border-radius: 14px;
   background: var(--bg);
   color: var(--fg);
   width: 100%;
   max-width: 100%;
+  transition: border-color 140ms, border-radius 420ms var(--spring);
+}
+
+:is(input[type='text'], input[type='password'], input[type='number'], input:not([type]), textarea):focus {
+  border-color: var(--accent);
+  border-radius: 20px 14px 18px 14px;
+}
+
+::placeholder {
+  color: var(--gray);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 input:hover,
@@ -264,11 +341,59 @@ select:hover {
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 1.5rem;
-  height: 1.5rem;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
   margin: 0;
   flex: none;
-  accent-color: var(--accent);
+  border: 2px solid var(--gray);
+  border-radius: 9px;
+  background: var(--bg);
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms, scale 480ms var(--spring);
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+/* The mark hops in: a tick, or a dot. */
+input[type='checkbox']::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.85rem;
+  margin-top: -0.2rem;
+  border: solid var(--on-accent);
+  border-width: 0 4px 4px 0;
+  border-radius: 2px;
+  rotate: 45deg;
+  scale: 0;
+  transition: scale 480ms var(--spring);
+}
+
+input[type='radio']::before {
+  content: '';
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--on-accent);
+  scale: 0;
+  transition: scale 480ms var(--spring);
+}
+
+:is(input[type='checkbox'], input[type='radio']):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:is(input[type='checkbox'], input[type='radio']):checked::before {
+  scale: 1;
+}
+
+.choice:active > input {
+  scale: 0.8;
 }
 
 input[aria-invalid='true'],
@@ -353,21 +478,36 @@ hr,
 /* Answers that fill up */
 
 .answer {
-  position: relative;
-  overflow: hidden;
-  min-height: 72px;
+  min-height: 80px;
   font-size: var(--s3);
-  border-width: 3px;
+  font-weight: 800;
+  border-radius: 28px;
+}
+
+.answer:hover:not(:disabled) {
+  border-radius: 40px 24px 36px 26px;
+}
+
+.answer-no:hover:not(:disabled) {
+  border-radius: 24px 38px 26px 40px;
 }
 
 .answer-yes {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.answer-yes::before {
+  background: var(--fg);
+}
+
+.answer-yes:hover:not(:disabled) {
+  color: var(--bg);
 }
 
 .answer-fill {
   position: absolute;
-  inset: -3px;
+  inset: 0;
   display: grid;
   place-items: center;
   background: var(--fg);
@@ -377,19 +517,9 @@ hr,
   animation-fill-mode: both;
 }
 
-.answer-yes .answer-fill {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.answer:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 0.15em;
-}
-
-.answer-yes:hover {
-  border-color: var(--accent);
+/* Swells while a thumb is held. */
+.answer[data-held='true'] {
+  transition-duration: 90ms;
 }
 
 @keyframes fill {
@@ -399,6 +529,32 @@ hr,
   to {
     clip-path: inset(0);
   }
+}
+
+/* Things that arrive */
+
+@keyframes hop-in {
+  from {
+    opacity: 0;
+    scale: 0.7;
+    translate: 0 1rem;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes letter {
+  from {
+    opacity: 0;
+    translate: 0 0.7em;
+    rotate: 14deg;
+  }
+}
+
+.pop > span {
+  display: inline-block;
+  animation: letter 460ms var(--spring) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -417,13 +573,35 @@ hr,
     outline-color: Highlight;
   }
 
-  button.primary {
-    border-color: ButtonText;
+  button {
+    border: 2px solid ButtonText;
+  }
+
+  button.link {
+    border: 0;
+  }
+
+  button::before {
+    display: none;
   }
 
   button:disabled {
     color: GrayText;
     border-color: GrayText;
+  }
+
+  :is(input[type='checkbox'], input[type='radio']):checked {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  input[type='checkbox']::before {
+    border-color: HighlightText;
+  }
+
+  input[type='radio']::before {
+    background: HighlightText;
   }
 
   .error,

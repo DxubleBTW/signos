@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PanelPage, Result } from '@shared/api'
 import type { Settings } from '@shared/settings'
 import { useAppState, useAppearance, useSettings } from '../common/hooks'
+import { useInk } from '../common/ink'
 import { HistoryPage } from './HistoryPage'
 import { OnboardingPage } from './OnboardingPage'
 import { SettingsPage } from './SettingsPage'
@@ -40,6 +41,7 @@ export function PanelApp() {
   const firstRender = useRef(true)
   const [saveNote, setSaveNote] = useState<Result | null>(null)
   useAppearance(settings)
+  useInk()
 
   const label = PAGES.find((p) => p.id === page)?.label ?? 'Settings'
 
@@ -76,7 +78,7 @@ export function PanelApp() {
           </ul>
         </nav>
       </header>
-      <main className="panel-main" data-page={page}>
+      <main className="panel-main" key={page} data-page={page}>
         <h1 ref={headingRef} tabIndex={-1} className={page === 'onboarding' ? 'sr-only' : undefined}>
           {label}
         </h1>

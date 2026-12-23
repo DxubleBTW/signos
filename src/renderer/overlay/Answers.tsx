@@ -8,11 +8,12 @@ interface Props {
   decision: DecisionView
   autoRunAt: number | null
   autoRunSeconds: number
-  listening: boolean
+  /** A thumb can answer. Off while a test clip plays: the hands in it are not the user's. */
+  thumbs: boolean
 }
 
-export function Answers({ decision, autoRunAt, autoRunSeconds, listening }: Props) {
-  const held = useThumb(listening, decision.question, (answer) => void (answer === 'up' ? window.signos.confirm() : window.signos.cancel()))
+export function Answers({ decision, autoRunAt, autoRunSeconds, thumbs }: Props) {
+  const held = useThumb(thumbs, decision.question, (answer) => void (answer === 'up' ? window.signos.confirm() : window.signos.cancel()))
   const now = useNow(autoRunAt !== null)
   const left = countdown(autoRunAt, now, autoRunSeconds)
 
@@ -54,7 +55,7 @@ export function Answers({ decision, autoRunAt, autoRunSeconds, listening }: Prop
           <p>{decision.kind === 'confirm' ? 'This only runs if you answer Yes.' : 'It waits for your answer.'}</p>
         )}
       </div>
-      <p className="muted answers-ways">{listening ? 'Or hold a thumb up or down, or sign the answer.' : 'Press Esc for No.'}</p>
+      <p className="muted answers-ways">{thumbs ? 'Or hold a thumb up or down, or sign the answer.' : 'Press Esc for No.'}</p>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { onHands, watchHands } from '@realtime/hands'
 import { HandMark } from '../common/HandMark'
 import { HandTrace } from '../common/HandTrace'
+import { PictureEdge } from '../common/PictureEdge'
 import { createPractice, type Practice as Progress } from '../lib/practice'
 import { cameraProblem } from './Camera'
 
@@ -24,7 +25,7 @@ function brightness(video: HTMLVideoElement, ctx: CanvasRenderingContext2D): num
 }
 
 /** Turns the camera on for hand tracking on this PC only. Nothing is sent. */
-export function usePractice(cameraId: string | null) {
+export function usePractice(cameraId: string | null, open: boolean) {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const [status, setStatus] = useState<'off' | 'starting' | 'on' | 'failed'>('off')
@@ -32,23 +33,35 @@ export function usePractice(cameraId: string | null) {
   const [progress, setProgress] = useState(START)
   const [dark, setDark] = useState(false)
 
-  const stop = () => {
-    stream.current?.getTracks().forEach((t) => t.stop())
-    stream.current = null
-  }
-  useEffect(() => stop, [])
+  /** Counts the times the camera was turned on or off, so a camera that answers late is turned off again. */
+  const turn = useRef(0)
+
+  // The camera is only on while this step is open.
+  useEffect(() => {
+    if (!open) return
+    return () => {
+      turn.current++
+      stream.current?.getTracks().forEach((t) => t.stop())
+      stream.current = null
+      setStatus('off')
+    }
+  }, [open])
 
   const start = async () => {
     setStatus('starting')
     setProblem(null)
+    const mine = ++turn.current
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({
+      const got = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480, ...(cameraId ? { deviceId: { exact: cameraId } } : {}) },
         audio: false
       })
+      if (mine !== turn.current) return got.getTracks().forEach((t) => t.stop())
+      stream.current = got
       setProgress(START)
       setStatus('on')
     } catch (err) {
+      if (mine !== turn.current) return
       setStatus('failed')
       setProblem(cameraProblem(err))
     }
@@ -87,12 +100,15 @@ export function PracticeStage({ practice: { video, status, progress } }: { pract
   if (status !== 'on') return <HandMark pose={status === 'starting' ? 'drum' : 'open'} />
   if (progress.task === 'done') return <HandMark pose="up" />
   return (
-    <div className="practice-picture">
+    <>
+    <PictureEdge mood="sign" mirrored beat={progress.corners.filter(Boolean).length + (progress.task === 'open' ? 0 : 1)} />
+    <div className="practice-picture" data-main>
       <video ref={video} muted playsInline aria-label="Your camera" />
       {progress.task === 'corners' &&
         progress.corners.map((done, i) => <span key={i} className={`corner ${CORNER_NAMES[i]}`} data-done={done} aria-hidden="true" />)}
       <HandTrace ink />
     </div>
+    </>
   )
 }
 
