@@ -31,6 +31,11 @@ it('refuses an action that is not on the list, whatever the server says', async 
   answers = [Response.json({ action: { type: 'run_command', command: 'format c:' } })]
   await expect(client().interpret('x')).rejects.toMatchObject({ code: 'upstream_error' })
 })
+it('ends a call by its id', async () => {
+  answers = [Response.json({ ok: true })]
+  await client().endCall('call_1')
+  expect(requests[0]).toMatchObject({ url: 'https://signos.test/v1/calls/end', init: { method: 'POST', body: '{"callId":"call_1"}' } })
+})
 it('keeps the message of a refusal', async () => {
   answers = [Response.json({ error: { code: 'daily_limit', message: 'Limit reached.' } }, { status: 429 })]
   await expect(client().session({ handsFree: true, avatar: null })).rejects.toMatchObject({ code: 'daily_limit', message: 'Limit reached.' })

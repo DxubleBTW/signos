@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { serveClip, servePage } from './pages'
+import { clipProblem, serveClip, servePage } from './pages'
 
 let dir: string
 beforeAll(async () => {
@@ -28,6 +28,14 @@ it('serves only video as a clip', async () => {
   expect((await serveClip(join(dir, 'a.mp4'))).status).toBe(200)
   expect((await serveClip(join(dir, 'secret.html'))).status).toBe(404)
   expect((await serveClip(null)).status).toBe(404)
+})
+it('refuses a clip that is too large, and says so', async () => {
+  const clip = join(dir, 'a.mp4')
+  expect(await clipProblem(clip)).toBeNull()
+  await writeFile(clip, 'four')
+  expect(await clipProblem(clip, 4)).toBeNull()
+  expect(await clipProblem(clip, 3)).toBe('That video is larger than 200 MB. Pick a shorter one.')
+  expect(await clipProblem(join(dir, 'gone.mp4'))).toMatch(/could not be opened/)
 })
 it('serves the hand tracking files, which the policy lets run', async () => {
   const wasm = await servePage(join(dir, 'pages'), 'signos://app/hands.wasm')
