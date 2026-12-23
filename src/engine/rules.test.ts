@@ -92,6 +92,19 @@ describe('interpretWithRules', () => {
     expect(action(sentence)).toBeNull()
   })
 
+  it.each(['Set volume to -90', 'Set the volume to \u221290', 'Set the volume to ninety nine or lower', 'Set the volume to twenty five or so'])(
+    'does not read a level out of: %s',
+    (sentence) => expect(action(sentence)).toBeNull()
+  )
+
+  it('still reads a level written with a hyphen', () => {
+    expect(action('Set the volume to twenty-five')).toEqual({ type: 'set_volume', level: 25 })
+  })
+
+  it('a minus inside a name is fine', () => {
+    expect(action('Open the file budget - 2026.xlsx')).toEqual({ type: 'open_file', name: 'budget - 2026.xlsx' })
+  })
+
   it('an empty sentence is unclear', () => {
     expect(interpretWithRules('  . ')).toEqual({ kind: 'unclear', reason: 'empty' })
   })

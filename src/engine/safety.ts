@@ -3,10 +3,15 @@ import type { Action, InterpretedBy } from '@shared/actions'
 /** Window titles where typed text could become a command. */
 const COMMAND_WINDOWS =
   /powershell|command prompt|\bcmd(?:\.exe)?\b|\bterminal\b|^run$|\bbash\b|\bzsh\b|mingw|\bwsl\b|ubuntu|debian|\bssh\b|putty|registry editor|^[^\s@]+@[^\s:]+:/i
+/** The same by program name, because titles depend on the Windows language and can be changed by what runs inside. */
+const COMMAND_PROGRAMS =
+  /^(?:powershell(?:_ise)?|pwsh|cmd|windowsterminal|wt|conhost|openconsole|mintty|git-bash|bash|wsl|ubuntu\w*|debian|putty|kitty|plink|regedit|alacritty|wezterm-gui|conemu(?:64)?|hyper|tabby|mobaxterm|securecrt)$/i
 
 export interface SafetyContext {
   by: InterpretedBy
   targetWindow: string | null
+  /** Program name of that window without the ending, for example "notepad". */
+  program?: string | null
 }
 
 export interface Assessment {
@@ -25,7 +30,8 @@ export function assess(action: Action, ctx: SafetyContext): Assessment {
   if (action.type === 'type_text' || (action.type === 'press_key' && action.key === 'paste')) {
     const target = ctx.targetWindow?.trim()
     if (!target) warnings.push('SignOS cannot tell which window this will go to.')
-    else if (COMMAND_WINDOWS.test(target)) warnings.push('This window runs commands. Check the text first.')
+    else if (COMMAND_WINDOWS.test(target) || COMMAND_PROGRAMS.test(ctx.program ?? '')) warnings.push('This window runs commands. Check the text first.')
+    warnings.push('If text is selected there, this replaces it.')
   }
 
   if (ctx.by === 'claude') warnings.push('This is a best guess from your sentence. Check that it is what you meant.')

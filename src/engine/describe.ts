@@ -45,6 +45,27 @@ function title(a: Action, targetWindow: string | null): string {
   }
 }
 
+export interface Detail {
+  label: string
+  text: string
+}
+
+/** The complete text that will be typed, searched or put in an email. Empty when the title already shows all of it. */
+export function detailsOf(action: Action): Detail[] {
+  const parts: [string, string | undefined][] =
+    action.type === 'type_text'
+      ? [['Text', action.text]]
+      : action.type === 'web_search'
+        ? [['Search', action.query]]
+        : action.type === 'draft_email'
+          ? [['To', action.to], ['Subject', action.subject], ['Message', action.body]]
+          : []
+  const given = parts.flatMap(([label, text]) => (text ? [{ label, text }] : []))
+  const shown = title(action, null)
+  // A subject and a message are never in the title, whatever their words are.
+  return given.length > 1 || given.some((d) => d.label === 'Subject' || d.label === 'Message' || !shown.includes(d.text)) ? given : []
+}
+
 export function describeAction(action: Action, targetWindow: string | null): { title: string; question: string } {
   const t = title(action, targetWindow)
   return { title: t, question: `${t}?` }

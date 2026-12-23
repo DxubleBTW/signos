@@ -9,7 +9,9 @@ describe('assess', () => {
     { type: 'close_window' },
     { type: 'close_window', target: 'Word' },
     { type: 'press_key', key: 'enter' },
-    { type: 'press_key', key: 'save' }
+    { type: 'press_key', key: 'save' },
+    { type: 'type_text', text: 'hi' },
+    { type: 'press_key', key: 'paste' }
   ])('needs Yes: %o', (action) => {
     const r = assess(action, ctx)
     expect(r.needsYes).toBe(true)
@@ -19,12 +21,11 @@ describe('assess', () => {
   it.each<Action>([
     { type: 'open_app', app: 'Chrome' },
     { type: 'web_search', query: 'cats' },
-    { type: 'type_text', text: 'hi' },
     { type: 'switch_window', target: 'Word' },
     { type: 'volume', change: 'up' },
     { type: 'open_file', name: 'cv' },
     { type: 'draft_email', to: 'Sam' },
-    ...KEY_COMMANDS.filter((k) => k !== 'enter' && k !== 'save').map((key) => ({ type: 'press_key' as const, key }))
+    ...KEY_COMMANDS.filter((k) => k !== 'enter' && k !== 'save' && k !== 'paste').map((key) => ({ type: 'press_key' as const, key }))
   ])('is ordinary: %o', (action) => {
     expect(assess(action, ctx)).toEqual({ needsYes: false, warnings: [] })
   })
@@ -53,7 +54,18 @@ describe('assess', () => {
     expect(assess({ type: 'press_key', key: 'paste' }, { by: 'rules', targetWindow }).needsYes).toBe(true)
   })
 
-  it('a document that only mentions running is ordinary', () => {
-    expect(assess({ type: 'type_text', text: 'x' }, { by: 'rules', targetWindow: 'Running plan - Word' }).needsYes).toBe(false)
+  it('a document that only mentions running gets the one ordinary warning', () => {
+    expect(assess({ type: 'type_text', text: 'x' }, { by: 'rules', targetWindow: 'Running plan - Word', program: 'WINWORD' })).toEqual({
+      needsYes: true,
+      warnings: ['If text is selected there, this replaces it.']
+    })
   })
+
+  it.each(['powershell', 'powershell_ise', 'pwsh', 'cmd', 'WindowsTerminal', 'wt', 'conhost', 'OpenConsole', 'mintty', 'putty', 'regedit', 'PWSH'])(
+    'knows a command window by its program, whatever its title says: %s',
+    (program) => {
+      const { warnings } = assess({ type: 'type_text', text: 'dir' }, { by: 'rules', targetWindow: 'Eingabeaufforderung', program })
+      expect(warnings[0]).toMatch(/runs commands/)
+    }
+  )
 })

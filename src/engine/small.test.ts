@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Action } from '@shared/actions'
 import { readAnswer } from './answers'
-import { describeAction } from './describe'
+import { describeAction, detailsOf } from './describe'
 import { interpret } from './interpret'
 import { bestMatch } from './match'
 import { matchShortcut } from './shortcuts'
@@ -10,7 +10,7 @@ import { siteUrl } from './sites'
 describe('readAnswer', () => {
   it.each(['Yes.', 'yes please', 'Yeah', 'OK', 'Do it.', 'Yes, do it', 'Correct'])('yes: %s', (s) => expect(readAnswer(s)).toBe(true))
   it.each(['No.', 'no thanks', 'Cancel', 'Nope', 'Stop', "Don't do it", 'Wrong'])('no: %s', (s) => expect(readAnswer(s)).toBe(false))
-  it.each(['yes but not that one', 'no problem', 'I know', 'yesterday', 'Open Chrome', '', 'okay open Word'])('neither: %s', (s) =>
+  it.each(['yes but not that one', 'no problem', 'I know', 'yesterday', 'Open Chrome', '', 'okay open Word', '"yes"', '\u201cYes.\u201d', "'yes'", '\u00abyes\u00bb', 'Yes\uff1f', 'yes\u061f', '"no"'])('neither: %s', (s) =>
     expect(readAnswer(s)).toBeNull()
   )
 })
@@ -64,6 +64,29 @@ describe('describeAction', () => {
     expect(describeAction({ type: 'close_window', target: 'Notepad' }, null)).toEqual({ title: 'Close Notepad', question: 'Close Notepad?' })
     expect(describeAction({ type: 'close_window' }, 'Untitled - Notepad').title).toBe('Close Untitled - Notepad')
     expect(describeAction({ type: 'draft_email', to: 'Sam' }, null).title).toBe('Start an email to Sam')
+  })
+})
+
+describe('detailsOf', () => {
+  const long = 'a '.repeat(40).trim()
+  it('gives the whole text when the title cuts it off', () => {
+    expect(detailsOf({ type: 'type_text', text: long })).toEqual([{ label: 'Text', text: long }])
+    expect(detailsOf({ type: 'web_search', query: long })).toEqual([{ label: 'Search', text: long }])
+  })
+  it('gives nothing when the title already shows all of it', () => {
+    expect(detailsOf({ type: 'type_text', text: 'hello' })).toEqual([])
+    expect(detailsOf({ type: 'web_search', query: 'cats' })).toEqual([])
+    expect(detailsOf({ type: 'draft_email', to: 'Sam' })).toEqual([])
+    expect(detailsOf({ type: 'draft_email' })).toEqual([])
+    expect(detailsOf({ type: 'open_app', app: 'Word' })).toEqual([])
+  })
+  it('lists every part of an email', () => {
+    expect(detailsOf({ type: 'draft_email', to: 'Sam', subject: 'Hi', body: 'a\nb' })).toEqual([
+      { label: 'To', text: 'Sam' },
+      { label: 'Subject', text: 'Hi' },
+      { label: 'Message', text: 'a\nb' }
+    ])
+    expect(detailsOf({ type: 'draft_email', to: long })).toEqual([{ label: 'To', text: long }])
   })
 })
 

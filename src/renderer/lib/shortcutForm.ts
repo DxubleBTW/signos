@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { Action, ActionType, KeyCommand } from '@shared/actions'
 import { ShortcutSchema, type Shortcut } from '@shared/settings'
+import { plain } from '@engine/text'
 
 /** Every field the shortcut editor can show. Only the ones for the chosen action type are used. */
 export interface ShortcutForm {
@@ -153,14 +154,8 @@ export function formToAction(form: ShortcutForm): Record<string, unknown> {
   }
 }
 
-/** Lower case, no punctuation, single spaces. Close to how the engine matches phrases. */
-export function normalizePhrase(phrase: string): string {
-  return phrase
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+/** The same way the engine matches phrases, so two shortcuts can never answer to the same words. */
+export const normalizePhrase = plain
 
 export type FieldErrors = Partial<Record<FormField, string>>
 
