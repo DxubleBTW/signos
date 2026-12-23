@@ -107,7 +107,7 @@ export function Commands({ onSign }: { onSign: (s: string) => void }) {
   )
 }
 
-const READ_RIGHT = ['Open Notepad', 'Turn the volume up', 'Close Notepad', 'Don’t close Notepad', 'Write thank you']
+const READ_RIGHT = ['Open Notepad', 'Turn the volume up', 'Close Notepad', 'My sister is visiting next week']
 
 export function Mistakes() {
   const ref = useSeen<HTMLDivElement>()
@@ -119,12 +119,12 @@ export function Mistakes() {
             Sign reading makes mistakes, so SignOS asks first
           </Heading>
           <Text as="p" type="large" color="secondary">
-            On December 23, 2026, we played 10 synthetic clips to the live service. It read 5 right and 5 wrong. That is why you always see your words and the question before anything runs.
+            On December 23, 2026, we played 10 synthetic clips to the live service, twice. It read 10 of the 20 right. That is why you always see your words and the question before anything runs.
           </Text>
         </div>
         <div ref={ref} className="readings">
           <div className="reading-list">
-            <Heading level={3}>5 clips read right</Heading>
+            <Heading level={3}>Right both times</Heading>
             <ul>
               {READ_RIGHT.map((s, i) => (
                 <li key={s} style={{ '--i': i } as React.CSSProperties}>
@@ -132,16 +132,17 @@ export function Mistakes() {
                 </li>
               ))}
             </ul>
+            <Text as="p">“Search for the weather in Boston” and “Don’t close Notepad” were right once. The other four clips were wrong both times.</Text>
           </div>
           <div className="reading-list">
-            <Heading level={3}>The 5 it got wrong</Heading>
+            <Heading level={3}>The 10 it got wrong</Heading>
             <Text as="p">
-              One clip signed “Open the calculator”. SignOS read “Open the notepad” and asked “Open Notepad?” first. That is the moment to say no.
+              One clip signed “Search for the weather in Boston”. SignOS read “Look for snow in Boston” and asked before it searched. That is the moment to say no.
             </Text>
             <div className="misread-bar" aria-hidden="true">
-              <Bar picture thumbs clip={null} view={{ kind: 'question', words: 'open the notepad', question: 'Open Notepad?', warnings: [], left: WAIT_SECONDS, sure: false, yes: yesWords({ type: 'open_app', app: 'notepad' }) }} />
+              <Bar picture thumbs clip={null} view={{ kind: 'question', words: 'look for snow in Boston', question: 'Search the web for "snow in Boston"?', warnings: [], left: WAIT_SECONDS, sure: false, yes: yesWords({ type: 'web_search', query: 'snow in Boston' }) }} />
             </div>
-            <Text as="p">The other four wrong readings ran nothing.</Text>
+            <Text as="p">The other nine ran nothing.</Text>
           </div>
         </div>
         <div className="two">

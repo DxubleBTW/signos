@@ -16,8 +16,8 @@ const CLIP = clipFor('Close Notepad')
 const WORDS = ['close', 'notepad']
 const STEPS = [
   ['Sign to your webcam', 'The bar waits at the bottom of the screen. Your own window stays where it was. The orange line follows your hand, so you can see that SignOS sees you.'],
-  ['Your words show up while you sign', 'Put your hands down and the sentence is done. The final words came 1.5 seconds later. That is the median of 6 synthetic clips on a home connection.'],
-  ['It asks before it closes anything', 'The bar grows into a card with one question. An avatar starts to sign the question about 0.6 seconds later. That is a median too.'],
+  ['Your words show up while you sign', 'Put your hands down and the sentence is done. The final words came 2 seconds later. That is the median of 15 synthetic clips on a home connection.'],
+  ['It asks before it closes anything', 'The bar grows into a card with one question. An avatar starts to sign the question about 2.5 seconds later. That is the median of 6.'],
   ['Hold a thumb up for one second', 'You can also sign yes or no, press the button, or use the keyboard. A thumb down means no, and then nothing runs.'],
   ['The window closes', 'The bar tells you what it did and gets out of the way.']
 ] as const
