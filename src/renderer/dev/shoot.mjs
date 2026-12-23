@@ -46,14 +46,15 @@ async function shoot(job) {
   try {
     win.webContents.setFrameRate(30)
     const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'light', size: job.size ?? 'normal', still: '1' })
+    await win.loadURL(`${BASE}?${q}`)
     if (job.forced) {
       win.webContents.debugger.attach('1.3')
       await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
         features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-color-scheme', value: 'dark' }]
       })
     }
-    await win.loadURL(`${BASE}?${q}`)
-    if (job.zoom) win.webContents.setZoomFactor(job.zoom)
+    // Chromium keeps zoom per host, so set it on every shot.
+    win.webContents.setZoomFactor(job.zoom ?? 1)
     await new Promise((r) => setTimeout(r, 900))
     if (job.full) {
       const height = await win.webContents.executeJavaScript('document.documentElement.scrollHeight')
@@ -72,11 +73,13 @@ app.whenReady().then(async () => {
   mkdirSync(outDir, { recursive: true })
   for (const job of jobs.filter((j) => j.name.includes(filter))) {
     // The dev server may reload once while it prepares dependencies, so try twice.
+    const once = () =>
+      Promise.race([shoot(job), new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 20000))])
     try {
-      await shoot(job)
+      await once()
     } catch {
       await new Promise((r) => setTimeout(r, 1500))
-      await shoot(job).catch((err) => console.error('failed', job.name, err.message))
+      await once().catch((err) => console.error('failed', job.name, err.message))
     }
   }
   app.quit()

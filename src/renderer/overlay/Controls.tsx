@@ -58,7 +58,8 @@ export function Controls({ view, canUndo }: Props) {
   }
 
   const showSentence = view.sentenceButton && !view.sentenceButtonMain
-  const showStart = view.showStart && view.phase !== 'idle'
+  // In idle, and when the fix is "Try again", the big button above already starts listening.
+  const showStart = view.showStart && view.phase !== 'idle' && view.fix?.kind !== 'retry'
   const anyButton = showSentence || showStart || view.showStop || canUndo
 
   return (

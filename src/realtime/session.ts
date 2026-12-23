@@ -10,6 +10,8 @@ const ANSWER_TIMEOUT_MS = 20_000
 const DROP_TIMEOUT_MS = 6_000
 /** Sign-Speak refuses a request with more than 64. A PC with several network adapters finds more than that. */
 const MAX_CANDIDATES = 50
+const START_KBPS = 1500
+const MAX_BITRATE = 2_500_000
 
 export interface VideoSource {
   stream: MediaStream
@@ -65,6 +67,26 @@ function readSegments(raw: unknown): Segment[] {
   return raw.flatMap((s: Partial<Segment> | null) =>
     typeof s?.id === 'string' && typeof s.text === 'string' ? [{ id: s.id, text: s.text, start: Number(s.start) || 0, end: Number(s.end) || 0 }] : []
   )
+}
+
+/**
+ * Chromium starts video at 300 kbps and works up from there, so the first signs of a call would be blurry.
+ * This asks it to start higher. It still slows down on a weak connection.
+ */
+export function sharpFromTheStart(answer: string): string {
+  const [head, ...sections] = answer.split(/(?=^m=)/m)
+  const start = `x-google-start-bitrate=${START_KBPS}`
+  return [
+    head,
+    ...sections.map((section) => {
+      if (!section.startsWith('m=video')) return section
+      for (const [line, type] of [...section.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000\r\n/gm)]) {
+        const fmtp = new RegExp(`^(a=fmtp:${type} [^\\r\\n]*)`, 'm')
+        section = fmtp.test(section) ? section.replace(fmtp, `$1;${start}`) : section.replace(line, `${line}a=fmtp:${type} ${start}\r\n`)
+      }
+      return section
+    })
+  ].join('')
 }
 
 /** Sentences marked by hand, or by the clip itself, share this with the recorder. */
@@ -247,7 +269,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       }
       // Sign-Speak reads audio from the first section and video from the second. No sound is sent.
       pc.addTransceiver('audio')
-      pc.addTransceiver(source.stream.getVideoTracks()[0]!, { streams: [source.stream] })
+      const { sender } = pc.addTransceiver(source.stream.getVideoTracks()[0]!, { streams: [source.stream] })
       await pc.setLocalDescription(await pc.createOffer())
       if (!open) return
 
@@ -262,7 +284,10 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       if (!open) return hangUp()
       clearTimeout(answerTimer)
       emit({ type: 'call_opened', callId })
-      await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() })
+      await pc.setRemoteDescription({ type: 'answer', sdp: sharpFromTheStart(await res.text()) })
+      const quality = sender.getParameters()
+      for (const encoding of quality.encodings) encoding.maxBitrate = MAX_BITRATE
+      await sender.setParameters(quality).catch(() => undefined)
       trickle()
     } catch {
       fail('connect_failed')

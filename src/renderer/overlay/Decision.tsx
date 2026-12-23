@@ -20,14 +20,20 @@ function Countdown({ autoRunAt, autoRunSeconds }: { autoRunAt: number | null; au
       <div className="countdown-bar" aria-hidden="true">
         <div className="countdown-fill" style={{ width: `${Math.round(c.fraction * 100)}%` }} />
       </div>
-      <div className="row">
-        <button type="button" onClick={() => void window.signos.holdAutoRun()}>
-          Stop the timer
-        </button>
-        <button type="button" className="link" onClick={() => void window.signos.openPanel('settings')}>
-          Change the wait time
-        </button>
-      </div>
+    </div>
+  )
+}
+
+/** Under Yes and No, so the answers stay in view in a small window. */
+function TimerControls() {
+  return (
+    <div className="row">
+      <button type="button" onClick={() => void window.signos.holdAutoRun()}>
+        Stop the timer
+      </button>
+      <button type="button" className="link" onClick={() => void window.signos.openPanel('settings')}>
+        Change the wait time
+      </button>
     </div>
   )
 }
@@ -82,6 +88,7 @@ export function Decision({ decision, message, autoRunAt, autoRunSeconds, editing
               {decision.noLabel}
             </button>
           </div>
+          {decision.kind === 'review' && autoRunAt !== null && <TimerControls />}
           <p className="muted">{listening ? 'You can also sign yes or no. Esc means No.' : 'Esc means No.'}</p>
         </>
       )}

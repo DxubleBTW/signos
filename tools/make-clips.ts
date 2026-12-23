@@ -22,7 +22,16 @@ const CLIPS = [
   { id: 'search-weather', text: 'Search for the weather in Boston.' },
   { id: 'not-a-command', text: 'My sister is visiting next week.' },
   { id: 'yes', text: 'Yes.' },
-  { id: 'no', text: 'No.' }
+  { id: 'no', text: 'No.' },
+  { id: 'close-window', text: 'Close the window.' },
+  { id: 'type-hello', text: 'Type hello.' },
+  { id: 'write-thanks', text: 'Write thank you for your help.' },
+  { id: 'no-cancel', text: 'No, cancel.' },
+  { id: 'yes-please', text: 'Yes, please.' },
+  { id: 'undo', text: 'Undo that.' },
+  { id: 'email-sam', text: 'Write an email to Sam.' },
+  { id: 'switch-chrome', text: 'Switch to Chrome.' },
+  { id: 'open-calculator', text: 'Open the calculator.' }
 ]
 
 /** The label sits on its own strip, so it never covers the hands. A short still goes on each end. */

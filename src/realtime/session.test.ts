@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { MediaCommand, MediaEvent } from '@shared/media'
-import { startMedia, type MediaEnv, type VideoSource } from './session'
+import { sharpFromTheStart, startMedia, type MediaEnv, type VideoSource } from './session'
 
 const API = 'https://api.sign-speak.com/v1/realtime/calls'
 type Sent = { type: string; event_id: string; text?: string }
@@ -34,8 +34,15 @@ class FakePeer {
     this.order.push(`channel ${name}`)
     return this.channel
   }
+  bitrate: number | undefined
   addTransceiver(t: unknown) {
     this.order.push(typeof t === 'string' ? t : 'camera')
+    return {
+      sender: {
+        getParameters: () => ({ encodings: [{}] }),
+        setParameters: async (p: { encodings: { maxBitrate?: number }[] }) => void (this.bitrate = p.encodings[0]!.maxBitrate)
+      }
+    }
   }
   getTransceivers() {
     return [
@@ -164,6 +171,19 @@ describe('opening a call', () => {
     await vi.advanceTimersByTimeAsync(20_001)
     expect(events).toContainEqual({ type: 'error', code: 'connect_failed', fatal: true })
   })
+})
+
+it('asks for a sharp picture from the first second', async () => {
+  command(connect)
+  await settle()
+  expect(FakePeer.last.bitrate).toBe(2_500_000)
+  const answer = ['v=0', 'm=audio 9 X 111', 'a=rtpmap:111 opus/48000/2', 'a=fmtp:111 minptime=10', 'm=video 9 X 96 97 98', 'a=rtpmap:96 VP8/90000', 'a=rtpmap:97 rtx/90000', 'a=fmtp:97 apt=96', 'a=rtpmap:98 H264/90000', 'a=fmtp:98 packetization-mode=1', ''].join('\r\n')
+  const out = sharpFromTheStart(answer).split('\r\n')
+  expect(out).toContain('a=fmtp:96 x-google-start-bitrate=1500')
+  expect(out).toContain('a=fmtp:98 packetization-mode=1;x-google-start-bitrate=1500')
+  expect(out).toContain('a=fmtp:97 apt=96')
+  expect(out).toContain('a=fmtp:111 minptime=10')
+  expect(out.at(-1)).toBe('')
 })
 
 describe('during a call', () => {

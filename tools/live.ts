@@ -24,6 +24,7 @@ try {
     await overlay.run(`(() => { const real = window.fetch; window.trace = []; window.fetch = async (u, i) => { const r = await real(u, i); if (String(u).includes('realtime')) { const e = { at: Math.round(performance.now()), method: i?.method, status: r.status, body: i?.method === 'PATCH' ? i.body : undefined, answer: r.status >= 400 ? await r.clone().text() : undefined }; window.trace.push(e) } return r } })()`)
   await overlay.run(`
     window.log = []; window.t0 = performance.now()
+    window.signosMediaLog = []
     window.signos.onState((s) => window.log.push({ t: Math.round(performance.now() - window.t0), phase: s.phase, words: s.transcript?.text ?? null, final: s.transcript?.final, title: s.action?.title ?? null, avatar: s.avatarSigning, message: s.message, mode: s.mode }))
     window.signos.updateSettings({ autoRunSeconds: 0, onboardingDone: true })`)
   const ok = await overlay.run<{ ok: boolean; message: string }>(`window.signos.setAccessCode(${JSON.stringify(code)})`)
@@ -36,9 +37,12 @@ try {
       const log = await overlay.run<any[]>('window.log')
       for (const e of log.slice(last)) console.log(clip.padEnd(15), JSON.stringify(e))
       last = log.length
-      const now = log.at(-1)
-      const settled = now && ['review', 'confirm', 'unclear', 'failed'].includes(now.phase)
-      if (settled && performance.now() && (now.phase === 'unclear' || now.phase === 'failed' || log.some((e) => e.avatar))) break
+      const started = log.findIndex((e) => e.phase === 'signing')
+      const after = started < 0 ? [] : log.slice(started)
+      const end = after.at(-1)
+      if (log.at(-1)?.phase === 'failed') break
+      if (end && ['ready', 'unclear'].includes(end.phase)) break
+      if (end && ['review', 'confirm'].includes(end.phase) && after.some((e) => e.avatar)) break
     }
     await sleep(2500)
     await overlay.shot(`live-${clip}`)

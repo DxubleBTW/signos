@@ -149,7 +149,7 @@ function main(): void {
 
   function openPanel(page: PanelPage): void {
     if (panel && !panel.isDestroyed()) {
-      void panel.loadURL(`${ORIGIN}/panel.html?page=${page}`)
+      void panel.loadURL(`${ORIGIN}/panel.html#${page}`)
       if (panel.isMinimized()) panel.restore()
       panel.focus()
       return
@@ -167,7 +167,7 @@ function main(): void {
     secure(panel)
     panel.once('ready-to-show', () => panel?.show())
     panel.on('closed', () => (panel = null))
-    void panel.loadURL(`${ORIGIN}/panel.html?page=${page}`)
+    void panel.loadURL(`${ORIGIN}/panel.html#${page}`)
   }
 
   function toggle(): void {

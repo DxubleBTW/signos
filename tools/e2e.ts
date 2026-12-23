@@ -147,7 +147,7 @@ try {
 
   for (const p of ['settings', 'shortcuts', 'history']) {
     await overlay.run(`window.signos.openPanel('${p}')`)
-    const pg = await page(`page=${p}`)
+    const pg = await page(`panel.html#${p}`)
     await sleep(700)
     await pg.shot(`11-${p}`)
     check(`no errors in ${p}`, pg.errors.length === 0, pg.errors)
