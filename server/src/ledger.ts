@@ -14,6 +14,8 @@ interface OpenSession {
   label: string
   credits: number
   until: number
+  /** The call that uses it. Null until the app reports one. */
+  call?: string | null
 }
 interface TrackedCall {
   label: string
@@ -99,27 +101,41 @@ export class Ledger {
     return this.store.get<Record<string, TrackedCall>>('tracked') ?? {}
   }
 
-  /** Holds credit for a session until its call ends or its time is over. False if that would pass what is left. */
-  openSession(label: string, credits: number, left: number, until: number): boolean {
+  /**
+   * Holds credit for a session until `until`, or until its call ends when one is tracked.
+   * False if that would pass what is left, or if this code already has `most` sessions that never connected.
+   */
+  openSession(label: string, credits: number, left: number, until: number, most = Infinity): boolean {
     const open = this.sessions()
     if (open.reduce((sum, s) => sum + s.credits, 0) + credits > left) return false
-    this.store.put('sessions', [...open, { label, credits, until }])
+    if (open.filter((s) => s.label === label && !s.call).length >= most) return false
+    this.store.put('sessions', [...open, { label, credits, until, call: null }])
     return true
   }
 
-  /** Gives back the credit of one session. */
+  /** Gives back the credit of a session that never got a call. */
   closeSession(label: string): void {
     const open = this.sessions()
-    const at = open.findIndex((s) => s.label === label)
+    const at = open.findLastIndex((s) => s.label === label && !s.call)
     this.store.put('sessions', open.filter((_, i) => i !== at))
+  }
+
+  /** Holds credit for a recording until its cost shows up in the usage. */
+  holdRecording(credits: number, left: number, until: number): boolean {
+    const open = this.sessions()
+    if (open.reduce((sum, s) => sum + s.credits, 0) + credits > left) return false
+    this.store.put('sessions', [...open, { label: '', credits, until, call: 'recording' }])
+    return true
   }
 
   /** Watches a call. A call that is already watched keeps its deadline. */
   trackCall(label: string, id: string, endAt: number): boolean {
     const calls = this.calls()
     if (calls[id]) return calls[id].label === label
-    const watched = Object.values(calls).filter((c) => c.label === label && c.endAt > this.now()).length
-    if (watched >= this.sessions().filter((s) => s.label === label).length) return false
+    const open = this.sessions()
+    const at = open.findIndex((s) => s.label === label && !s.call)
+    if (at < 0) return false
+    this.store.put('sessions', open.map((s, i) => (i === at ? { ...s, call: id, until: Math.max(s.until, endAt) } : s)))
     this.store.put('tracked', { ...calls, [id]: { label, endAt } })
     return true
   }
@@ -132,7 +148,11 @@ export class Ledger {
     const { [id]: ended, ...rest } = this.calls()
     if (!ended) return
     this.store.put('tracked', rest)
-    this.closeSession(ended.label)
+    this.store.put('sessions', this.sessions().filter((s) => s.call !== id))
+  }
+
+  openCalls(): string[] {
+    return Object.keys(this.calls())
   }
 
   /** Calls past their time limit. Each stays here until `endCall`, so a failed hang-up is tried again. */

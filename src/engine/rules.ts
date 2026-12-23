@@ -60,6 +60,8 @@ function readEmail(s: string): Action | null {
     /^e-?mail(?<rest> .+)$/i.exec(s)
   if (!m) return null
   let rest = dropEndMarks(m.groups?.rest ?? '') === '' ? '' : (m.groups?.rest ?? '')
+  // "Write an email, will you?" names nobody.
+  if (/\b(?:will|would|can|could|won't) you$/i.test(dropEndMarks(rest))) return null
   const draft: Extract<Action, { type: 'draft_email' }> = { type: 'draft_email' }
 
   const body = /^(.*?)(?:,? and)? (?:saying|that says|say) (.+)$/i.exec(rest)
@@ -87,7 +89,7 @@ function readFreeText(s: string): Action | null {
   if (email) return email
 
   const search =
-    /^(?:search (?:the )?(?:web|internet|online|google)(?: for)?|search for|search|look up|look for(?! (?:me|us|him|her|them)\b)(?!.*\b(?:files?|folders?|windows?|documents?)\b)|google) (.+)$/i.exec(s)
+    /^(?:search (?:the )?(?:web|internet|online|google)(?: for)?|search for|search|look up|look for(?! (?:me|us|him|them|my|your|his|her|our|their)\b)(?!.*\b(?:files?|folders?|windows?|documents?)\b)|google) (.+)$/i.exec(s)
   if (search) return { type: 'web_search', query: dropEndMarks(search[1]!) }
 
   return null

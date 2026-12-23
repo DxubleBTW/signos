@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
-import { API, createApp } from './app'
+import { API, createApp, creditsLeft, hangUp } from './app'
 import { createAskModel } from './claude'
 import { Ledger, type Limit } from './ledger'
+import { CHECK_MS, watchCalls } from './watch'
 
 interface Env {
   LIMITS: DurableObjectNamespace<LimitsObject>
@@ -13,12 +14,9 @@ interface Env {
   TOTAL_SINCE: string
 }
 
-/** How soon to try again when a call could not be ended. */
-const RETRY_MS = 30_000
-
 const log = (entry: Record<string, string | number | null>) => console.log(JSON.stringify(entry))
 
-/** One object for the whole server. It also hangs up calls that run past their time limit. */
+/** One object for the whole server. It also hangs up calls that run past their time limit or past the budget. */
 export class LimitsObject extends DurableObject<Env> {
   private ledger = new Ledger(this.ctx.storage.kv)
 
@@ -40,8 +38,11 @@ export class LimitsObject extends DurableObject<Env> {
   settle(reserved: number, actual: number) {
     this.ledger.settle(reserved, actual)
   }
-  openSession(label: string, credits: number, left: number, until: number) {
-    return this.ledger.openSession(label, credits, left, until)
+  openSession(label: string, credits: number, left: number, until: number, most: number) {
+    return this.ledger.openSession(label, credits, left, until, most)
+  }
+  holdRecording(credits: number, left: number, until: number) {
+    return this.ledger.holdRecording(credits, left, until)
   }
   closeSession(label: string) {
     this.ledger.closeSession(label)
@@ -49,7 +50,8 @@ export class LimitsObject extends DurableObject<Env> {
   async trackCall(label: string, id: string, endAt: number) {
     if (!this.ledger.trackCall(label, id, endAt)) return false
     const set = await this.ctx.storage.getAlarm()
-    if (set === null || set > endAt) await this.ctx.storage.setAlarm(endAt)
+    const at = Math.min(endAt, Date.now() + CHECK_MS)
+    if (set === null || set > at) await this.ctx.storage.setAlarm(at)
     return true
   }
   ownsCall(label: string, id: string) {
@@ -65,22 +67,29 @@ export class LimitsObject extends DurableObject<Env> {
     return this.ledger.owns(label, id)
   }
   override async alarm() {
-    let failed = false
-    for (const id of this.ledger.dueCalls().due) {
-      const res = await fetch(`${API}/realtime/calls/${id}`, {
-        method: 'DELETE',
-        headers: { authorization: `Bearer ${this.env.SIGN_SPEAK_API_KEY}` }
-      }).catch(() => null)
-      log({ event: 'call_time_limit', status: res?.status ?? null })
-      if (res && (res.ok || res.status === 404 || res.status === 410)) this.ledger.endCall(id)
-      else failed = true
-    }
-    const { next } = this.ledger.dueCalls()
-    const again = failed ? Date.now() + RETRY_MS : null
-    const at = [next, again].filter((t) => t !== null)
-    if (at.length) await this.ctx.storage.setAlarm(Math.min(...at))
+    const key = this.env.SIGN_SPEAK_API_KEY
+    const next = await watchCalls({
+      ledger: this.ledger,
+      hangUp: async (id) => {
+        const over = await hangUp(fetch, key, id)
+        log({ event: 'call_ended_by_server', over: String(over) })
+        return over
+      },
+      left: () =>
+        creditsLeft(
+          async (path, schema) => {
+            const res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) })
+            return schema.parse(await res.json())
+          },
+          totals(this.env)
+        ),
+      now: Date.now
+    })
+    if (next !== null) await this.ctx.storage.setAlarm(next)
   }
 }
+
+const totals = (env: Env) => ({ now: Date.now(), totalCredits: Number(env.TOTAL_CREDITS) || 0, totalSince: Date.parse(env.TOTAL_SINCE) || 0 })
 
 export default {
   fetch(request: Request, env: Env) {
@@ -91,9 +100,8 @@ export default {
       askModel: createAskModel(env.ANTHROPIC_API_KEY),
       limits: env.LIMITS.get(env.LIMITS.idFromName('all')),
       log,
-      now: Date.now,
-      totalCredits: Number(env.TOTAL_CREDITS) || 0,
-      totalSince: Date.parse(env.TOTAL_SINCE) || 0
+      ...totals(env),
+      now: Date.now
     })
     return app.fetch(request)
   }

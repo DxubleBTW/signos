@@ -116,7 +116,7 @@ describe('POST /v1/session', () => {
   it('counts sessions that are still open, even when they start at the same moment', async () => {
     upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(54)] }) : json(minted, 201)))
     const both = await Promise.all([post('/v1/session', { handsFree: false, avatar: null }), post('/v1/session', { handsFree: false, avatar: null })])
-    expect(both.map((r) => r.status).sort()).toEqual([200, 429])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 503])
   })
   it('lets ten judges in at once, even if none of their sessions was closed', async () => {
     const all = await Promise.all(Array.from({ length: 10 }, () => post('/v1/session', { handsFree: true, avatar: null })))
@@ -255,6 +255,11 @@ describe('feedback, calls and translations', () => {
     const body = JSON.parse(upstream.mock.calls.at(-1)![1].body)
     expect(body).toEqual({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/webm' } })
   })
+  it('holds the cost of a recording, so many at once cannot pass what is left', async () => {
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(58)] }) : json(job, 202)))
+    const all = await Promise.all([1, 2, 3, 4].map(() => video(3)))
+    expect(all.map((r) => r.status).sort()).toEqual([200, 200, 503, 503])
+  })
   it('refuses big files and other types', async () => {
     expect((await video(13 * 1024 * 1024)).status).toBe(413)
     expect((await video(3, 'text/html')).status).toBe(400)
@@ -269,4 +274,10 @@ describe('feedback, calls and translations', () => {
     expect((await call('/v1/translations/slrtx_1', { code: 'OWNER-CODE-2' })).status).toBe(404)
     expect((await call('/v1/translations/..%2Fusage')).status).toBe(400)
   })
+})
+
+it('leaves capacity for a second code when the first never connects', async () => {
+  const body = { handsFree: true, avatar: null }
+  for (let i = 0; i < 14; i++) await post('/v1/session', body)
+  expect((await post('/v1/session', body, 'OWNER-CODE-2')).status).toBe(200)
 })

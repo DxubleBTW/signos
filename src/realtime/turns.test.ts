@@ -14,7 +14,7 @@ function run() {
   return {
     log,
     missed,
-    end: () => turns.end(),
+    end: () => turns.end(t),
     words: () => log.map(([w]) => w),
     activity: (signing: boolean) => turns.activity(signing, t),
     hands(h: Hands | null, ms: number) {
@@ -212,6 +212,24 @@ describe('when a sentence starts and stops', () => {
     r.activity(true)
     r.end()
     expect(r.words()).toEqual(['start'])
+  })
+  it('the end of a clip ends a late sentence as soon as Sign-Speak has seen it, even with no hands to go by', () => {
+    const r = run()
+    r.hands(MOVING, 4000)
+    r.activity(true)
+    r.end()
+    r.hands(null, 2900)
+    expect(r.words()).toEqual(['start'])
+    r.hands(null, 200)
+    expect(r.words()).toEqual(['start', 'stop'])
+  })
+  it('after the time limit, a short rest is enough to start the next sentence', () => {
+    const r = run()
+    r.activity(true)
+    r.hands(MOVING, 30_000)
+    r.hands(STILL_UP, 900)
+    r.hands(MOVING, 1000)
+    expect(r.words()).toEqual(['start', 'stop', 'start'])
   })
   it('repeated reports of the same state change nothing', () => {
     const r = run()

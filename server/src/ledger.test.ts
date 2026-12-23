@@ -106,3 +106,16 @@ describe('Ledger', () => {
     expect(l.owns('b', 'slrtx_1')).toBe(false)
   })
 })
+
+it('ending the second call does not retain its longer hold after the first expires', () => {
+  let now = 0
+  const l = new Ledger(memory(), () => now)
+  l.openSession('a', 4, 8, 660000)
+  now = 30000
+  l.openSession('a', 4, 8, 690000)
+  l.trackCall('a', 'first', 630000)
+  l.trackCall('a', 'second', 630000)
+  l.endCall('second')
+  now = 660001
+  expect(l.openSession('b', 4, 4, 1300000)).toBe(true)
+})

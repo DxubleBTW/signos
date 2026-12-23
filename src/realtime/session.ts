@@ -306,7 +306,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
     }
     env.show('camera', source.stream)
     unwatch = env.watchHands(source.stream, (hands) => c.handsFree && live && turns.hands(hands, env.now()))
-    const marks = c.handsFree ? { start: () => undefined, end: () => void setTimeout(() => open && turns.end(), VIDEO_LAG_MS) } : { start: () => void startSentence(), end: endSentence }
+    const marks = c.handsFree ? { start: () => undefined, end: () => void setTimeout(() => open && turns.end(env.now()), VIDEO_LAG_MS) } : { start: () => void startSentence(), end: endSentence }
     play = clipPlayer(source, c.clipUrl !== null, () => open, emit, marks)
 
     try {

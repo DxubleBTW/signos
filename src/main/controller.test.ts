@@ -516,6 +516,10 @@ describe('an answer belongs to one offer', () => {
     partial('y', 'Yes')
     stop()
     await final('y', 'Yes.')
+    // These could be late words from before the question, so SignOS asks again, once.
+    expect(ran).toEqual([])
+    expect(state()).toMatchObject({ phase: 'confirm', message: expect.stringMatching(/again/i) })
+    await sign('Yes.')
     expect(ran).toEqual(['close_window'])
   })
   it('a sentence whose final words never come does not hang', async () => {
@@ -855,4 +859,41 @@ describe('what the screen needs to know', () => {
     c.hotkeyTaken(false)
     expect(state().hotkeyTaken).toBe(false)
   })
+})
+
+it('does not apply late words from the previous question to a new one', async () => {
+  await listen()
+  await c.submitText('press enter')
+  c.onMedia({ type: 'signing_started' })
+  c.onMedia({ type: 'signing_stopped' })
+  await vi.advanceTimersByTimeAsync(1100)
+  await c.submitText('close notepad')
+  expect(state().phase).toBe('confirm')
+  c.onMedia({ type: 'signing_started' })
+  c.onMedia({ type: 'partial', itemId: 'old', text: 'ye' })
+  c.onMedia({ type: 'final', itemId: 'old', text: 'yes', segments: [], confidence: 1, delayMs: 1200 })
+  await settle()
+  expect(ran).toEqual([])
+})
+
+it('rejects a line break in a final transcript before typing', async () => {
+  await listen()
+  await sign('type hello\nworld')
+  expect(state().action).toBeNull()
+})
+
+it.each(['stop', 'camera', 'expiry'])('ignores a pending clip answer after %s', async mode => {
+  c.useClip({ url: 'signos-clip://a', synthetic: true })
+  if (mode === 'expiry') deps.server.session = async () => ({ ...session, maxSeconds: 2 })
+  await listen()
+  await c.submitText('close notepad')
+  c.onMedia({ type: 'signing_started' })
+  c.onMedia({ type: 'partial', itemId: 'old', text: 'ye' })
+  c.onMedia({ type: 'signing_stopped' })
+  if (mode === 'stop') c.stopListening()
+  else if (mode === 'camera') c.useCamera()
+  else await vi.advanceTimersByTimeAsync(2000)
+  c.onMedia({ type: 'final', itemId: 'old', text: 'yes', segments: [], confidence: 1, delayMs: 900 })
+  await settle()
+  expect(ran).toEqual([])
 })

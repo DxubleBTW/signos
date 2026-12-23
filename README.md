@@ -66,7 +66,7 @@ The server (`server/src/app.ts`) holds the API key and calls Sign-Speak at `http
 - **Avatar.** The session also asks for the `slg` modality, with one of the avatars `default-female`, `default-male` or `v2-subject-3`. The avatar signs back the action SignOS is about to take, such as "Close Notepad?". The same call carries recognition and the avatar.
 - **Translations as the fallback.** If the live call cannot start or fails in certain ways (for example, the waiting room times out, Sign-Speak is overloaded, or the call cannot connect), the app records one sentence and sends it through the server to `POST /sign/translations` with `iris.5.glance`, then polls `GET /sign/translations/{id}`. This path is slower.
 - **Feedback.** If "Send corrections" is on (it is off until the user turns it on), the server forwards the corrected words and a rating to `POST /feedback`.
-- **Usage.** Before it opens a session, the server reads `GET /usage` so it can stay inside a daily and a total credit budget.
+- **Usage.** Before it opens a session, the server reads `GET /usage` so it can stay inside a daily and a total credit budget. While a call is open it looks again every minute, and ends the call once the budget is gone.
 
 Claude (`claude-haiku-5-5`) is only the last step. The server calls it for a sentence the shortcuts and rules do not understand, and only when "Ask Claude" is on.
 

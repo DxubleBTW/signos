@@ -399,7 +399,8 @@ export function createController(deps: ControllerDeps) {
     if (!sentences.handsBusy() && state.signing) set({ signing: false })
     const open = openOffer()
     if (s.dropped || (s.offer !== null && s.offer !== open)) return
-    const text = raw.replace(/\s+/g, ' ').trim()
+    // A line break stays in, so the rules can refuse the sentence.
+    const text = raw.trim().replace(/ {2,}/g, ' ')
     if (!text) {
       if (open !== null) set({ message: 'No words came through. Sign yes or no, or use the buttons.' })
       // The user may be signing the next sentence already.
@@ -408,6 +409,9 @@ export function createController(deps: ControllerDeps) {
     }
     if (open !== null && s.offer === null && readAnswer(text) !== null) {
       return set({ message: 'This question came up after you started to sign. Sign yes or no now, or use the buttons.' })
+    }
+    if (open !== null && s.unsure && readAnswer(text) !== null) {
+      return set({ message: 'That answer may belong to the question before this one. Sign yes or no again, or use the buttons.' })
     }
     await understand({ text, segments: segs, target: s.target, edited: false }, s.offer !== null)
   }

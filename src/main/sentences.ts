@@ -8,6 +8,8 @@ export interface Sentence {
   readonly target: TargetWindow | null
   /** The user answered or typed in the meantime, so its words do not count any more. */
   dropped: boolean
+  /** Its words may belong to an older sentence that was about another question, so they must not answer this one. */
+  unsure: boolean
 }
 interface Entry extends Sentence {
   item: string | null
@@ -21,6 +23,8 @@ interface Entry extends Sentence {
 const FINAL_LIMIT_MS = 10_000
 /** The first words of a sentence can arrive this long after it stopped, but not later. */
 const LATE_WORDS_MS = 1000
+/** For this long after a sentence stopped, words could still be its own. The slowest we measured took 5.1 seconds. */
+const DOUBT_MS = 6000
 
 /**
  * Keeps track of which words belong to which sentence.
@@ -31,18 +35,30 @@ export function createSentences(onLost: (s: Sentence) => void) {
   let list: Entry[] = []
   /** Items of sentences that were given up. `null` stands for one whose item was never seen. */
   let lost = new Set<string | null>()
+  /** Sentences whose words may still come, oldest first, even if they were given up. Each new item settles the oldest one. */
+  let expected: Entry[] = []
 
   function remove(s: Entry): void {
     clearTimeout(s.timer)
     list = list.filter((x) => x !== s)
+  }
+  function giveUp(s: Entry): void {
+    lost.add(s.item)
+    remove(s)
+  }
+  /** Ties words to a sentence, and notes whether they could be the late words of an older question. */
+  function claim(s: Entry, item: string): void {
+    expected = expected.filter((x) => x === s || x.stoppedAt === null || Date.now() - x.stoppedAt < DOUBT_MS)
+    s.unsure = expected.some((x) => x.offer !== s.offer)
+    expected.shift()
+    s.item = item
   }
   /** Words arrive in order, so whatever is older than `s` will not get any. */
   function close(s: Sentence): void {
     const at = list.findIndex((x) => x === s)
     for (const old of list.slice(0, Math.max(0, at))) {
       old.dropped = true
-      lost.add(old.item)
-      remove(old)
+      giveUp(old)
     }
     if (at >= 0) remove(s as Entry)
   }
@@ -51,8 +67,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
     if (!s || s.stoppedAt !== null) return
     s.stoppedAt = Date.now()
     s.timer = setTimeout(() => {
-      lost.add(s.item)
-      remove(s)
+      giveUp(s)
       onLost(s)
     }, FINAL_LIMIT_MS)
   }
@@ -61,8 +76,9 @@ export function createSentences(onLost: (s: Sentence) => void) {
   return {
     start(offer: number | null, target: TargetWindow | null): Sentence {
       stop()
-      const s: Entry = { offer, target, dropped: false, item: null, stoppedAt: null, recorded: false }
+      const s: Entry = { offer, target, dropped: false, unsure: false, item: null, stoppedAt: null, recorded: false }
       list.push(s)
+      expected.push(s)
       return s
     },
     stop,
@@ -70,13 +86,14 @@ export function createSentences(onLost: (s: Sentence) => void) {
     heard(item: string): Sentence | null {
       const free = list.filter((s) => s.item === null)
       const s = known(item) ?? (lost.has(item) ? undefined : (free.find((x) => x.stoppedAt === null || Date.now() - x.stoppedAt < LATE_WORDS_MS) ?? free[0]))
-      if (s) s.item = item
+      if (s && s.item === null) claim(s, item)
       return s ?? null
     },
     /** Whose final words these are. That sentence is over then. */
     finish(item: string): Sentence | null {
       const free = list.filter((s) => s.item === null)
       const s = known(item) ?? (lost.has(item) ? undefined : (free.find((x) => x.stoppedAt !== null) ?? (lost.has(null) ? undefined : free[0])))
+      if (s?.item === null) claim(s, item)
       if (s) close(s)
       return s ?? null
     },
@@ -93,6 +110,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
     refuse(): Sentence | null {
       const s = list.at(-1)
       if (s) remove(s)
+      expected = expected.filter((x) => x !== s)
       return s ?? null
     },
     /** The recorder broke, while the user signed or while it wrote the file. */
@@ -116,6 +134,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
       }
       list = []
       lost = new Set()
+      expected = []
     }
   }
 }

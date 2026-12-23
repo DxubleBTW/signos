@@ -17,7 +17,7 @@ export interface Turns {
   hands(hands: Hands, now: number): void
   tick(now: number): void
   /** The sentence is known to be over, for example because the test clip ended. */
-  end(): void
+  end(now: number): void
 }
 
 /** Slower than this is a held sign or a resting hand. */
@@ -56,9 +56,15 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
   /** The last stretch of movement in front of the camera, whether Sign-Speak has reached it or not. */
   let movedFrom: number | null = null
   let movedAt = 0
+  /** When Sign-Speak will have seen the known end of the sentence. */
+  let endsAt: number | null = null
+  /** The time limit ended the last sentence. The next one needs a rest first, or signing without a pause would never stop. */
+  let needsRest = false
 
   function start(now: number): void {
     since = now
+    endsAt = null
+    needsRest = false
     tracked = false
     lastSeen = now
     lastMoved = now
@@ -75,7 +81,10 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
 
   function see({ seen, motion }: Hands, now: number): void {
     const moving = seen > 0 && motion > STILL
-    if (now - lastMoved > SHORT_REST_MS) signingFrom = null
+    if (now - lastMoved > SHORT_REST_MS) {
+      signingFrom = null
+      needsRest = false
+    }
     if (seen > 0) {
       lastSeen = now
       tracked = true
@@ -86,14 +95,15 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
       signingFrom ??= now
     } else movingFrom = null
     // Sign-Speak reports "signing" once. If it never reported the end, the next sentence starts here.
-    if (since === null && reported && movingFrom !== null && now - movingFrom >= MOVING_AGAIN_MS) start(now)
+    if (since === null && reported && !needsRest && movingFrom !== null && now - movingFrom >= MOVING_AGAIN_MS) start(now)
   }
   /** Shows every frame that Sign-Speak should have reached by now. */
   function catchUp(now: number): void {
     for (; next < frames.length && frames[next]!.at + late <= now; next++) see(frames[next]!.hands, frames[next]!.at + late)
   }
   function measure(now: number): void {
-    const waited = movedFrom === null ? 0 : now - movedFrom
+    // Movement that ended longer ago than Sign-Speak can be late was something else.
+    const waited = movedFrom === null || now - movedAt > MOST_LATE_MS ? 0 : now - movedFrom
     late = waited > PROMPT_MS ? Math.min(waited - NOTICE_MS, MOST_LATE_MS) : 0
     next = frames.findIndex((f) => f.at + late > now)
     if (next < 0) next = frames.length
@@ -124,16 +134,20 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
       frames.push({ hands, at: now })
       catchUp(now)
     },
-    end() {
-      // Sign-Speak still has to see the end of it. The hands show when.
-      if (since !== null && late === 0) stop()
+    end(now) {
+      if (since === null) return
+      // Sign-Speak still has to see the end of it.
+      if (late === 0) stop()
+      else endsAt = now + late
     },
     tick(now) {
       catchUp(now)
       if (since === null) return
       const handsDone = tracked && (now - lastSeen >= HANDS_DOWN_MS || now - lastMoved >= HANDS_HELD_MS)
       const reallyIdle = idleSince !== null && (now - lastMoved >= RESTING_MS || now - idleSince >= IDLE_DOUBT_MS)
-      if (handsDone || reallyIdle || now - since >= LONGEST_MS) stop()
+      const tooLong = now - since >= LONGEST_MS
+      if (tooLong) needsRest = true
+      if (handsDone || reallyIdle || tooLong || (endsAt !== null && now >= endsAt)) stop()
     }
   }
 }
