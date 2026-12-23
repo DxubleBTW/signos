@@ -18,6 +18,7 @@
     "theme": "astryx theme build src/theme/signosTheme.ts",
     "media": "node scripts/media.mjs",
     "fake-camera": "ffmpeg -y -i public/media/close-notepad.mp4 -vf scale=640:480 -r 20 -pix_fmt yuv420p tests/e2e/fake-camera.y4m",
+    "share": "node scripts/share.mjs",
     "track": "node scripts/track.mjs"
   },
   "dependencies": {

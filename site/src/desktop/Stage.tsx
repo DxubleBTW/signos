@@ -89,7 +89,7 @@ function Inside({ win }: { win: Win }) {
   }
 }
 
-export function WindowFrame({ win, leaving = false, order = 0, onClose }: { win: Win; leaving?: boolean; order?: number; onClose?: () => void }) {
+export function WindowFrame({ win, leaving = false, order = 0, onClose, children }: { win: Win; leaving?: boolean; order?: number; onClose?: () => void; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   // The title bar can be dragged with a pointer. Nothing depends on where a window is.
   const drag = (e: React.PointerEvent) => {
@@ -123,7 +123,7 @@ export function WindowFrame({ win, leaving = false, order = 0, onClose }: { win:
           </span>
         )}
       </div>
-      <Inside win={win} />
+      {children ?? <Inside win={win} />}
     </div>
   )
 }
@@ -131,7 +131,7 @@ export function WindowFrame({ win, leaving = false, order = 0, onClose }: { win:
 /** Always in the task bar. Other apps join it while they are open. */
 const PINNED = ['Start', 'Search', 'File Explorer', 'Chrome', 'Notepad'] as const
 
-export function Stage({ open = [], children, picture = false, label }: { open?: AppName[]; children: ReactNode; picture?: boolean; label?: string }) {
+export function Stage({ open = [], children, picture = false, tall = false, label }: { open?: AppName[]; children: ReactNode; picture?: boolean; tall?: boolean; label?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   // The hills move a little with the pointer, the near ones more.
   useEffect(() => {
@@ -147,7 +147,7 @@ export function Stage({ open = [], children, picture = false, label }: { open?: 
     return () => removeEventListener('pointermove', move)
   }, [])
   return (
-    <div ref={ref} className="stage" {...(picture ? { 'aria-hidden': true } : { role: 'group', 'aria-label': label })}>
+    <div ref={ref} className={tall ? 'stage stage-tall' : 'stage'} {...(picture ? { 'aria-hidden': true } : label ? { role: 'group', 'aria-label': label } : {})}>
       <Wallpaper />
       <div className="stage-in">
         {children}

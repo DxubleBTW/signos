@@ -5,14 +5,15 @@ import { Text } from '@astryxdesign/core/Text'
 import { useEffect, useRef, useState } from 'react'
 import { describeAction } from '@engine/describe'
 import { assess } from '@engine/safety'
+import { yesWords } from '@app/viewModel'
 import { GROUPS, lookUp, type Line } from '../data/sentences'
 import { Bar, type BarView } from '../desktop/Bar'
+import { WAIT_SECONDS } from '../sim/session'
 import { Stage, WindowFrame } from '../desktop/Stage'
 import { Icon } from '../Icon'
 import { DEMO_CAPTIONS_URL, DEMO_VIDEO_URL, DOWNLOAD_URL } from '../links'
 import { motionOn } from '../motion'
 import { LIST } from '../sim/desktop'
-import { yesFor } from './Try'
 
 /** Marks an element once it is on screen, for things that move in one time. Without scripts everything is simply there. */
 function useSeen<T extends HTMLElement>() {
@@ -35,6 +36,9 @@ function useSeen<T extends HTMLElement>() {
   return ref
 }
 
+/** Only the words, to see when two lines say the same. */
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '')
+
 function Sentences({ title, note, lines, now, onNow, onSign }: { title: string; note: string; lines: Line[]; now: string; onNow: (s: string) => void; onSign: (s: string) => void }) {
   const ref = useSeen<HTMLDivElement>()
   return (
@@ -50,7 +54,7 @@ function Sentences({ title, note, lines, now, onNow, onSign }: { title: string; 
           <li key={sentence}>
             <button type="button" className="line" data-line={sentence} data-now={now === sentence || undefined} onClick={() => onSign(sentence)} onFocus={() => onNow(sentence)} onPointerEnter={() => onNow(sentence)}>
               <span className="line-said">{sentence}</span>
-              <span className="line-does">{does || 'Nothing runs'}</span>
+              {does && plain(does) !== plain(sentence) && <span className="line-does">{does}</span>}
               <Icon name="play" size={16} />
             </button>
           </li>
@@ -65,7 +69,7 @@ function previewOf(sentence: string): BarView {
   if (!line.action) return { kind: 'result', ok: false, message: 'This does not look like something SignOS can do, so nothing ran.' }
   const { question } = describeAction(line.action, 'Notepad')
   const { warnings } = assess(line.action, { by: 'rules', targetWindow: 'Notepad' })
-  return { kind: 'question', said: sentence.toLowerCase(), question, note: group === 'runs' ? 'Runs in 5 seconds.' : warnings.join(' '), yes: yesFor(line.action) }
+  return { kind: 'question', words: sentence.toLowerCase(), question, warnings, left: group === 'runs' ? WAIT_SECONDS : null, sure: group === 'asks', yes: yesWords(line.action) }
 }
 
 export function Commands({ onSign }: { onSign: (s: string) => void }) {
@@ -91,7 +95,7 @@ export function Commands({ onSign }: { onSign: (s: string) => void }) {
       <div className="preview">
         <Stage picture open={['Notepad']}>
           <WindowFrame win={LIST} />
-          <Bar picture clip={null} view={previewOf(now)} />
+          <Bar picture thumbs clip={null} view={previewOf(now)} />
         </Stage>
       </div>
       <div ref={groups} className="groups">
@@ -103,60 +107,53 @@ export function Commands({ onSign }: { onSign: (s: string) => void }) {
   )
 }
 
-const TEN = ['right', 'right', 'right', 'right', 'right', 'asked', 'nothing', 'nothing', 'nothing', 'nothing'] as const
-const OUTCOME = { right: 'Read right', asked: 'Read wrong, asked first', nothing: 'Read wrong, nothing ran' }
+const READ_RIGHT = ['Open Notepad', 'Turn the volume up', 'Close Notepad', 'Don’t close Notepad', 'Write thank you']
 
 export function Mistakes() {
-  const ref = useSeen<HTMLOListElement>()
+  const ref = useSeen<HTMLDivElement>()
   return (
     <section className="band" aria-labelledby="mistakes-title">
       <div className="wrap mistakes">
         <div className="intro">
           <Heading level={2} id="mistakes-title">
-            It still misreads half of our test sentences
+            Sign reading makes mistakes, so SignOS asks first
           </Heading>
           <Text as="p" type="large" color="secondary">
-            On December 23, 2026, we played 10 synthetic clips to the live service. It read 5 right. So the question matters more than the reading.
+            On December 23, 2026, we played 10 synthetic clips to the live service. It read 5 right and 5 wrong. That is why you always see your words and the question before anything runs.
           </Text>
         </div>
-        <ol ref={ref} className="ten">
-          {TEN.map((t, i) => (
-            <li key={i} data-is={t} style={{ '--i': i } as React.CSSProperties}>
-              <Icon name={t === 'right' ? 'check' : t === 'asked' ? 'hand-palm' : 'x'} size={22} />
-              {OUTCOME[t]}
-            </li>
-          ))}
-        </ol>
-        <div className="misread">
-          <div>
-            <Heading level={3}>One wrong reading, up close</Heading>
+        <div ref={ref} className="readings">
+          <div className="reading-list">
+            <Heading level={3}>5 clips read right</Heading>
+            <ul>
+              {READ_RIGHT.map((s, i) => (
+                <li key={s} style={{ '--i': i } as React.CSSProperties}>
+                  <Icon name="check" size={20} /> {s}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="reading-list">
+            <Heading level={3}>The 5 it got wrong</Heading>
             <Text as="p">
-              The clip signed “Open the calculator”. SignOS read “Open the notepad”. It showed “Open Notepad?” before it did anything, and that is the moment to say no.
+              One clip signed “Open the calculator”. SignOS read “Open the notepad” and asked “Open Notepad?” first. That is the moment to say no.
             </Text>
+            <div className="misread-bar" aria-hidden="true">
+              <Bar picture thumbs clip={null} view={{ kind: 'question', words: 'open the notepad', question: 'Open Notepad?', warnings: [], left: WAIT_SECONDS, sure: false, yes: yesWords({ type: 'open_app', app: 'notepad' }) }} />
+            </div>
             <Text as="p">The other four wrong readings ran nothing.</Text>
           </div>
-          <div className="misread-bar" aria-hidden="true">
-            <Bar picture clip={null} view={{ kind: 'question', said: 'open the notepad', question: 'Open Notepad?', note: 'Runs in 5 seconds.', yes: 'Yes, open it' }} />
+        </div>
+        <div className="two">
+          <div className="reading-list">
+            <Heading level={3}>No Deaf person and no signer has tested SignOS</Heading>
+            <Text as="p">We built it for a hackathon, and the developer does not know ASL. Every measurement on this page comes from synthetic clips made with an avatar. We do not know how well it reads a real person.</Text>
+          </div>
+          <div className="reading-list">
+            <Heading level={3}>No real screen reader was used</Heading>
+            <Text as="p">An automatic accessibility scan of 47 app screens found no problems under the WCAG 2.2 AA rules it covers. We also looked at high contrast colors, 200% zoom, larger text and reduced motion by hand.</Text>
           </div>
         </div>
-      </div>
-    </section>
-  )
-}
-
-export function Untested() {
-  return (
-    <section className="wrap untested" aria-labelledby="untested-title">
-      <Heading level={2} id="untested-title">
-        No signer has tested SignOS
-      </Heading>
-      <div className="two">
-        <Text as="p" type="large">
-          We built it for a hackathon. No Deaf person and no signer has tried it, and the developer does not know ASL. Every measurement on this page comes from synthetic clips made with an avatar.
-        </Text>
-        <Text as="p">
-          We checked the app’s own screens with an automatic accessibility scan: 82 screens, no problems found under the WCAG 2.2 AA rules it covers. We also looked at high contrast colors, 200% zoom, larger text and reduced motion by hand. We did not test with a real screen reader. SignOS runs on Windows only.
-        </Text>
       </div>
     </section>
   )
@@ -165,11 +162,12 @@ export function Untested() {
 const FLOWS = [
   ['Finding your hands and reading a thumb', 'Stays on your PC', 'While the camera is on', 0],
   ['Settings and shortcuts', 'Stays on your PC', 'Always. The access code is stored encrypted', 0],
+  ['The history of your commands', 'Stays on your PC', 'In memory only. It holds the last 100 and is gone when SignOS closes', 0],
   ['Live camera picture', 'Sign-Speak', 'Only while SignOS listens', 1],
   ['The question the avatar signs', 'Sign-Speak', 'When the avatar is on. It can include a window title', 1],
   ['Your access code', 'The SignOS server', 'When a session starts', 1],
   ['The words of one sentence', 'The SignOS server, then Claude', 'When the built-in rules do not know the sentence and “Ask Claude” is on', 2],
-  ['A recording of one sentence', 'The SignOS server, then Sign-Speak', 'Only in the slower mode, which records first and reads after', 2]
+  ['A recording of one sentence', 'The SignOS server, then Sign-Speak', 'Only in the slower mode, which records first and reads after. SignOS keeps it in memory and never saves it to your disk', 2]
 ] as const
 
 export function Privacy() {
@@ -181,7 +179,7 @@ export function Privacy() {
           Where your camera picture goes
         </Heading>
         <Text as="p" type="large" color="secondary">
-          Sign-Speak reads the signs, so it gets the live picture while SignOS listens. SignOS never sends screenshots, file lists or window lists.
+          Sign-Speak reads the signs, so it gets the live picture while SignOS listens. SignOS never sends screenshots, file lists or window lists, and never records or sends sound.
         </Text>
       </div>
       <table ref={ref} role="table">
@@ -212,27 +210,25 @@ export function Privacy() {
           ))}
         </tbody>
       </table>
+      <Text as="p">The SignOS server never logs your sentences. It logs event names, token counts, costs, status codes, and which access code was used.</Text>
     </section>
   )
 }
 
-export function Demo() {
-  const here = DEMO_VIDEO_URL.startsWith('/')
+/** Shows up by itself once links.ts has an address. */
+export function Demo({ url = DEMO_VIDEO_URL, captions = DEMO_CAPTIONS_URL }: { url?: string; captions?: string }) {
+  if (!url) return null
   return (
     <section id="demo" className="wrap demo" aria-labelledby="demo-title">
       <Heading level={2} id="demo-title">
         Demo video
       </Heading>
-      {!DEMO_VIDEO_URL ? (
-        <Text as="p" type="large" color="secondary">
-          The video is not ready yet. Until then, the desktop above shows how SignOS works.
-        </Text>
-      ) : here ? (
-        <video controls preload="metadata" src={DEMO_VIDEO_URL} aria-labelledby="demo-title">
-          <track kind="captions" srcLang="en" label="English" src={DEMO_CAPTIONS_URL} default />
+      {url.startsWith('/') ? (
+        <video controls preload="metadata" src={url} aria-labelledby="demo-title">
+          <track kind="captions" srcLang="en" label="English" src={captions} default />
         </video>
       ) : (
-        <Link href={DEMO_VIDEO_URL} isExternalLink type="large">
+        <Link href={url} isExternalLink type="large">
           Watch the demo video
         </Link>
       )}
@@ -303,7 +299,7 @@ export function Install() {
           <ol className="steps">
             <li>
               <Heading level={3}>Download the installer</Heading>
-              <Text as="p">You need a Windows PC, a webcam and an internet connection.</Text>
+              <Text as="p">The file is 124 MB. SignOS was made and tested on Windows 11. You also need a webcam and an internet connection.</Text>
               <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
             </li>
             <li>
@@ -316,7 +312,7 @@ export function Install() {
             </li>
             <li>
               <Heading level={3}>Enter your access code</Heading>
-              <Text as="p">Judges find the code in our submission form.</Text>
+              <Text as="p">Signing needs a code. Judges find theirs in our submission form. We cannot give codes to other people yet. Typing commands works without one, and the desktop on this page needs nothing.</Text>
             </li>
           </ol>
         </div>

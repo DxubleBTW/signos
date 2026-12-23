@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Text } from '@astryxdesign/core/Text'
 import { useEffect, useRef, useState } from 'react'
+import { yesWords } from '@app/viewModel'
 import { clipFor } from '../data/clips'
 import { Bar, type BarView } from '../desktop/Bar'
 import { Stage, WindowFrame } from '../desktop/Stage'
@@ -29,7 +30,7 @@ interface Moment {
 }
 const listening = (shown: number): Moment => ({ view: { kind: 'listening', words: WORDS, shown }, open: true })
 const asking = (held: number): Moment => ({
-  view: { kind: 'question', said: 'close notepad', question: 'Close Notepad?', note: 'Unsaved work in this window may be lost.', yes: 'Yes, close it', held },
+  view: { kind: 'question', words: 'close notepad', question: 'Close Notepad?', warnings: ['Unsaved work in this window may be lost.'], left: null, sure: true, yes: yesWords({ type: 'close_window', target: 'Notepad' }), held },
   open: true
 })
 const CLOSED: Moment = { view: { kind: 'result', message: 'Closed Shopping list - Notepad.', ok: true }, open: false }
@@ -51,13 +52,16 @@ const LOOP: [number, Moment][] = [
   [2300, CLOSED]
 ]
 
+/** The question in the loop. */
+const ASKS = 3
+
 function Scene({ moment, onYes, onNo }: { moment: Moment; onYes?: () => void; onNo?: () => void }) {
   return (
     <Stage picture open={moment.open ? ['Notepad'] : []}>
       <div className="presence" data-open={moment.open}>
         <WindowFrame win={LIST} leaving={!moment.open} />
       </div>
-      <Bar picture view={moment.view} clip={CLIP} onYes={onYes} onNo={onNo} />
+      <Bar picture thumbs view={moment.view} clip={CLIP} onYes={onYes} onNo={onNo} />
     </Stage>
   )
 }
@@ -67,7 +71,7 @@ export function Story({ onTry }: { onTry: () => void }) {
   const pin = useRef<HTMLDivElement>(null)
   const motion = useMotion()
   const [place, setPlace] = useState({ step: 0, part: 0 })
-  const [turn, setTurn] = useState(3)
+  const [turn, setTurn] = useState(ASKS)
   const { step, part } = place
 
   useEffect(() => {
@@ -105,10 +109,12 @@ export function Story({ onTry }: { onTry: () => void }) {
     }
   }, [motion])
 
-  // Before anyone scrolls, the first screen plays the whole sentence by itself.
+  // Before anyone scrolls, the first screen plays the whole sentence by itself. The page arrives with the question, so it starts there.
+  const started = useRef(false)
   useEffect(() => {
     if (!motion || step !== 0) return
-    let i = 0
+    let i = started.current ? 0 : ASKS
+    started.current = true
     let timer = 0
     const next = () => {
       setTurn(i)

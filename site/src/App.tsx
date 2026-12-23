@@ -4,8 +4,9 @@ import { useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { DOWNLOAD_URL } from './links'
 import { setMotion, useMotion } from './motion'
-import { Commands, Demo, End, Install, Mistakes, Privacy, Untested } from './sections/Rest'
+import { Commands, Demo, End, Install, Mistakes, Privacy } from './sections/Rest'
 import { Story } from './sections/Story'
+import { Why } from './sections/Why'
 import { Try, type Asked } from './sections/Try'
 
 const LINKS = [
@@ -51,10 +52,10 @@ export function App() {
       </header>
       <main id="main" tabIndex={-1}>
         <Story onTry={toTry} />
+        <Why />
         <Try asked={asked} section={section} />
         <Commands onSign={sign} />
         <Mistakes />
-        <Untested />
         <Privacy />
         <Demo />
         <Install />

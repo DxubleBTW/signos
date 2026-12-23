@@ -32,6 +32,8 @@ export type Event =
   | { type: 'word' }
   | { type: 'second' }
   | { type: 'answer'; yes: boolean }
+  /** "Stop the timer": it waits for an answer from now on. */
+  | { type: 'hold' }
   | { type: 'stop' }
   | { type: 'undo' }
   /** The visitor pressed the X of a window. */
@@ -81,6 +83,8 @@ export function step(s: Session, e: Event): Session {
       return s.offer.left <= 1 ? finish(s) : { ...s, offer: { ...s.offer, left: s.offer.left - 1 } }
     case 'answer':
       return s.offer ? (e.yes ? finish(s) : drop(s)) : s
+    case 'hold':
+      return s.offer ? { ...s, offer: { ...s.offer, left: null } } : s
     case 'stop':
       return reading(s) ? { ...s, result: { ok: true, message: 'Stopped. Nothing ran.' } } : s
     case 'undo': {

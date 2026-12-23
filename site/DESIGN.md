@@ -12,12 +12,12 @@ A pretend Windows desktop goes through the whole page, and SignOS is a slim bar 
 |---|---|---|---|
 | 1 | Use your computer in your own language | What is this? | The bar plays one whole sentence by itself. On scroll the desktop slides over the headline and fills the window. |
 | 2 | One sentence, in five steps | How does it work? | Scroll drives it, both ways. The view moves in for the words and the thumb and out for the window. |
-| 3 | Now you drive | What does it feel like? | Everything the visitor does: chips, a typed command, Yes, No, Undo, the countdown, their own thumb |
-| 4 | What you can sign | What can it do, and what asks first? | A small desktop beside the list shows the question for the sentence you are at |
-| 5 | It still misreads half of our test sentences | How often is it wrong? | Ten results come in one by one |
-| 6 | No signer has tested SignOS | Can I trust it? | Nothing, on purpose |
+| 3 | Voice control needs speech. SignOS takes ASL. | Why does this matter to Deaf people? | One desktop gets the same command twice. A voice prompt waits and gets nothing. Then the bar takes it in ASL and Notepad opens. The studies are open in a window beside it, always readable. |
+| 4 | Now you drive | What does it feel like? | Everything the visitor does: chips, a typed command, Yes, No, Undo, the countdown, their own thumb |
+| 5 | What you can sign | What can it do, and what asks first? | A small desktop beside the list shows the question for the sentence you are at |
+| 6 | Sign reading makes mistakes, so SignOS asks first | How often is it wrong, and who tested it? | The sentences come in one by one |
 | 7 | Where your camera picture goes | Is it private? | Lines grow. A longer line means more stops. |
-| 8 | Demo video | Can I watch it? | A slot, with a plain note until the video exists |
+| 8 | Demo video | Can I watch it? | Hidden until there is a video |
 | 9 | Install it | How do I get past the Windows warning? | A practice copy of the warning |
 | 10 | One last question | What next? | The bar asks "Download SignOS?" in the evening |
 
@@ -25,7 +25,8 @@ A pretend Windows desktop goes through the whole page, and SignOS is a slim bar 
 
 - Every color, font size, corner, shadow and curve is in `src/styles/tokens.css`. A test fails if a color shows up anywhere else.
 - Near-white surfaces, near-black text, one blue for the main action. Orange is only for the line that follows the hand.
-- Buttons have 11 px corners, the card 18 px. No pills, no gloss.
+- The bar has the words, buttons and spacing of the app (`../src/renderer/overlay`). The Yes button takes its words from the app's code.
+- Buttons have 10 px corners, the card 18 px. No pills, no gloss.
 - Hanken Grotesk, bundled (OFL). In a side by side test it sat closest to Segoe UI Variable, the font in the app.
 - Left out: the plum Jelly look, pink, green, 3D hands, poster headlines, sound waves.
 

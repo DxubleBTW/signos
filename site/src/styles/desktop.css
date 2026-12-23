@@ -310,22 +310,31 @@ button.window-x:hover {
   min-height: 88px;
   padding: 8px;
 }
-.slim-words {
+.slim-text {
   flex: 1;
   min-width: 0;
-  font-size: 1.25rem;
+  display: grid;
+  gap: 2px;
+}
+.reading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.slim-words,
+.slim-head {
+  min-width: 0;
+  font-size: 1.3125rem;
   font-weight: var(--weight-strong);
   line-height: 1.25;
   overflow-wrap: break-word;
 }
-.bar[data-kind='idle'] .slim-words,
-.bar[data-kind='result'] .slim-words {
-  font-size: 1.0625rem;
+.slim-head {
+  font-size: 1.125rem;
 }
-.wait {
+/* The newest word may still change. */
+.bar[data-kind='listening'] .word:last-child {
   color: var(--ink-soft);
-  font-weight: var(--weight-text);
-  font-size: 1.0625rem;
 }
 .word {
   display: inline-block;
@@ -359,6 +368,9 @@ button.window-x:hover {
   flex: none;
   overflow: visible;
 }
+.trace circle {
+  fill: var(--trace);
+}
 .trace path {
   fill: none;
   stroke: var(--trace);
@@ -389,21 +401,21 @@ button.window-x:hover {
   object-position: 50% 0;
 }
 .clip-none,
-.done {
+.mark {
   display: grid;
   place-items: center;
   color: var(--ink-soft);
 }
-.done {
+.mark {
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: 56px;
+  height: 56px;
   margin-left: 6px;
-  border-radius: var(--corner-button);
-  background: var(--blue-pale);
-  color: var(--blue);
+  border-radius: var(--corner-tile);
+  background: var(--blue);
+  color: var(--on-blue);
 }
-.done-no {
+.mark-no {
   background: var(--quiet);
   color: var(--ink);
 }
@@ -424,7 +436,7 @@ button.window-x:hover {
 }
 .card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
 }
 .card-top .clip {
@@ -433,6 +445,62 @@ button.window-x:hover {
 }
 .card-text {
   min-width: 0;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.soft {
+  color: var(--ink-soft);
+}
+.bar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: var(--size-small);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.bar-link:hover {
+  text-decoration-thickness: 2px;
+}
+.card-warning {
+  display: flex;
+  gap: 8px;
+  color: var(--bad);
+  font-weight: var(--weight-strong);
+}
+.card-warning .icon {
+  margin-top: 0.2em;
+}
+.card-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding-inline: 6px;
+  color: var(--ink-soft);
+  font-size: var(--size-small);
+}
+.card-note p {
+  color: inherit;
+  font-size: inherit;
+}
+.ways {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+kbd {
+  font: inherit;
+  font-weight: var(--weight-strong);
 }
 .card-question {
   font-size: 1.625rem;
@@ -461,7 +529,9 @@ button.window-x:hover {
   background-size: calc(var(--held, 0) * 100%) 100%;
   transition: background-size 0.15s linear;
 }
-.story[data-step='0'] .yes > * {
+.story[data-step='0'] .yes > *,
+.why .yes > *,
+.yes[data-timer] > * {
   transition: background-size 1s linear;
 }
 .card-camera .clip {
@@ -485,11 +555,15 @@ button.window-x:hover {
     gap: 10px;
     min-height: 74px;
   }
-  .slim-words {
+  .slim-words,
+  .slim-head {
     font-size: 1.0625rem;
   }
-  .wait {
-    font-size: var(--size-small);
+  .reading {
+    gap: 8px;
+  }
+  .card-note {
+    font-size: 0.875rem;
   }
   .slim .clip {
     width: 72px;
@@ -518,4 +592,21 @@ button.window-x:hover {
   .slim .trace {
     display: none;
   }
+}
+
+/* A desktop that is as tall as what is on it */
+.stage-tall {
+  container-type: inline-size;
+  height: auto;
+}
+.stage-tall .stage-in {
+  position: relative;
+  inset: auto;
+}
+.stage-tall .window {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: auto;
+  height: auto;
 }

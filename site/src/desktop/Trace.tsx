@@ -40,6 +40,7 @@ export function lineOf(points: readonly (readonly number[])[], box = points): st
 
 export function Trace({ points: raw, now }: { points: readonly (readonly number[])[]; now?: () => number }) {
   const path = useRef<SVGPathElement>(null)
+  const tip = useRef<SVGCircleElement>(null)
   const motion = useMotion()
   const moves = motion && now !== undefined
   const points = useMemo(() => calm(raw), [raw])
@@ -49,7 +50,11 @@ export function Trace({ points: raw, now }: { points: readonly (readonly number[
     let frame = 0
     const draw = () => {
       const end = Math.max(8, Math.min(points.length, Math.round(now() * 20)))
-      path.current?.setAttribute('d', lineOf(points.slice(Math.max(0, end - TAIL), end), points))
+      const d = lineOf(points.slice(Math.max(0, end - TAIL), end), points)
+      path.current?.setAttribute('d', d)
+      const [x, y] = d.split(' ').slice(-2).map((n) => n.split('Q').pop()!)
+      tip.current?.setAttribute('cx', x!)
+      tip.current?.setAttribute('cy', y!)
       frame = requestAnimationFrame(draw)
     }
     draw()
@@ -61,6 +66,7 @@ export function Trace({ points: raw, now }: { points: readonly (readonly number[
   return (
     <svg className="trace" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true" focusable="false">
       <path ref={path} d={still} />
+      {moves && <circle ref={tip} r={4} cx={-9} cy={-9} />}
     </svg>
   )
 }

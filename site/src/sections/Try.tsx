@@ -4,7 +4,7 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useEffect, useReducer, useRef, useState, type RefObject } from 'react'
-import type { Action } from '@shared/actions'
+import { yesWords } from '@app/viewModel'
 import { useCamera } from '../camera/useCamera'
 import { clipFor } from '../data/clips'
 import { Bar, type BarView } from '../desktop/Bar'
@@ -21,21 +21,14 @@ export interface Asked {
 }
 const QUICK = ['Close Notepad', "Don't close Notepad", 'Type meet me at noon', 'Search for the weather in Boston', 'Write an email to Sam about lunch', 'My sister is visiting next week']
 
-/** The answer in the words of the action, as in the app. */
-export function yesFor(a: Action): string {
-  const what: Partial<Record<Action['type'], string>> = { close_window: 'close it', type_text: 'type it', open_app: 'open it', open_website: 'open it', web_search: 'search', draft_email: 'start it', switch_window: 'switch', undo: 'undo it' }
-  return `Yes, ${what[a.type] ?? 'do it'}`
-}
-
 function viewOf(s: Session, held: number): BarView {
   if (s.offer) {
-    const { warnings, left, needsYes } = s.offer
-    const note = needsYes ? warnings.join(' ') : left === null ? 'It waits for your answer.' : `Runs in ${left} ${left === 1 ? 'second' : 'seconds'}.`
-    return { kind: 'question', said: s.sentence.toLowerCase(), question: s.offer.question, note, yes: yesFor(s.offer.action), held }
+    const { action, question, warnings, left, needsYes } = s.offer
+    return { kind: 'question', words: s.sentence.toLowerCase(), question, warnings, left, sure: needsYes, yes: yesWords(action), held }
   }
   if (s.result) return { kind: 'result', ...s.result, undo: s.result.ok && s.desktop.before !== null }
   if (reading(s)) return { kind: 'listening', words: wordsOf(s.sentence.toLowerCase()), shown: s.shown }
-  return { kind: 'idle', text: 'Pick a sentence, or type one' }
+  return { kind: 'idle', text: 'Sign a command.', small: 'Pick a sentence, or type one.' }
 }
 
 /** Keeps a window on screen for a moment after it closed, so it can leave. */
@@ -101,9 +94,15 @@ export function Try({ asked, section }: { asked: Asked | null; section: RefObjec
     return () => clearInterval(t)
   }, [counting])
 
+  // Someone who is answering is not overtaken by the timer.
+  const answering = camera.thumb.answer !== null
+  useEffect(() => {
+    if (answering) send({ type: 'hold' })
+  }, [answering])
+
   const view = viewOf(s, camera.thumb.answer === 'up' ? camera.thumb.progress : 0)
   const windows = useLeaving(s.desktop.bare ? [] : s.desktop.windows)
-  const news = s.offer ? `You signed: ${s.sentence}. ${s.offer.question} ${s.offer.warnings.join(' ')} ${s.offer.left === null ? 'Choose Yes or No.' : 'Runs by itself in 5 seconds.'}` : (s.result?.message ?? '')
+  const news = s.offer ? `Your words: ${s.sentence}. ${s.offer.question} ${s.offer.warnings.join(' ')} ${s.offer.left === null ? 'Choose Yes or No.' : 'Runs by itself in 5 seconds.'}` : (s.result?.message ?? '')
 
   return (
     <section ref={section} id="try" className="wrap try" aria-labelledby="try-title">
@@ -173,6 +172,13 @@ export function Try({ asked, section }: { asked: Asked | null; section: RefObjec
               onNo={() => answer(false)}
               onType={() => input.current?.focus()}
               onStop={() => (focusStage(), send({ type: 'stop' }))}
+              thumbs={camera.state === 'on'}
+              onStopTimer={() => (focusStage(), send({ type: 'hold' }))}
+              onChangeWords={() => {
+                send({ type: 'hold' })
+                setTyped(s.sentence)
+                input.current?.focus()
+              }}
               onUndo={() => (focusStage(), send({ type: 'undo' }))}
             />
           </Stage>

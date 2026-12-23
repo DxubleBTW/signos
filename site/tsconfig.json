@@ -15,6 +15,7 @@
     "paths": {
       "@shared/*": ["../src/shared/*"],
       "@engine/*": ["../src/engine/*"],
+      "@app/*": ["../src/renderer/lib/*"],
       "@realtime/*": ["../src/realtime/*"],
       "zod": ["./node_modules/zod"],
       "@mediapipe/tasks-vision": ["./node_modules/@mediapipe/tasks-vision"]

@@ -12,6 +12,7 @@ export default defineConfig({
     alias: {
       '@shared': resolve(app, 'shared'),
       '@engine': resolve(app, 'engine'),
+      '@app': resolve(app, 'renderer/lib'),
       '@realtime': resolve(app, 'realtime'),
       zod: resolve(import.meta.dirname, 'node_modules/zod'),
       '@mediapipe/tasks-vision': resolve(import.meta.dirname, 'node_modules/@mediapipe/tasks-vision')
@@ -23,5 +24,5 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2023', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   ssr: { noExternal: [/^@astryxdesign\//] },
-  test: { include: ['tests/unit/**/*.test.ts'] }
+  test: { include: ['tests/unit/**/*.test.{ts,tsx}'] }
 })

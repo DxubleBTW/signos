@@ -71,7 +71,7 @@ test('the keyboard alone can sign, answer, undo and say no, and never loses its 
 
 test('tabbing back into the first screen brings it back into view', async ({ page }) => {
   await page.goto('/')
-  await chip(page, 'Close Notepad').focus()
+  await page.getByRole('button', { name: 'Voice prompt, no speech' }).focus()
   await expect(page.locator('.story')).not.toHaveAttribute('data-step', '0')
   await page.keyboard.press('Shift+Tab')
   await expect(page.getByRole('button', { name: 'Try it on this page' })).toBeFocused()
@@ -88,7 +88,45 @@ test('a safe sentence runs by itself, and the switch makes it wait', async ({ pa
   await expect(page.locator('.try .window[data-app=Chrome]')).toHaveCount(0)
   await page.getByLabel('Always wait for my Yes').click({ force: true })
   await chip(page, 'Search for the weather in Boston').click()
-  await expect(card(page)).toContainText('It waits for your answer.')
+  await expect(card(page)).toContainText('Waits for your answer.')
+})
+
+test('the timer can be stopped, and the words can be changed', async ({ page }) => {
+  await page.goto('/')
+  await chip(page, 'Search for the weather in Boston').click()
+  await page.locator('.try').getByRole('button', { name: 'Stop the timer' }).click()
+  await expect(card(page)).toContainText('Waits for your answer.')
+  await page.locator('.try').getByRole('button', { name: 'Change the words' }).click()
+  await expect(page.getByLabel('Or type a command')).toBeFocused()
+  await expect(page.getByLabel('Or type a command')).toHaveValue('Search for the weather in Boston')
+})
+
+test('the voice prompt gets nothing, and the same command in ASL opens Notepad', async ({ page }) => {
+  await page.goto('/')
+  const why = page.locator('.why')
+  const notepad = why.locator('.window[data-app=Notepad]')
+  // It plays by itself once it is in view.
+  await why.locator('.why-show').scrollIntoViewIfNeeded()
+  await expect(why.locator('.voice')).toContainText('Say a command')
+  await expect(notepad).toHaveCount(0)
+  await expect(why.locator('.voice')).toContainText('No speech came in. Nothing opened.')
+  await expect(why.locator('.bar')).toContainText('Open Notepad?', { timeout: 9000 })
+  await expect(notepad).toBeVisible({ timeout: 6000 })
+  // The voice prompt never opens anything, however long it waits.
+  await why.getByRole('button', { name: 'Voice prompt, no speech' }).click()
+  await expect(notepad).toHaveCount(0)
+  await expect(why.locator('p[role=status]')).toHaveText('No speech came in. Nothing opened.', { timeout: 5000 })
+  await page.waitForTimeout(2500)
+  await expect(notepad).toHaveCount(0)
+  await why.getByRole('button', { name: 'The same command in ASL' }).click()
+  await expect(why.locator('p[role=status]')).toContainText('Notepad is open.', { timeout: 9000 })
+})
+
+test('no video section and no empty share address while there is nothing to show', async ({ page, request }) => {
+  await page.goto('/')
+  await expect(page.locator('#demo')).toHaveCount(0)
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/share\.png$/)
+  expect((await request.get('/share.png')).headers()['content-type']).toBe('image/png')
 })
 
 test('a sentence in the list runs on the desktop above', async ({ page }) => {
@@ -111,6 +149,12 @@ test('without motion nothing moves or sticks, and every step has its own picture
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
   await expect(page.locator('.story-steps .stage')).toHaveCount(5)
   await expect(page.locator('.story-pin')).toHaveCSS('display', 'contents')
+  // The voice section shows its end from the start, and its buttons still switch.
+  await expect(page.locator('.why .window[data-app=Notepad]')).toBeVisible()
+  await page.getByRole('button', { name: 'Voice prompt, no speech' }).click()
+  await expect(page.locator('.why .window[data-app=Notepad]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'The same command in ASL' }).click()
+  await expect(page.locator('.why .window[data-app=Notepad]')).toBeVisible()
   await chip(page, 'Close Notepad').click()
   await expect(card(page)).toBeVisible({ timeout: 500 })
   await page.locator('.try').getByRole('button', { name: 'Yes, close it' }).click()
@@ -125,12 +169,28 @@ test('without motion nothing moves or sticks, and every step has its own picture
   await page.close()
 })
 
+test('high contrast colors reach every icon and marker', async ({ browser }) => {
+  const page = await browser.newPage({ forcedColors: 'active', colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.goto('/')
+  const dim = await page.evaluate(() => {
+    const light = (c: string) => c.match(/\d+/g)!.slice(0, 3).reduce((sum, n) => sum + +n, 0) > 380
+    const bad: string[] = []
+    for (const e of document.querySelectorAll('main .icon, header .icon')) if (!e.closest('.tile, .chip') && !light(getComputedStyle(e).color)) bad.push(e.parentElement!.className + ' ' + e.parentElement!.textContent)
+    for (const e of document.querySelectorAll('.where')) if (!light(getComputedStyle(e, '::before').backgroundColor)) bad.push(e.textContent!)
+    return bad
+  })
+  expect(dim).toEqual([])
+  await page.close()
+})
+
 test('without scripts the whole text is there', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'No signer has tested SignOS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No Deaf person and no signer has tested SignOS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Voice control needs speech. SignOS takes ASL.' })).toBeVisible()
+  await expect(page.locator('.why blockquote')).toHaveCount(3)
   await expect(page.getByRole('heading', { name: 'The window closes' })).toBeVisible()
   await context.close()
 })

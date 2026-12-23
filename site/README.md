@@ -17,6 +17,7 @@ The clips are synthetic, are not in the repo, and are copied into the git-ignore
 | `npm run preview` | Serves `dist/` on http://localhost:5311 with the headers from `public/_headers` |
 | `npm test` | Unit tests, then browser tests on `dist/`. Run `npm run build` first. |
 | `npm run fake-camera` | Makes the fake webcam picture for the camera test. Needs ffmpeg and the clips. |
+| `npm run share` | Takes the share picture from the built first screen. Build before and after. |
 | `npm run theme` | Rebuilds the Astryx theme after a change in `src/theme/signosTheme.ts` |
 | `npm run track` | Reads the hand path from the clips again. Needs `npm run dev` running. |
 
@@ -24,10 +25,10 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 ## Where things are
 
-- `src/links.ts`: download link and demo video. Change these two and rebuild.
+- `src/links.ts`: download link, demo video and the address of the site. Change them here and rebuild.
 - `src/styles/tokens.css`: all colors, sizes, corners and shadows.
 - `src/desktop/`: the bar and the pretend desktop. `src/sections/`: the page. `src/sim/`: the simulation.
-- `src/engine`, `src/shared` and `src/realtime` in the folder above are the app's own code. The site reads them and never changes them, so build from the full repo.
+- `src/engine`, `src/shared`, `src/realtime` and `src/renderer/lib` in the folder above are the app's own code. The site reads them and never changes them, so build from the full repo.
 
 ## Hosting
 
