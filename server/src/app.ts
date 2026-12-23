@@ -16,8 +16,9 @@ export interface Limits {
   reserve(amount: number, cap: number): Awaitable<boolean>
   settle(reserved: number, actual: number): Awaitable<void>
   openSession(label: string, credits: number, left: number, until: number, most: number): Awaitable<boolean>
-  holdRecording(credits: number, left: number, until: number): Awaitable<boolean>
+  holdRecording(label: string, id: string, credits: number, left: number, until: number): Awaitable<boolean>
   closeSession(label: string): Awaitable<void>
+  dropRecording(id: string): Awaitable<void>
   trackCall(label: string, id: string, endAt: number): Awaitable<boolean>
   ownsCall(label: string, id: string): Awaitable<boolean>
   endCall(id: string): Awaitable<void>
@@ -312,8 +313,12 @@ export function createApp(deps: AppDeps) {
     const credits = await left()
     if (credits < RECORDING_CREDITS) throw new Refused('budget_reached')
     await take(c, 'translation')
-    if (!(await deps.limits.holdRecording(RECORDING_CREDITS, credits, deps.now() + RECORDING_MS))) throw new Refused('busy')
-    const job = await signSpeak('/sign/translations', Translation, { body: { model: 'iris.5.glance', input: { data: base64(bytes), mime_type: mime } } })
+    const hold = crypto.randomUUID()
+    if (!(await deps.limits.holdRecording(c.get('label'), hold, RECORDING_CREDITS, credits, deps.now() + RECORDING_MS))) throw new Refused('busy')
+    const job = await signSpeak('/sign/translations', Translation, { body: { model: 'iris.5.glance', input: { data: base64(bytes), mime_type: mime } } }).catch(async (e: unknown) => {
+      await deps.limits.dropRecording(hold)
+      throw e
+    })
     await deps.limits.own(c.get('label'), job.id)
     return c.json(present(job))
   })

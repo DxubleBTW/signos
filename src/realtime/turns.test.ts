@@ -14,6 +14,7 @@ function run() {
   return {
     log,
     missed,
+    begin: () => turns.begin(t),
     end: () => turns.end(t),
     words: () => log.map(([w]) => w),
     activity: (signing: boolean) => turns.activity(signing, t),
@@ -221,6 +222,27 @@ describe('when a sentence starts and stops', () => {
     r.hands(null, 2900)
     expect(r.words()).toEqual(['start'])
     r.hands(null, 200)
+    expect(r.words()).toEqual(['start', 'stop'])
+  })
+  it('a clip that ends before Sign-Speak notices it still ends the sentence', () => {
+    const r = run()
+    r.begin()
+    r.hands(null, 2300)
+    r.end()
+    r.hands(null, 1700)
+    r.activity(true)
+    r.hands(null, 10_000)
+    expect(r.words()).toEqual(['start', 'stop'])
+    expect(r.log[1]![1]).toBeLessThanOrEqual(6400)
+  })
+  it('after the time limit, a blink of idle is not a rest', () => {
+    const r = run()
+    r.activity(true)
+    r.hands(MOVING, 25_100)
+    r.activity(false)
+    r.hands(MOVING, 100)
+    r.activity(true)
+    r.hands(MOVING, 5000)
     expect(r.words()).toEqual(['start', 'stop'])
   })
   it('after the time limit, a short rest is enough to start the next sentence', () => {

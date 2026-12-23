@@ -876,6 +876,61 @@ it('does not apply late words from the previous question to a new one', async ()
   expect(ran).toEqual([])
 })
 
+it.each([1100, 5999, 6000, 9000, 20_000])('does not take a yes that comes %i ms late for another question', async (ms) => {
+  await listen()
+  await c.submitText('press enter')
+  c.onMedia({ type: 'signing_started' })
+  c.onMedia({ type: 'signing_stopped' })
+  await vi.advanceTimersByTimeAsync(ms)
+  await c.submitText('close notepad')
+  c.onMedia({ type: 'signing_started' })
+  c.onMedia({ type: 'partial', itemId: 'old', text: 'ye' })
+  c.onMedia({ type: 'final', itemId: 'old', text: 'yes', segments: [], confidence: 1, delayMs: ms })
+  await settle()
+  expect(ran).toEqual([])
+})
+
+it('one sentence without words does not make every later question ask twice', async () => {
+  await listen()
+  c.onMedia({ type: 'signing_started' })
+  c.onMedia({ type: 'signing_stopped' })
+  await vi.advanceTimersByTimeAsync(1500)
+  for (let i = 0; i < 5; i++) {
+    c.onMedia({ type: 'signing_started' })
+    c.onMedia({ type: 'partial', itemId: `c${i}`, text: 'Close' })
+    await vi.advanceTimersByTimeAsync(400)
+    c.onMedia({ type: 'partial', itemId: `c${i}`, text: 'Close Notepad' })
+    c.onMedia({ type: 'signing_stopped' })
+    await vi.advanceTimersByTimeAsync(1500)
+    c.onMedia({ type: 'final', itemId: `c${i}`, text: 'Close Notepad', segments: [], confidence: 1, delayMs: 1500 })
+    await settle()
+    c.onMedia({ type: 'signing_started' })
+    c.onMedia({ type: 'signing_stopped' })
+    await vi.advanceTimersByTimeAsync(1000)
+    c.onMedia({ type: 'final', itemId: `y${i}`, text: 'Yes', segments: [], confidence: 1, delayMs: 1000 })
+    await settle()
+    expect(ran).toHaveLength(i + 1)
+    await vi.advanceTimersByTimeAsync(3000)
+  }
+})
+
+it('tries again to tell the server about a call, and hangs up when it cannot', async () => {
+  deps.server.registerCall = vi.fn(async () => Promise.reject(new Error('offline')))
+  await listen()
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(deps.server.registerCall).toHaveBeenCalledTimes(3)
+  expect(state()).toMatchObject({ phase: 'failed', listening: false })
+})
+
+it('goes on when the server hears about the call on the second try', async () => {
+  let n = 0
+  deps.server.registerCall = vi.fn(async () => (n++ ? undefined : Promise.reject(new Error('offline'))))
+  await listen()
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(deps.server.registerCall).toHaveBeenCalledTimes(2)
+  expect(state().listening).toBe(true)
+})
+
 it('rejects a line break in a final transcript before typing', async () => {
   await listen()
   await sign('type hello\nworld')

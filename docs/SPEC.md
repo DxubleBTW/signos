@@ -123,7 +123,7 @@ Each check passes or fails.
 4. While that question is open, "yes" closes Notepad and "no" drops it. "yes open chrome" does not count as Yes.
 5. "press enter" and "save" always wait for Yes.
 6. "type hello" always waits for Yes, and the full text is shown first.
-7. Text with a line break or other control character is refused and nothing is typed.
+7. A sentence with a line break or other control character inside it is refused and nothing is typed.
 8. "don't close notepad" returns unclear and nothing runs.
 9. "open chrome and delete my files" is not matched by the rules.
 10. An action from Claude always needs Yes, whatever Claude returns.

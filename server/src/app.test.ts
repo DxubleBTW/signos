@@ -260,6 +260,17 @@ describe('feedback, calls and translations', () => {
     const all = await Promise.all([1, 2, 3, 4].map(() => video(3)))
     expect(all.map((r) => r.status).sort()).toEqual([200, 200, 503, 503])
   })
+  it('takes a recording when the live session that came before it never connected', async () => {
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(56)] }) : json(url.includes('secrets') ? minted : job, 201)))
+    expect((await post('/v1/session', { handsFree: true, avatar: null })).status).toBe(200)
+    expect((await video(3)).status).toBe(200)
+  })
+  it('gives the credit back when Sign-Speak refuses a recording', async () => {
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(59)] }) : json({}, 400)))
+    expect((await video(3)).status).toBe(502)
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(59)] }) : json(job, 202)))
+    expect((await video(3)).status).toBe(200)
+  })
   it('refuses big files and other types', async () => {
     expect((await video(13 * 1024 * 1024)).status).toBe(413)
     expect((await video(3, 'text/html')).status).toBe(400)

@@ -120,12 +120,21 @@ export class Ledger {
     this.store.put('sessions', open.filter((_, i) => i !== at))
   }
 
-  /** Holds credit for a recording until its cost shows up in the usage. */
-  holdRecording(credits: number, left: number, until: number): boolean {
-    const open = this.sessions()
+  /**
+   * Holds credit for a recording until its cost shows up in the usage. SignOS records when a live session did not
+   * connect, so a session of the same code that waits for a call does not stand in the way.
+   */
+  holdRecording(label: string, id: string, credits: number, left: number, until: number): boolean {
+    const all = this.sessions()
+    const open = all.filter((s) => s.call || s.label !== label)
     if (open.reduce((sum, s) => sum + s.credits, 0) + credits > left) return false
-    this.store.put('sessions', [...open, { label: '', credits, until, call: 'recording' }])
+    this.store.put('sessions', [...all, { label, credits, until, call: id }])
     return true
+  }
+
+  /** Gives back the credit of a recording that Sign-Speak refused. */
+  dropRecording(id: string): void {
+    this.store.put('sessions', this.sessions().filter((s) => s.call !== id))
   }
 
   /** Watches a call. A call that is already watched keeps its deadline. */

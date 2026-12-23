@@ -14,6 +14,8 @@ export interface Sentence {
 interface Entry extends Sentence {
   item: string | null
   stoppedAt: number | null
+  /** When its first words came. */
+  heardAt: number
   /** Its recording was handed over, so the words come from the server. */
   recorded: boolean
   timer?: NodeJS.Timeout
@@ -24,7 +26,9 @@ const FINAL_LIMIT_MS = 10_000
 /** The first words of a sentence can arrive this long after it stopped, but not later. */
 const LATE_WORDS_MS = 1000
 /** For this long after a sentence stopped, words could still be its own. The slowest we measured took 5.1 seconds. */
-const DOUBT_MS = 6000
+const DOUBT_MS = 30_000
+/** Words that keep changing for this long while the user signs come from what they sign now, because that stops at `slr.stop`. */
+const PROOF_MS = 250
 
 /**
  * Keeps track of which words belong to which sentence.
@@ -52,6 +56,13 @@ export function createSentences(onLost: (s: Sentence) => void) {
     s.unsure = expected.some((x) => x.offer !== s.offer)
     expected.shift()
     s.item = item
+    s.heardAt = Date.now()
+  }
+  /** These words are certainly its own. Words arrive in order, so nothing older will get any. */
+  function prove(s: Entry): void {
+    s.unsure = false
+    const later = list.slice(list.indexOf(s) + 1)
+    expected = expected.filter((x) => later.includes(x))
   }
   /** Words arrive in order, so whatever is older than `s` will not get any. */
   function close(s: Sentence): void {
@@ -76,7 +87,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
   return {
     start(offer: number | null, target: TargetWindow | null): Sentence {
       stop()
-      const s: Entry = { offer, target, dropped: false, unsure: false, item: null, stoppedAt: null, recorded: false }
+      const s: Entry = { offer, target, dropped: false, unsure: false, item: null, heardAt: 0, stoppedAt: null, recorded: false }
       list.push(s)
       expected.push(s)
       return s
@@ -87,6 +98,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
       const free = list.filter((s) => s.item === null)
       const s = known(item) ?? (lost.has(item) ? undefined : (free.find((x) => x.stoppedAt === null || Date.now() - x.stoppedAt < LATE_WORDS_MS) ?? free[0]))
       if (s && s.item === null) claim(s, item)
+      else if (s && s.stoppedAt === null && Date.now() - s.heardAt >= PROOF_MS) prove(s)
       return s ?? null
     },
     /** Whose final words these are. That sentence is over then. */

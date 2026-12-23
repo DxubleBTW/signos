@@ -60,8 +60,6 @@ function readEmail(s: string): Action | null {
     /^e-?mail(?<rest> .+)$/i.exec(s)
   if (!m) return null
   let rest = dropEndMarks(m.groups?.rest ?? '') === '' ? '' : (m.groups?.rest ?? '')
-  // "Write an email, will you?" names nobody.
-  if (/\b(?:will|would|can|could|won't) you$/i.test(dropEndMarks(rest))) return null
   const draft: Extract<Action, { type: 'draft_email' }> = { type: 'draft_email' }
 
   const body = /^(.*?)(?:,? and)? (?:saying|that says|say) (.+)$/i.exec(rest)
@@ -74,6 +72,8 @@ function readEmail(s: string): Action | null {
     rest = subject[1]!
     draft.subject = dropEndMarks(subject[2]!)
   }
+  // "Write an email, will you?" names nobody.
+  if (/\b(?:will|would|can|could|won't) you$/i.test(dropEndMarks(rest))) return null
   rest = rest.replace(/^,? (?:to )?/i, '').trim()
   if (rest) {
     const to = name(rest)

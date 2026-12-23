@@ -6,6 +6,10 @@ it.each(['Look for my keys under the couch.', 'Write an email, will you?'])('rej
   expect(interpretWithRules(sentence)?.kind).not.toBe('action')
 })
 
+it('still reads a body that ends in a question', () => {
+  expect(interpretWithRules('Email Sam saying I can help, can you?')).toMatchObject({ kind: 'action', action: { type: 'draft_email', to: 'Sam' } })
+})
+
 it('does not infer lag from a long finished fidget and ignore the clip end', () => {
   const stop = vi.fn()
   const t = createTurns({ start: vi.fn(), stop })

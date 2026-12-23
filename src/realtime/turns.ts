@@ -16,6 +16,8 @@ export interface Turns {
   activity(signing: boolean, now: number): void
   hands(hands: Hands, now: number): void
   tick(now: number): void
+  /** A test clip starts. */
+  begin(now: number): void
   /** The sentence is known to be over, for example because the test clip ended. */
   end(now: number): void
 }
@@ -60,10 +62,16 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
   let endsAt: number | null = null
   /** The time limit ended the last sentence. The next one needs a rest first, or signing without a pause would never stop. */
   let needsRest = false
+  let idleFrom: number | null = null
+  let clipFrom: number | null = null
+  /** The clip ended before Sign-Speak noticed the signing in it. */
+  let clipTo: number | null = null
 
   function start(now: number): void {
     since = now
-    endsAt = null
+    // The longest it can be behind: it noticed the very start of the clip only now.
+    endsAt = clipTo === null || clipFrom === null || now - clipTo > MOST_LATE_MS ? null : clipTo + Math.max(late, now - clipFrom)
+    clipTo = null
     needsRest = false
     tracked = false
     lastSeen = now
@@ -113,8 +121,14 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
     activity(signing, now) {
       if (signing === reported) return
       reported = signing
-      if (signing && since === null) measure(now)
-      if (signing && since === null) start(now)
+      if (!signing) idleFrom = now
+      else if (since === null) {
+        // A blink of "idle" while the hands go on is not a rest.
+        if (idleFrom !== null && now - idleFrom > SHORT_REST_MS) needsRest = false
+        if (needsRest) return
+        measure(now)
+        start(now)
+      }
       if (signing) idleSince = null
       else if (since !== null) {
         if (tracked && now - lastMoved < RESTING_MS) idleSince = now
@@ -134,8 +148,15 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
       frames.push({ hands, at: now })
       catchUp(now)
     },
+    begin(now) {
+      clipFrom = now
+      clipTo = null
+    },
     end(now) {
-      if (since === null) return
+      if (since === null) {
+        clipTo = now
+        return
+      }
       // Sign-Speak still has to see the end of it.
       if (late === 0) stop()
       else endsAt = now + late
@@ -146,7 +167,7 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
       const handsDone = tracked && (now - lastSeen >= HANDS_DOWN_MS || now - lastMoved >= HANDS_HELD_MS)
       const reallyIdle = idleSince !== null && (now - lastMoved >= RESTING_MS || now - idleSince >= IDLE_DOUBT_MS)
       const tooLong = now - since >= LONGEST_MS
-      if (tooLong) needsRest = true
+      if (tooLong) needsRest = tracked
       if (handsDone || reallyIdle || tooLong || (endsAt !== null && now >= endsAt)) stop()
     }
   }

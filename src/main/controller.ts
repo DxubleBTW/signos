@@ -78,6 +78,7 @@ const PROBLEMS: Record<string, { message: string; fix: AppState['fix'] }> = {
   insufficient_credits: { message: 'The Sign-Speak credit for this demo is used up. You can still type commands.', fix: null },
   session_expired: { message: 'This listening session reached its time limit. Start listening again.', fix: 'retry' }
 }
+const TELL_AGAIN_MS = 2000
 const NOT_RECORDED = 'That sentence could not be recorded. Sign it again.'
 const OTHER_PROBLEM = { message: 'Reading your signing stopped working. Start listening again.', fix: 'retry' as const }
 
@@ -505,11 +506,19 @@ export function createController(deps: ControllerDeps) {
 
   function opened(id: string): void {
     const mine: NonNullable<typeof call> = { id, known: null }
-    mine.known = deps.server.registerCall(id).then(
-      () => void (mine.known = null),
-      () => void (mine.known = null)
-    )
     call = mine
+    const tell = async (triesLeft: number): Promise<void> => {
+      try {
+        await deps.server.registerCall(id)
+      } catch {
+        if (call !== mine) return
+        // The server ends calls that run too long or too expensive, so one it does not know about must not go on.
+        if (triesLeft === 0) return fail(PROBLEMS.connection_lost!.message, 'retry')
+        await new Promise((r) => setTimeout(r, TELL_AGAIN_MS))
+        if (call === mine) await tell(triesLeft - 1)
+      }
+    }
+    mine.known = tell(2).then(() => void (mine.known = null))
   }
 
   function onMedia(e: MediaEvent): void {

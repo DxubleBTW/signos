@@ -22,12 +22,14 @@ export async function watchCalls({ ledger, hangUp, left, now }: WatchDeps): Prom
     const credits = await left().catch(() => null)
     if (credits !== null && credits <= 0) end = ledger.openCalls()
   }
-  let failed = false
+  const failed = new Set<string>()
   for (const id of end) {
     if (await hangUp(id)) ledger.endCall(id)
-    else failed = true
+    else failed.add(id)
   }
-  const { next } = ledger.dueCalls()
-  const times = [failed ? now() + RETRY_MS : null, next, next === null ? null : now() + CHECK_MS].filter((t) => t !== null)
+  const { due, next } = ledger.dueCalls()
+  // Another call ran out of time while this one waited for the network.
+  if (due.some((id) => !failed.has(id))) return now()
+  const times = [failed.size ? now() + RETRY_MS : null, next, next === null ? null : now() + CHECK_MS].filter((t) => t !== null)
   return times.length ? Math.min(...times) : null
 }

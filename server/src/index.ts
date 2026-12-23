@@ -41,8 +41,11 @@ export class LimitsObject extends DurableObject<Env> {
   openSession(label: string, credits: number, left: number, until: number, most: number) {
     return this.ledger.openSession(label, credits, left, until, most)
   }
-  holdRecording(credits: number, left: number, until: number) {
-    return this.ledger.holdRecording(credits, left, until)
+  holdRecording(label: string, id: string, credits: number, left: number, until: number) {
+    return this.ledger.holdRecording(label, id, credits, left, until)
+  }
+  dropRecording(id: string) {
+    this.ledger.dropRecording(id)
   }
   closeSession(label: string) {
     this.ledger.closeSession(label)
