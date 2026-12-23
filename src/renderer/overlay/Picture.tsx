@@ -27,7 +27,7 @@ export function Picture({ size, clip, mirrored, label, reading }: Props) {
       <Video stream="camera" name={name} />
       <HandTrace ink={reading} />
       {label && <figcaption className="picture-label">{label}</figcaption>}
-      {size !== 'corner' && (
+      {size !== 'corner' && !clip && (
         <button type="button" className="picture-size" title={size === 'big' ? 'Smaller picture' : 'Larger picture'} onClick={() => void window.signos.updateSettings({ bigPicture: size !== 'big' })}>
           <Icon name={size === 'big' ? 'smaller' : 'larger'} />
           <span className="sr-only">{size === 'big' ? 'Smaller picture' : 'Larger picture'}</span>

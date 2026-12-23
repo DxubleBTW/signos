@@ -14,7 +14,7 @@ export function TestClips({ compact = false }: { compact?: boolean }) {
     setBusy(true)
     try {
       const r = await fn()
-      setResult(r ?? { ok: true, message: 'SignOS is using the camera again.' })
+      setResult(r ?? { ok: true, message: 'SignOS uses your camera again.' })
     } finally {
       setBusy(false)
     }
@@ -47,7 +47,7 @@ export function TestClips({ compact = false }: { compact?: boolean }) {
             Choose a video file
           </button>
           <button type="button" disabled={busy} onClick={() => void run(() => window.signos.useCamera())}>
-            Use the camera again
+            Use my camera
           </button>
         </div>
       )}

@@ -126,6 +126,7 @@ export function createController(deps: ControllerDeps) {
     if (!state.listening) return
     quiet = setTimeout(() => {
       endSession()
+      leaveClip()
       set({ phase: 'idle', action: null, autoRunAt: null, message: 'Listening stopped after 3 minutes without signing.', fix: null })
     }, QUIET_LIMIT_MS)
   }
@@ -201,7 +202,7 @@ export function createController(deps: ControllerDeps) {
     try {
       const s = await deps.server.session({ handsFree, avatar: avatarOn ? avatarId : null })
       if (mine !== sessionNo) return
-      deps.media({ type: 'connect', clientSecret: s.clientSecret, iceServers: s.iceServers, cameraId, clipUrl: clip?.url ?? null, handsFree })
+      deps.media({ type: 'connect', clientSecret: s.clientSecret, iceServers: s.iceServers, cameraId, clipUrl: clip?.url ?? null, handsFree, fps: s.fps })
       sessionEnd = setTimeout(() => fail(PROBLEMS.session_expired!.message, 'retry'), s.maxSeconds * 1000)
       touch()
     } catch (e) {
@@ -211,8 +212,15 @@ export function createController(deps: ControllerDeps) {
     }
   }
 
+  /** A clip is for one session. After it, Start means the camera. */
+  function leaveClip(): void {
+    clip = null
+    set({ source: 'camera', synthetic: false })
+  }
+
   function stopListening(): void {
     endSession()
+    leaveClip()
     set({ phase: 'idle', action: null, autoRunAt: null, message: null, fix: null })
   }
 
@@ -630,9 +638,10 @@ export function createController(deps: ControllerDeps) {
       set({ source: 'clip', synthetic: next.synthetic })
     },
     useCamera(): void {
-      if (state.listening) stopListening()
-      clip = null
-      set({ source: 'camera', synthetic: false })
+      const goOn = state.listening
+      if (goOn) stopListening()
+      else leaveClip()
+      if (goOn) void startListening()
     },
     hotkeyTaken(taken: boolean): void {
       if (taken !== state.hotkeyTaken) set({ hotkeyTaken: taken })
