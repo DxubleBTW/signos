@@ -155,6 +155,16 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
           {view.decision && (
             <>
               {heading}
+              {view.decision.details.length > 0 && (
+                <dl className="details" tabIndex={0} aria-label="The whole text" role="group">
+                  {view.decision.details.map((d) => (
+                    <div key={d.label}>
+                      <dt>{d.label}</dt>
+                      <dd>{d.text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {view.decision.warnings.length > 0 && (
                 <ul className="warnings">
                   {view.decision.warnings.map((w) => (

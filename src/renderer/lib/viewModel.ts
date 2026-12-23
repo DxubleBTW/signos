@@ -21,12 +21,16 @@ export interface WordsView {
 }
 
 export interface DecisionView {
+  /** Goes back with a Yes, so it can only answer this question. */
+  id: number
   kind: 'review' | 'confirm'
   title: string
   question: string
   yesLabel: string
   noLabel: string
   warnings: string[]
+  /** The whole text, when the question only shows the start of it. */
+  details: { label: string; text: string }[]
   /** Who worked out the action, when the user should know. */
   note: string | null
   goesTo: string | null
@@ -124,12 +128,14 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   let decision: DecisionView | null = null
   if ((phase === 'review' || phase === 'confirm') && action) {
     decision = {
+      id: action.id,
       kind: phase,
       title: action.title,
       question: action.question,
       yesLabel: yesLabel(action.title),
       noLabel: 'No, cancel',
       warnings: action.warnings,
+      details: action.details,
       note:
         action.by === 'claude'
           ? 'Claude worked this out from your words. It may be wrong.'
@@ -154,10 +160,11 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   const byHand = listening && (!opts.handsFree || state.mode === 'upload')
   let sentenceButton: 'start' | 'end' | null = null
   if (byHand) {
-    if (phase === 'signing') sentenceButton = 'end'
+    // An answer to a question is a sentence too.
+    if (state.signing || phase === 'signing') sentenceButton = 'end'
     else if (['ready', 'review', 'confirm', 'unclear', 'done', 'failed'].includes(phase)) sentenceButton = 'start'
   }
-  const sentenceButtonMain = phase === 'ready' || phase === 'signing'
+  const sentenceButtonMain = phase === 'ready' || sentenceButton === 'end'
 
   const hotkey = formatAccelerator(opts.hotkey)
   const message = state.message?.trim() ? state.message.trim() : null
@@ -170,7 +177,11 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   switch (phase) {
     case 'idle':
       heading = practice ? 'Signing needs an access code.' : 'Your camera is off.'
-      detail = practice ? 'Typing works without one.' : `Press ${hotkey} in any app to start signing.`
+      detail = practice
+        ? 'Typing works without one.'
+        : state.hotkeyTaken
+          ? `Another app already uses ${hotkey}. Pick other keys in settings.`
+          : `Press ${hotkey} in any app to start signing.`
       // `message` here is left over from `done` and was announced then.
       announce = practice ? 'Not listening. Only typing works for now.' : 'Not listening.'
       break

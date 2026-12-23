@@ -6,7 +6,7 @@ import { plain } from '@engine/text'
 import type { Action } from '@shared/actions'
 import type { Settings } from '@shared/settings'
 import type { Prepared, RunResult, TargetWindow } from './controller'
-import type { Desktop, OpenWindow } from './windows/desktop'
+import type { Desktop, InstalledApp, OpenWindow } from './windows/desktop'
 
 const SEARCH: Record<Settings['searchEngine'], string> = {
   google: 'https://www.google.com/search',
@@ -33,14 +33,21 @@ export interface ExecutorDeps {
 const steady = (title: string) => title.replace(/^(?:[*●]|\(\d+\+?\))\s*/, '')
 
 const no = (message: string): Prepared => ({ ok: false, message })
+const failed = (message: string): RunResult => ({ ok: false, message })
+const STOPPED = failed('Stopped, so nothing was done.')
+const KEYS_HELD = failed('A Ctrl, Alt, Shift or Windows key is held down, so nothing was done. Let go of it, then try again.')
 
 /** Finds the real app, window or file first, so the user agrees to that and not to a word. */
 export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
   const windowNames = (w: OpenWindow) => [w.program, w.title.split(/ [-–—] /).at(-1) ?? '', w.title]
 
-  function ready(action: Action, run: () => Promise<RunResult>, targetWindow: string | null = null): Prepared {
-    return { ok: true, ...describeAction(action, targetWindow), targetWindow, run }
+  function ready(action: Action, run: (signal: AbortSignal) => Promise<RunResult>, w: OpenWindow | null = null): Prepared {
+    const targetWindow = w?.title ?? null
+    return { ok: true, ...describeAction(action, targetWindow), targetWindow, program: w?.program ?? null, run: async (signal) => (signal.aborted ? STOPPED : run(signal)) }
   }
+
+  /** The window as it is now, if it still is what the user was shown. Windows can give an old number to a new window. */
+  const stillThere = (w: OpenWindow) => desktop.windows().find((x) => x.id === w.id && x.program === w.program && steady(x.title) === steady(w.title)) ?? null
 
   function currentTarget(target: TargetWindow | null): OpenWindow | null {
     return desktop.windows().find((w) => w.id === target?.id) ?? null
@@ -75,21 +82,24 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
     return ready({ type: 'open_app', app: picked.name }, async () => {
       const before = new Set(desktop.windows().map((w) => w.id))
       desktop.launch(picked)
-      const isNew = () => desktop.windows().filter((w) => !before.has(w.id))
+      // Another app can open a window at the same moment. Closing that one would be wrong.
+      const isNew = () => desktop.windows().filter((w) => !before.has(w.id) && belongsTo(picked, w))
       await until(() => isNew().length > 0, 50)
       const opened = isNew()
       const message = `Opened ${picked.name}.`
       if (opened.length !== 1) return { ok: true, message }
-      const { id, title } = opened[0]!
+      const w = opened[0]!
       return {
         ok: true,
         message,
         undo: {
-          title: `Close ${title}`,
+          title: `Close ${w.title}`,
           needsYes: true,
           warnings: ['Unsaved work in this window may be lost.'],
-          run: async () => {
-            desktop.close(id)
+          run: async (signal) => {
+            if (signal.aborted) return STOPPED
+            if (!stillThere(w)) return failed('That window is closed or shows something else now, so SignOS left it alone.')
+            desktop.close(w.id)
             return { ok: true, message: `Closed ${picked.name}.` }
           }
         }
@@ -97,32 +107,48 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
     })
   }
 
+  function belongsTo(app: InstalledApp, w: OpenWindow): boolean {
+    const file = app.id.split('\\').at(-1)!.replace(/\.exe$/i, '')
+    return file.toLowerCase() === w.program.toLowerCase() || goodMatches(app.name, [w], windowNames).length > 0
+  }
+
   /** Runs `act` in the window the user was in, but only if it is still that window and really in front. */
-  function inWindow(action: Action, target: TargetWindow | null, act: (w: OpenWindow) => Promise<RunResult>): Prepared {
+  function inWindow(action: Action, target: TargetWindow | null, act: (w: OpenWindow, signal: AbortSignal) => Promise<RunResult>): Prepared {
     const w = currentTarget(target)
     if (!w) return no(target ? 'The window you were using is closed.' : 'Click the window you want to use first, then sign again.')
     if (!desktop.canControl(w.id)) return no(`Windows does not let SignOS control "${w.title}" because it runs as administrator.`)
     return ready(
       action,
-      async () => {
-        const now = currentTarget(w)
-        if (!now) return { ok: false, message: 'That window closed first, so nothing was done.' }
-        if (steady(now.title) !== steady(w.title)) return { ok: false, message: 'That window changed after you saw the action, so nothing was done. Sign it again.' }
-        if (!(await desktop.focus(w.id))) return { ok: false, message: `"${w.title}" could not be brought to the front, so nothing was done.` }
-        return act(w)
+      async (signal) => {
+        const keysUp = await desktop.keysUp(signal)
+        if (signal.aborted) return STOPPED
+        if (!keysUp) return KEYS_HELD
+        if (!currentTarget(w)) return failed('That window closed first, so nothing was done.')
+        const changed = failed('That window changed after you saw the action, so nothing was done. Sign it again.')
+        if (!stillThere(w)) return changed
+        const inFront = await desktop.focus(w.id, signal)
+        if (signal.aborted) return STOPPED
+        if (!inFront) return failed(`"${w.title}" could not be brought to the front, so nothing was done.`)
+        return stillThere(w) ? act(w, signal) : changed
       },
-      w.title
+      w
     )
   }
+
+  const notPressed = (signal: AbortSignal) => (signal.aborted ? STOPPED : failed('Another window came to the front or a key was held down, so nothing was pressed.'))
 
   const undoInWindow = (w: OpenWindow): RunResult['undo'] => ({
     title: `Press Ctrl+Z in ${w.title}`,
     needsYes: true,
     warnings: ['Ctrl+Z may take back more than the last step.'],
-    run: async () => {
-      if (!desktop.isOpen(w.id) || !(await desktop.focus(w.id))) return { ok: false, message: 'That window could not be reached.' }
-      await desktop.press('undo')
-      return { ok: true, message: 'Pressed Ctrl+Z.' }
+    run: async (signal) => {
+      const keysUp = await desktop.keysUp(signal)
+      if (signal.aborted) return STOPPED
+      if (!keysUp) return KEYS_HELD
+      const inFront = desktop.isOpen(w.id) && (await desktop.focus(w.id, signal))
+      if (signal.aborted) return STOPPED
+      if (!inFront) return failed('That window could not be reached.')
+      return (await desktop.press('undo', w.id, signal)) ? { ok: true, message: 'Pressed Ctrl+Z.' } : notPressed(signal)
     }
   })
 
@@ -138,7 +164,8 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
           title: before.muted ? 'Mute the sound again' : `Set the volume back to ${before.level} percent`,
           needsYes: false,
           warnings: [],
-          run: async () => {
+          run: async (signal) => {
+            if (signal.aborted) return STOPPED
             desktop.setVolume(before.level)
             desktop.setMuted(before.muted)
             return { ok: true, message: before.muted ? 'The sound is off again.' : `Volume is back at ${before.level} percent.` }
@@ -163,34 +190,47 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
         })
       }
       case 'type_text':
-        return inWindow(action, target, async (w) => {
-          const count = await desktop.type(w.id, action.text)
-          if (count < action.text.length) return { ok: false, message: 'Another window came to the front, so only part of the text was typed.', undo: undoInWindow(w) }
+        return inWindow(action, target, async (w, signal) => {
+          const count = await desktop.type(w.id, action.text, signal)
+          if (count < action.text.length) {
+            const why = signal.aborted ? 'Stopped' : 'Another window came to the front or a key was held down'
+            // Without any typed text, Ctrl+Z would take back the user's own work.
+            return count === 0
+              ? failed(signal.aborted ? STOPPED.message : `${why}, so nothing was typed.`)
+              : { ...failed(`${why}, so only part of the text was typed.`), undo: undoInWindow(w) }
+          }
           return { ok: true, message: `Typed into ${w.title}.`, undo: undoInWindow(w) }
         })
       case 'press_key': {
         const { key } = action
         if (key === 'show_desktop') {
-          return ready(action, async () => {
-            await desktop.press(key)
-            return {
-              ok: true,
-              message: 'Showing the desktop.',
-              undo: { title: 'Bring the windows back', needsYes: false, warnings: [], run: async () => (await desktop.press(key), { ok: true, message: 'The windows are back.' }) }
-            }
+          const pressed = async (signal: AbortSignal, message: string): Promise<RunResult> => {
+            const keysUp = await desktop.keysUp(signal)
+            if (!keysUp && !signal.aborted) return KEYS_HELD
+            return (await desktop.press(key, null, signal)) ? { ok: true, message } : notPressed(signal)
+          }
+          return ready(action, async (signal) => {
+            const result = await pressed(signal, 'Showing the desktop.')
+            if (!result.ok) return result
+            return { ...result, undo: { title: 'Bring the windows back', needsYes: false, warnings: [], run: (again) => pressed(again, 'The windows are back.') } }
           })
         }
-        return inWindow(action, target, async (w) => {
-          await desktop.press(key)
+        return inWindow(action, target, async (w, signal) => {
+          if (!(await desktop.press(key, w.id, signal))) return notPressed(signal)
           return { ok: true, message: `${describeAction(action, null).title}: done in ${w.title}.`, ...(key === 'paste' && { undo: undoInWindow(w) }) }
         })
       }
       case 'switch_window': {
-        const w = goodMatches(action.target, desktop.windows(), windowNames)[0]
-        if (!w) return no(`No open window fits "${action.target}".`)
         const from = currentTarget(target)
-        return ready({ type: 'switch_window', target: w.title }, async () => {
-          if (!(await desktop.focus(w.id))) return { ok: false, message: `"${w.title}" could not be brought to the front.` }
+        const fits = goodMatches(action.target, desktop.windows(), windowNames)
+        // Nobody asks to switch to the window they are in, so that one is not a rival.
+        const found = fits.length > 1 ? fits.filter((w) => w.id !== from?.id) : fits
+        const w = found[0]
+        if (!w) return no(`No open window fits "${action.target}".`)
+        if (found.length > 1) return no(`More than one window fits "${action.target}": ${[...new Set(found.map((x) => x.title))].slice(0, 3).join(', ')}. Use more of the name.`)
+        return ready({ type: 'switch_window', target: w.title }, async (signal) => {
+          const inFront = await desktop.focus(w.id, signal)
+          if (!inFront) return signal.aborted ? STOPPED : failed(`"${w.title}" could not be brought to the front.`)
           return {
             ok: true,
             message: `Switched to ${w.title}.`,
@@ -200,7 +240,7 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
                   title: `Go back to ${from.title}`,
                   needsYes: false,
                   warnings: [],
-                  run: async () => ((await desktop.focus(from.id)) ? { ok: true, message: `Back in ${from.title}.` } : { ok: false, message: 'That window could not be reached.' })
+                  run: async (signal) => ((await desktop.focus(from.id, signal)) ? { ok: true, message: `Back in ${from.title}.` } : { ok: false, message: 'That window could not be reached.' })
                 }
               })
           }
@@ -214,12 +254,13 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
         return ready(
           { type: 'close_window', target: w.title },
           async () => {
-            if (!desktop.isOpen(w.id)) return { ok: false, message: 'That window is already closed.' }
+            if (!desktop.isOpen(w.id)) return failed('That window is already closed.')
+            if (!stillThere(w)) return failed('That window changed after you saw the question, so SignOS left it open. Sign it again.')
             desktop.close(w.id)
             const gone = await until(() => !desktop.isOpen(w.id), 20)
             return { ok: true, message: gone ? `Closed ${w.title}.` : `${w.title} is still open. It may be asking you something.` }
           },
-          w.title
+          w
         )
       }
       case 'volume': {

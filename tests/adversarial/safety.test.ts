@@ -8,13 +8,14 @@ const risky: Action[] = [
   { type: 'close_window' },
   { type: 'close_window', target: 'Notes' },
   { type: 'press_key', key: 'enter' },
-  { type: 'press_key', key: 'save' }
+  { type: 'press_key', key: 'save' },
+  { type: 'press_key', key: 'paste' },
+  typing
 ]
 const ordinary: Action[] = [
   { type: 'open_app', app: 'Chrome' },
   { type: 'open_website', site: 'example.org' },
   { type: 'web_search', query: 'weather' },
-  typing,
   { type: 'switch_window', target: 'Chrome' },
   { type: 'volume', change: 'mute' },
   { type: 'set_volume', level: 0 },
@@ -37,8 +38,8 @@ describe.each(['rules', 'shortcut'] as const)('safety for %s', (by) => {
     expect(assess(typing, { by, targetWindow }).needsYes).toBe(true)
   })
 
-  it('allows ordinary typing in a known editor without Yes', () => {
-    expect(assess(typing, { by, targetWindow: editor }).needsYes).toBe(false)
+  it('requires Yes for typing in a known editor too, because it replaces selected text', () => {
+    expect(assess(typing, { by, targetWindow: editor }).warnings).toEqual(['If text is selected there, this replaces it.'])
   })
 
   it('allows copying without Yes', () => {

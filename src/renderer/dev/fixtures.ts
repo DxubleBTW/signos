@@ -28,6 +28,8 @@ const said = (text: string, extra: Partial<Transcript> = {}): Transcript => ({
 const partial = (text: string): Transcript => ({ text, final: false, edited: false, canSendFeedback: false })
 
 const openNotepad: ActionView = {
+  id: 1,
+  details: [],
   action: { type: 'open_app', app: 'Notepad' },
   title: 'Open Notepad',
   question: 'Open Notepad?',
@@ -37,6 +39,8 @@ const openNotepad: ActionView = {
 }
 
 const searchPizza: ActionView = {
+  id: 2,
+  details: [],
   action: { type: 'web_search', query: 'pizza near me' },
   title: 'Search the web for "pizza near me"',
   question: 'Search for "pizza near me"?',
@@ -46,6 +50,8 @@ const searchPizza: ActionView = {
 }
 
 const closeNotepad: ActionView = {
+  id: 3,
+  details: [],
   action: { type: 'close_window', target: 'Notepad' },
   title: 'Close Notepad',
   question: 'Close Notepad?',
@@ -55,6 +61,8 @@ const closeNotepad: ActionView = {
 }
 
 const typeUnknown: ActionView = {
+  id: 4,
+  details: [],
   action: { type: 'type_text', text: 'see you at 5' },
   title: 'Type "see you at 5"',
   question: 'Type "see you at 5"?',
@@ -64,6 +72,8 @@ const typeUnknown: ActionView = {
 }
 
 const typeNotepad: ActionView = {
+  id: 5,
+  details: [],
   action: { type: 'type_text', text: 'Hello, I will be 10 minutes late.' },
   title: 'Type "Hello, I will be 10 minutes late."',
   question: 'Type "Hello, I will be 10 minutes late."?',
@@ -73,6 +83,8 @@ const typeNotepad: ActionView = {
 }
 
 const claudeMusic: ActionView = {
+  id: 6,
+  details: [],
   action: { type: 'open_app', app: 'Spotify' },
   title: 'Open Spotify',
   question: 'Open Spotify?',
@@ -82,6 +94,8 @@ const claudeMusic: ActionView = {
 }
 
 const pressEnter: ActionView = {
+  id: 7,
+  details: [],
   action: { type: 'press_key', key: 'enter' },
   title: 'Press Enter',
   question: 'Press Enter in Microsoft Teams?',

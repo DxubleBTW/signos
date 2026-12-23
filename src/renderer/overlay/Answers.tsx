@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function Answers({ decision, autoRunAt, autoRunSeconds, thumbs }: Props) {
-  const held = useThumb(thumbs, decision.question, (answer) => void (answer === 'up' ? window.signos.confirm() : window.signos.cancel()))
+  const held = useThumb(thumbs, decision.id, (answer, id) => void (answer === 'up' ? window.signos.confirm(id) : window.signos.cancel()))
   const now = useNow(autoRunAt !== null)
   const left = countdown(autoRunAt, now, autoRunSeconds)
 
@@ -32,7 +32,7 @@ export function Answers({ decision, autoRunAt, autoRunSeconds, thumbs }: Props) 
           name={decision.yesLabel}
           held={held.answer === 'up' ? held.progress : 0}
           timer={autoRunAt === null ? null : { endsAt: autoRunAt, seconds: autoRunSeconds }}
-          onClick={() => void window.signos.confirm()}
+          onClick={() => void window.signos.confirm(decision.id)}
         />
         <FillButton
           kind="no"

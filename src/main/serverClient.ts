@@ -43,6 +43,7 @@ export function createServerClient({ baseUrl, code, fetch }: ServerClientDeps) {
     status: async (candidate?: string) => check(StatusResponse, await call('/v1/status', { method: 'GET', ...(candidate && { code: candidate }) })),
     session: async (req) => check(SessionResponse, await post('/v1/session', req)),
     registerCall: async (callId) => void (await post('/v1/calls', { callId })),
+    endCall: async (callId) => void (await post('/v1/calls/end', { callId })),
     interpret: async (text) => check(InterpretResponse, await post('/v1/interpret', { text })).action,
     feedback: async (body) => void (await post('/v1/feedback', body)),
     async translate(data, mimeType): Promise<{ text: string; segments: Segment[] }> {

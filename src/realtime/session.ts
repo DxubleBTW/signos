@@ -23,6 +23,7 @@ const MOST_MISSED_MS = 5000
 /** Video takes longer to arrive than events. Without this wait the last sign of a clip would be cut off. */
 const VIDEO_LAG_MS = 300
 const BY_HAND_LIMIT_MS = 60_000
+const RECORDING_LIMIT_MS = 30_000
 const TICK_MS = 100
 
 export interface VideoSource {
@@ -41,7 +42,8 @@ export interface MediaEnv {
   fetch: typeof fetch
   openCamera(cameraId: string | null): Promise<VideoSource>
   openClip(clipUrl: string): Promise<VideoSource>
-  record(stream: MediaStream): Recording
+  /** `onProblem` is called when it breaks on the way. */
+  record(stream: MediaStream, onProblem: () => void): Recording
   show(name: 'camera' | 'avatar', stream: MediaStream | null): void
   /** Follows the hands on this PC. Returns a function that stops it. */
   watchHands(stream: MediaStream, cb: (frame: HandFrame) => void): () => void
@@ -127,6 +129,10 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   let play = (): void => undefined
   let live = false
   let signing = false
+  /** The event that started the sentence, because a refusal names it. */
+  let startId: string | null = null
+  /** From the user's Start to the End, or until Sign-Speak refuses. */
+  let started = false
   let stoppedAt: number | null = null
   let avatarBusy = false
   let dropped: ReturnType<typeof setTimeout> | undefined
@@ -136,24 +142,27 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   let trickling = false
   const auth = { authorization: `Bearer ${c.clientSecret}` }
 
-  function startSentence(missedMs = 0): void {
-    send('slr.start', { preroll_frames: Math.round((missedMs / 1000) * READ_FPS) })
+  /** False if it could not be sent. */
+  function startSentence(missedMs = 0): boolean {
+    // A second press on Start is not a new sentence.
+    if (started) return false
+    startId = send('slr.start', { preroll_frames: Math.round((missedMs / 1000) * READ_FPS) })
+    started = startId !== null
     clearTimeout(byHandLimit)
-    if (!c.handsFree) byHandLimit = setTimeout(endSentence, BY_HAND_LIMIT_MS)
+    if (started && !c.handsFree) byHandLimit = setTimeout(endSentence, BY_HAND_LIMIT_MS)
+    return started
   }
   function endSentence(): void {
     clearTimeout(byHandLimit)
+    started = false
     send('slr.stop')
+    setSigning(false)
   }
   const turns = createTurns({
     start(missed) {
-      startSentence(Math.min((missed ?? USUAL_MISSED_MS) + LEAD_IN_MS, MOST_MISSED_MS))
-      setSigning(true)
+      if (startSentence(Math.min((missed ?? USUAL_MISSED_MS) + LEAD_IN_MS, MOST_MISSED_MS))) setSigning(true)
     },
-    stop() {
-      endSentence()
-      setSigning(false)
-    }
+    stop: endSentence
   })
   const ticker = setInterval(() => turns.tick(env.now()), TICK_MS)
   const answerTimer = setTimeout(() => fail('connect_failed'), ANSWER_TIMEOUT_MS)
@@ -180,8 +189,12 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
     release()
     emit({ type: 'error', code, fatal: true })
   }
-  function send(type: string, more: Record<string, unknown> = {}): void {
-    if (channel?.readyState === 'open') channel.send(JSON.stringify({ type, event_id: crypto.randomUUID(), ...more }))
+  /** Returns the id of the event, or null if it could not be sent. */
+  function send(type: string, more: Record<string, unknown> = {}): string | null {
+    if (channel?.readyState !== 'open') return null
+    const event_id = crypto.randomUUID()
+    channel.send(JSON.stringify({ type, event_id, ...more }))
+    return event_id
   }
   function setSigning(now: boolean): void {
     if (now === signing) return
@@ -242,7 +255,6 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
         return
       case 'slr.transcript.done':
         if (typeof e.text !== 'string') return
-        if (!c.handsFree) setSigning(false)
         emit({
           type: 'final',
           itemId: String(e.item_id),
@@ -267,8 +279,15 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       }
       case 'error': {
         const code = String((e.error as { code?: unknown } | undefined)?.code ?? 'internal_error')
-        if (e.fatal === true) fail(code)
-        else emit({ type: 'error', code, fatal: false })
+        if (e.fatal === true) return fail(code)
+        emit({ type: 'error', code, fatal: false })
+        if (startId === null || e.client_event_id !== startId) return
+        started = false
+        clearTimeout(byHandLimit)
+        if (signing) {
+          signing = false
+          emit({ type: 'signing_refused' })
+        }
         return
       }
       case 'session.ended':
@@ -287,7 +306,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
     }
     env.show('camera', source.stream)
     unwatch = env.watchHands(source.stream, (hands) => c.handsFree && live && turns.hands(hands, env.now()))
-    const marks = c.handsFree ? { start: () => undefined, end: () => void setTimeout(() => open && turns.end(), VIDEO_LAG_MS) } : { start: () => startSentence(), end: endSentence }
+    const marks = c.handsFree ? { start: () => undefined, end: () => void setTimeout(() => open && turns.end(), VIDEO_LAG_MS) } : { start: () => void startSentence(), end: endSentence }
     play = clipPlayer(source, c.clipUrl !== null, () => open, emit, marks)
 
     try {
@@ -339,7 +358,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   void start()
 
   return {
-    startSentence: () => startSentence(),
+    startSentence: () => void startSentence(),
     endSentence,
     playClip(url) {
       void source?.swap(url).then(
@@ -351,7 +370,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       if (avatarBusy) send('slg.cancel')
       send('slg.render', { text })
     },
-    stopSigning: () => send('slg.cancel'),
+    stopSigning: () => void send('slg.cancel'),
     close() {
       if (!open) return
       hangUp()
@@ -365,22 +384,60 @@ function openRecorder(c: Extract<MediaCommand, { type: 'open_recorder' }>, env: 
   let source: VideoSource | null = null
   let recording: Recording | null = null
   let play = (): void => undefined
+  let limit: ReturnType<typeof setTimeout> | undefined
+  let unwatch = (): void => undefined
 
+  /** Another sentence can still be recorded after this. */
+  const broke = (): void => {
+    if (open) emit({ type: 'error', code: 'recording_failed', fatal: false })
+  }
   const start = (): void => {
-    if (source && !recording) recording = env.record(source.stream)
+    if (!source || recording) return
+    try {
+      const mine: Recording = env.record(source.stream, () => {
+        if (recording !== mine) return
+        clearTimeout(limit)
+        recording = null
+        broke()
+      })
+      recording = mine
+    } catch {
+      return broke()
+    }
+    // Someone who forgets to press End would wait for words that never come.
+    limit = setTimeout(() => {
+      emit({ type: 'signing_stopped' })
+      end()
+    }, RECORDING_LIMIT_MS)
   }
   const end = (): void => {
     const r = recording
+    if (!r) return
     recording = null
-    void r?.stop().then(({ mimeType, data }) => open && emit({ type: 'recorded', mimeType, data }))
+    clearTimeout(limit)
+    r.stop().then(({ mimeType, data }) => open && emit({ type: 'recorded', mimeType, data }), broke)
   }
   ;(c.clipUrl ? env.openClip(c.clipUrl) : env.openCamera(c.cameraId)).then(
     (opened) => {
       if (!open) return opened.stop()
       source = opened
       env.show('camera', opened.stream)
+      // Nothing here needs the hands, but the thumb that answers Yes or No does.
+      unwatch = env.watchHands(opened.stream, () => undefined)
+      emit({ type: 'recorder_ready' })
       // The main process has to know when a clip's sentence starts and stops.
-      const marks = { start: () => (emit({ type: 'signing_started' }), start()), end: () => (emit({ type: 'signing_stopped' }), end()) }
+      const marks = {
+        start() {
+          // A clip that is swapped in the middle of a sentence goes on in the same recording.
+          if (recording) return
+          emit({ type: 'signing_started' })
+          start()
+        },
+        end() {
+          if (recording) emit({ type: 'signing_stopped' })
+          end()
+        }
+      }
       play = clipPlayer(opened, c.clipUrl !== null, () => open, emit, marks)
       play()
     },
@@ -392,11 +449,17 @@ function openRecorder(c: Extract<MediaCommand, { type: 'open_recorder' }>, env: 
   return {
     startSentence: start,
     endSentence: end,
-    playClip: (url) => void source?.swap(url).then(() => open && play()),
+    playClip: (url) =>
+      void source?.swap(url).then(
+        () => open && play(),
+        () => open && emit({ type: 'error', code: 'clip_failed', fatal: true })
+      ),
     sign: () => undefined,
     stopSigning: () => undefined,
     close() {
       open = false
+      clearTimeout(limit)
+      unwatch()
       source?.stop()
       env.show('camera', null)
     }

@@ -6,6 +6,8 @@ const opts: ViewOptions = { handsFree: true, avatarOn: true, hotkey: 'Control+Al
 const st = (patch: Partial<AppState>): AppState => ({ ...initialState, ...patch })
 
 const closeNotepad: ActionView = {
+  id: 1,
+  details: [],
   action: { type: 'close_window', target: 'Notepad' },
   title: 'Close Notepad',
   question: 'Close Notepad?',
@@ -14,6 +16,8 @@ const closeNotepad: ActionView = {
   by: 'rules'
 }
 const typeHello: ActionView = {
+  id: 2,
+  details: [],
   action: { type: 'type_text', text: 'hello' },
   title: 'Type "hello"',
   question: 'Type "hello"?',

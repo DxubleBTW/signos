@@ -84,6 +84,11 @@ describe('formFromShortcut', () => {
 })
 
 describe('normalizePhrase', () => {
+  it('finds a duplicate the way the engine matches it', () => {
+    const existing: Shortcut[] = [{ id: 'other', phrase: "Don't stop", action: { type: 'volume', change: 'up' } }]
+    const result = validateShortcut(form({ phrase: 'dont stop', type: 'volume', change: 'up' }), existing)
+    expect(!result.ok && result.errors.phrase).toBe('You already have a shortcut with these words.')
+  })
   it('drops case, punctuation and extra spaces', () => {
     expect(normalizePhrase('  Open,  my   E-mail! ')).toBe('open my e mail')
   })

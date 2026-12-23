@@ -40,10 +40,14 @@ export type MediaEvent =
   | { type: 'admitted' }
   | { type: 'signing_started' }
   | { type: 'signing_stopped' }
+  /** The sentence that just started will not be read. No words follow. */
+  | { type: 'signing_refused' }
   | { type: 'partial'; itemId: string; text: string }
   | { type: 'final'; itemId: string; text: string; segments: Segment[]; confidence: number | null; delayMs: number | null }
   | { type: 'avatar'; signing: boolean }
   | { type: 'usage'; inputSeconds: number }
+  /** The camera is open, so a sentence can be recorded. */
+  | { type: 'recorder_ready' }
   | { type: 'recorded'; mimeType: string; data: ArrayBuffer }
   | { type: 'source'; source: InputSource; ended: boolean }
   | { type: 'error'; code: string; fatal: boolean }

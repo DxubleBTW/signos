@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describeAction } from '@engine/describe'
+import { readAnswer } from '@engine/answers'
+import { describeAction, detailsOf } from '@engine/describe'
 import { interpret } from '@engine/interpret'
 import { assess } from '@engine/safety'
 import type { Action, InterpretedBy } from '@shared/actions'
@@ -8,6 +9,7 @@ import type { MediaCommand, MediaEvent, Segment } from '@shared/media'
 import type { SessionRequest, SessionResponse } from '@shared/protocol'
 import type { Settings } from '@shared/settings'
 import { initialState, type ActionView, type AppState, type HistoryEntry } from '@shared/state'
+import { createSentences, type Sentence } from './sentences'
 import { ServerError } from './serverError'
 
 const QUIET_LIMIT_MS = 180_000
@@ -23,14 +25,23 @@ export interface Undo {
   title: string
   needsYes: boolean
   warnings: string[]
-  run(): Promise<Result>
+  run(signal: AbortSignal): Promise<Result>
 }
 
 export type RunResult = Result & { undo?: Undo }
 
 /** An action tied to one real app, window or file. What the user sees is what runs. */
 export type Prepared =
-  | { ok: true; title: string; question: string; targetWindow: string | null; run(): Promise<RunResult> }
+  | {
+      ok: true
+      title: string
+      question: string
+      targetWindow: string | null
+      /** Program name of the target window, for the safety check. */
+      program?: string | null
+      /** Has no effect after `signal` is stopped. */
+      run(signal: AbortSignal): Promise<RunResult>
+    }
   | { ok: false; message: string }
 
 export interface ControllerDeps {
@@ -39,6 +50,8 @@ export interface ControllerDeps {
   server: {
     session(req: SessionRequest): Promise<SessionResponse>
     registerCall(callId: string): Promise<void>
+    /** Hangs up and gives back the credit that was held for the call. */
+    endCall(callId: string): Promise<void>
     interpret(text: string): Promise<Action | null>
     feedback(body: { segmentId: string; rating: 'good' | 'bad'; correction?: string }): Promise<void>
     translate(data: ArrayBuffer, mimeType: string): Promise<{ text: string; segments: Segment[] }>
@@ -65,6 +78,7 @@ const PROBLEMS: Record<string, { message: string; fix: AppState['fix'] }> = {
   insufficient_credits: { message: 'The Sign-Speak credit for this demo is used up.', fix: null },
   session_expired: { message: 'This listening session reached its time limit. Start listening again.', fix: 'retry' }
 }
+const NOT_RECORDED = 'That sentence could not be recorded. Sign it again.'
 const OTHER_PROBLEM = { message: 'Reading your signing stopped working. Start listening again.', fix: 'retry' as const }
 
 export function createController(deps: ControllerDeps) {
@@ -73,14 +87,20 @@ export function createController(deps: ControllerDeps) {
   let segments: Segment[] = []
   let clip: { url: string; synthetic: boolean } | null = null
   let shown: Extract<Prepared, { ok: true }> | null = null
+  let offers = 0
   let lastUndo: { undo: Undo; historyId: string } | null = null
+  /** Counts the actions that ran, in the order of their Yes. One that ends after a newer one must not speak for it. */
+  let started = 0
+  let ended = 0
+  /** Stops for actions that were confirmed and have not ended. */
+  const running = new Set<AbortController>()
+  /** The live call that the server knows about. `known` is null once it was told. */
+  let call: { id: string; known: Promise<void> | null } | null = null
   /** Goes up with every listening session. A late answer from an old one is ignored. */
   let sessionNo = 0
   /** Goes up with every new sentence, answer or edit. A late answer for old words is ignored. */
   let turn = 0
-  /** Sentences that are still being read, and how many of those the user already answered in another way. */
-  let reading = 0
-  let dropped = 0
+  const sentences = createSentences((s) => void readWords('', [], s))
   let autoRun: NodeJS.Timeout | undefined
   let quiet: NodeJS.Timeout | undefined
   let sessionEnd: NodeJS.Timeout | undefined
@@ -92,6 +112,8 @@ export function createController(deps: ControllerDeps) {
   }
 
   const questionOpen = () => state.phase === 'review' || state.phase === 'confirm'
+  /** The number of the offer on screen. */
+  const openOffer = () => (questionOpen() && state.action ? state.action.id : null)
   const restPhase = () => (state.listening ? 'ready' : 'idle')
 
   function clearTimers(): void {
@@ -115,17 +137,48 @@ export function createController(deps: ControllerDeps) {
     return id
   }
 
+  /** Runs something that can be stopped until it has its effect. */
+  async function carryOut(run: (signal: AbortSignal) => Promise<RunResult>, problem: string): Promise<{ result: RunResult; stopped: boolean }> {
+    const stop = new AbortController()
+    running.add(stop)
+    // `async` also catches what breaks before the first await.
+    const result = await (async () => run(stop.signal))().catch(() => ({ ok: false, message: problem }))
+    running.delete(stop)
+    return { result, stopped: stop.signal.aborted && !result.ok }
+  }
+
+  function stopActions(): void {
+    for (const stop of running) stop.abort()
+  }
+
+  /** Has the server hang up and give back the credit it held. It only ends calls that it knows. */
+  function endCall(): void {
+    if (!call) return
+    const { id, known } = call
+    call = null
+    const end = () => deps.server.endCall(id).catch(() => undefined)
+    if (known) void known.then(end)
+    else void end()
+  }
+
+  /** Nothing from before this moment may run, be answered or be read any more. */
+  function dropEverything(): void {
+    turn++
+    clearTimers()
+    stopActions()
+    sentences.clear()
+    clearTimeout(sessionEnd)
+    shown = null
+    endCall()
+  }
+
   /** Closes the call without touching what is on screen. */
   function endSession(): void {
     sessionNo++
-    turn++
-    reading = dropped = 0
-    clearTimers()
+    dropEverything()
     clearTimeout(quiet)
-    clearTimeout(sessionEnd)
-    shown = null
     if (state.listening) deps.media({ type: 'disconnect' })
-    set({ listening: false, avatarSigning: false, queuePosition: null })
+    set({ listening: false, signing: false, avatarSigning: false, queuePosition: null })
   }
 
   function fail(message: string, fix: AppState['fix']): void {
@@ -139,9 +192,8 @@ export function createController(deps: ControllerDeps) {
       set({ phase: 'failed', mode: 'practice', message: 'Add your access code in settings to start signing. You can still type commands.', fix: 'open_settings' })
       return
     }
-    clearTimers()
     turn++
-    shown = null
+    giveUpOffer()
     const mine = ++sessionNo
     set({ phase: 'connecting', listening: true, mode: 'live', message: null, fix: null, action: null, autoRunAt: null, transcript: null })
     deps.onEvent('connect')
@@ -165,12 +217,17 @@ export function createController(deps: ControllerDeps) {
   }
 
   function startRecordingMode(): void {
-    clearTimeout(sessionEnd)
+    dropEverything()
     deps.media({ type: 'disconnect' })
     deps.media({ type: 'open_recorder', cameraId: deps.settings().cameraId, clipUrl: clip?.url ?? null })
     set({
       mode: 'upload',
-      phase: 'ready',
+      // Until the camera is open, there is nothing to sign to.
+      phase: 'connecting',
+      signing: false,
+      avatarSigning: false,
+      action: null,
+      autoRunAt: null,
       queuePosition: null,
       message: 'Live reading is not available right now. SignOS will record each sentence, then read it. This is slower.'
     })
@@ -184,43 +241,52 @@ export function createController(deps: ControllerDeps) {
 
   function signingStarted(): void {
     touch()
-    reading++
+    sentences.start(openOffer(), deps.captureTarget())
     clearTimeout(backToReady)
     deps.onEvent('signing_started')
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
     if (questionOpen()) {
       holdAutoRun()
-      set({ message: 'Reading your answer.' })
+      set({ signing: true, message: 'Reading your answer.' })
       return
     }
     turn++
-    target = deps.captureTarget()
     segments = []
-    set({ phase: 'signing', transcript: { text: '', final: false, edited: false, canSendFeedback: false }, action: null, message: null, fix: null })
+    set({ phase: 'signing', signing: true, transcript: { text: '', final: false, edited: false, canSendFeedback: false }, action: null, message: null, fix: null })
   }
 
   function signingStopped(): void {
     touch()
+    sentences.stop()
     deps.onEvent('signing_stopped')
-    if (state.phase === 'signing') set({ phase: 'finishing' })
+    set({ signing: false, ...(state.phase === 'signing' && { phase: 'finishing' as const }) })
   }
 
-  async function show(view: ActionView, prepared: Extract<Prepared, { ok: true }>): Promise<void> {
+  async function show(view: Omit<ActionView, 'id'>, prepared: Extract<Prepared, { ok: true }>): Promise<void> {
     clearTimers()
     shown = prepared
+    const id = ++offers
     const { autoRunSeconds, avatarOn } = deps.settings()
-    const auto = !view.needsYes && autoRunSeconds > 0
+    // Someone who is signing has not read the question yet, so it waits for them.
+    const auto = !view.needsYes && autoRunSeconds > 0 && !sentences.signing()
     set({
       phase: view.needsYes ? 'confirm' : 'review',
-      action: view,
+      action: { id, ...view },
       autoRunAt: auto ? Date.now() + autoRunSeconds * 1000 : null,
       targetWindow: prepared.targetWindow,
       message: null,
       fix: null
     })
     deps.onEvent('action_shown')
-    if (auto) autoRun = setTimeout(() => void confirm(), autoRunSeconds * 1000)
+    if (auto) autoRun = setTimeout(() => void confirm(id), autoRunSeconds * 1000)
     if (avatarOn && state.listening && state.mode === 'live') deps.media({ type: 'sign', text: view.question })
+  }
+
+  /** An open question that something else takes the place of. */
+  function giveUpOffer(): void {
+    clearTimers()
+    if (openOffer() !== null) addHistory({ sentence: state.transcript?.text ?? '', title: state.action!.title, outcome: 'cancelled', canUndo: false })
+    shown = null
   }
 
   function unclear(message: string): void {
@@ -238,40 +304,57 @@ export function createController(deps: ControllerDeps) {
     }
     if (mine !== turn) return
     if (!prepared.ok) return unclear(prepared.message)
-    const { needsYes, warnings } = assess(action, { by, targetWindow: prepared.targetWindow })
-    await show({ action, title: prepared.title, question: prepared.question, warnings, needsYes, by }, prepared)
+    const { needsYes, warnings } = assess(action, { by, targetWindow: prepared.targetWindow, program: prepared.program ?? null })
+    await show({ action, title: prepared.title, question: prepared.question, warnings, details: detailsOf(action), needsYes, by }, prepared)
   }
 
   async function offerUndo(by: InterpretedBy): Promise<void> {
     if (!lastUndo) return unclear('There is nothing to undo.')
-    const { undo } = lastUndo
+    const offered = lastUndo
+    const { undo } = offered
     const plainTitle = describeAction({ type: 'undo' }, null).title
     const title = undo.needsYes ? undo.title : `${plainTitle}: ${undo.title}`
     const safety = assess({ type: 'undo' }, { by, targetWindow: null })
     await show(
-      { action: { type: 'undo' }, title, question: `${title}?`, warnings: [...undo.warnings, ...safety.warnings], needsYes: undo.needsYes || safety.needsYes, by },
-      { ok: true, title, question: `${title}?`, targetWindow: null, run: runUndo }
+      { action: { type: 'undo' }, title, question: `${title}?`, warnings: [...undo.warnings, ...safety.warnings], details: [], needsYes: undo.needsYes || safety.needsYes, by },
+      { ok: true, title, question: `${title}?`, targetWindow: null, run: (signal) => runUndo(offered, signal) }
     )
   }
 
-  async function runUndo(): Promise<Result> {
-    if (!lastUndo) return { ok: false, message: 'There is nothing to undo.' }
-    const { undo, historyId } = lastUndo
+  async function runUndo(offered: NonNullable<typeof lastUndo>, signal: AbortSignal): Promise<Result> {
+    if (lastUndo !== offered) return { ok: false, message: 'Another action ran since then, so nothing was undone.' }
+    const { undo, historyId } = offered
     lastUndo = null
-    const result = await undo.run().catch(() => ({ ok: false, message: 'That could not be undone.' }))
+    const result = await (async () => undo.run(signal))().catch(() => ({ ok: false, message: 'That could not be undone.' }))
     set({
-      canUndo: false,
+      // Another action may have ended while this one ran.
+      canUndo: lastUndo !== null,
       history: state.history.map((h) => (h.id === historyId ? { ...h, canUndo: false, outcome: result.ok ? 'undone' : h.outcome } : h))
     })
     return result
   }
 
-  async function understand(text: string, options: { fresh: boolean }): Promise<void> {
-    const asking = questionOpen() && !options.fresh
+  interface Said {
+    text: string
+    segments: Segment[]
+    target: TargetWindow | null
+    edited: boolean
+  }
+
+  /** The words on screen, the segments a correction would go to, and the window they are about always change together. */
+  function showWords(said: Said): void {
+    segments = said.segments
+    target = said.target
+    set({ transcript: { text: said.text, final: true, edited: said.edited, canSendFeedback: canCorrect() } })
+  }
+
+  /** `asking` means the words can answer the question on screen. If not, they are a new command. */
+  async function understand(said: Said, asking: boolean): Promise<void> {
+    const { text } = said
     const mine = ++turn
     if (!asking) {
-      clearTimers()
-      shown = null
+      giveUpOffer()
+      showWords(said)
       set({ phase: 'thinking', action: null, autoRunAt: null, message: null, fix: null })
     }
     const { shortcuts, useClaude } = deps.settings()
@@ -282,12 +365,13 @@ export function createController(deps: ControllerDeps) {
     })
     if (mine !== turn) return
 
-    if (meaning.kind === 'answer') return meaning.yes ? confirm() : cancel()
+    if (meaning.kind === 'answer') return meaning.yes ? confirm(state.action?.id) : cancel()
     if (meaning.kind === 'action') {
       if (asking) {
-        const old = state.action
-        if (old) addHistory({ sentence: state.transcript?.text ?? '', title: old.title, outcome: 'cancelled', canUndo: false })
-        set({ transcript: { text, final: true, edited: false, canSendFeedback: canCorrect() } })
+        giveUpOffer()
+        showWords(said)
+        // The old question must not take an answer while the new one is made ready.
+        set({ phase: 'thinking', action: null, autoRunAt: null, message: null })
       }
       return offer(meaning.action, meaning.by, mine)
     }
@@ -302,54 +386,56 @@ export function createController(deps: ControllerDeps) {
   /** Corrections are per segment, so only a one-segment sentence can be corrected as a whole. */
   const canCorrect = () => deps.settings().sendFeedback && segments.length === 1
 
-  async function finalWords(raw: string, segs: Segment[]): Promise<void> {
-    touch()
-    deps.onEvent('final')
-    reading = Math.max(0, reading - 1)
-    if (dropped > 0) {
-      dropped--
-      return
-    }
+  /** The final words of one sentence, which is over now. */
+  async function readWords(raw: string, segs: Segment[], s: Sentence): Promise<void> {
+    if (!sentences.handsBusy() && state.signing) set({ signing: false })
+    const open = openOffer()
+    if (s.dropped || (s.offer !== null && s.offer !== open)) return
     const text = raw.replace(/\s+/g, ' ').trim()
     if (!text) {
-      if (questionOpen()) set({ message: 'No words came through. Sign yes or no, or use the buttons.' })
-      else set({ phase: 'ready', transcript: null, message: 'No words came through. Check that your hands and face are in view, then sign again.' })
+      if (open !== null) set({ message: 'No words came through. Sign yes or no, or use the buttons.' })
+      // The user may be signing the next sentence already.
+      else if (!sentences.newest()) set({ phase: 'ready', transcript: null, message: 'No words came through. Check that your hands and face are in view, then sign again.' })
       return
     }
-    segments = segs
-    if (!questionOpen()) set({ transcript: { text, final: true, edited: false, canSendFeedback: canCorrect() } })
-    await understand(text, { fresh: false })
+    if (open !== null && s.offer === null && readAnswer(text) !== null) {
+      return set({ message: 'This question came up after you started to sign. Sign yes or no now, or use the buttons.' })
+    }
+    await understand({ text, segments: segs, target: s.target, edited: false }, s.offer !== null)
   }
 
-  async function confirm(): Promise<void> {
+  /** Runs the action on screen. An answer that names another offer does nothing. */
+  async function confirm(offerId?: number): Promise<void> {
     const prepared = shown
     const view = state.action
-    if (!prepared || !view || !questionOpen()) return
+    if (!prepared || !view || !questionOpen() || (offerId !== undefined && offerId !== view.id)) return
     clearTimers()
-    dropped = reading
+    sentences.drop()
     shown = null
     const mine = ++turn
+    const order = view.action.type === 'undo' ? 0 : ++started
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
     set({ phase: 'running', autoRunAt: null, message: null })
-    const result: RunResult = await prepared.run().catch(() => ({ ok: false, message: 'That did not work. Nothing else was changed.' }))
-    const isUndo = view.action.type === 'undo'
-    if (!isUndo) {
-      const id = addHistory({
-        sentence: state.transcript?.text ?? '',
-        title: view.title,
-        outcome: result.ok ? 'done' : 'failed',
-        message: result.message,
-        canUndo: result.undo !== undefined
-      })
-      lastUndo = result.undo ? { undo: result.undo, historyId: id } : null
-      set({ canUndo: lastUndo !== null, history: state.history.map((h) => (h.id === id ? h : { ...h, canUndo: false })) })
+    const sentence = state.transcript?.text ?? ''
+    const { result, stopped } = await carryOut(prepared.run, 'That did not work. Nothing else was changed.')
+    if (order > 0) {
+      const newest = order > ended
+      const undo = newest ? result.undo : undefined
+      const id = addHistory({ sentence, title: view.title, outcome: result.ok ? 'done' : stopped && !result.undo ? 'cancelled' : 'failed', message: result.message, canUndo: undo !== undefined })
+      if (newest) {
+        ended = order
+        lastUndo = undo ? { undo, historyId: id } : null
+        set({ canUndo: lastUndo !== null, history: state.history.map((h) => (h.id === id ? h : { ...h, canUndo: false })) })
+      }
     }
     if (mine !== turn) return
+    if (stopped) return set({ phase: restPhase(), action: null, message: result.message, fix: null })
     set({ phase: result.ok ? 'done' : 'failed', message: result.message, fix: null })
     if (result.ok) backToReady = setTimeout(() => mine === turn && set({ phase: restPhase(), action: null }), DONE_FOR_MS)
   }
 
   function cancel(): void {
+    stopActions()
     if (!questionOpen()) {
       if (state.phase === 'unclear' || state.phase === 'failed' || state.phase === 'thinking') {
         turn++
@@ -357,25 +443,61 @@ export function createController(deps: ControllerDeps) {
       }
       return
     }
-    clearTimers()
-    dropped = reading
+    sentences.drop()
     turn++
-    shown = null
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
-    if (state.action) addHistory({ sentence: state.transcript?.text ?? '', title: state.action.title, outcome: 'cancelled', canUndo: false })
+    giveUpOffer()
     set({ phase: restPhase(), action: null, autoRunAt: null, message: 'Dropped. Nothing ran.' })
   }
 
   async function typed(text: string, edited: boolean): Promise<void> {
     const clean = text.replace(/\s+$/, '').slice(0, 1000)
     if (!clean.trim()) return
-    if (!edited) {
-      target = deps.captureTarget()
-      segments = []
-    }
     touch()
-    set({ transcript: { text: clean, final: true, edited, canSendFeedback: edited && canCorrect() } })
-    await understand(clean, { fresh: true })
+    // What the user wrote counts, not what they were signing before.
+    sentences.drop()
+    await understand({ text: clean, edited, ...(edited ? { segments, target } : { segments: [], target: deps.captureTarget() }) }, false)
+  }
+
+  function recordingFailed(message: string, s: Sentence | null): void {
+    if (!sentences.handsBusy()) set({ signing: false })
+    if (!s || s.dropped) return
+    if (questionOpen()) set({ message })
+    else if (!sentences.newest()) set({ phase: 'failed', message, fix: null })
+  }
+
+  function recorded(data: ArrayBuffer, mimeType: string): void {
+    const s = sentences.recorded()
+    if (!s) return
+    if (s.dropped) return sentences.close(s)
+    deps.server.translate(data, mimeType).then(
+      (r) => {
+        if (s.dropped) return
+        finalWords(r.text, r.segments, s)
+      },
+      (err: unknown) => {
+        if (s.dropped) return
+        sentences.close(s)
+        recordingFailed(err instanceof ServerError ? err.message : 'That recording could not be read. Sign it again.', s)
+      }
+    )
+  }
+
+  function finalWords(text: string, segs: Segment[], s: Sentence | null): void {
+    touch()
+    deps.onEvent('final')
+    if (!s) return
+    sentences.close(s)
+    void readWords(text, segs, s)
+  }
+
+  function opened(id: string): void {
+    const mine: NonNullable<typeof call> = { id, known: null }
+    mine.known = deps.server.registerCall(id).then(
+      () => void (mine.known = null),
+      () => void (mine.known = null)
+    )
+    call = mine
   }
 
   function onMedia(e: MediaEvent): void {
@@ -384,7 +506,7 @@ export function createController(deps: ControllerDeps) {
     switch (e.type) {
       case 'call_opened':
         deps.onEvent('call_opened')
-        void deps.server.registerCall(e.callId).catch(() => undefined)
+        opened(e.callId)
         break
       case 'waiting':
         set({ phase: 'waiting', queuePosition: e.position })
@@ -400,33 +522,36 @@ export function createController(deps: ControllerDeps) {
       case 'signing_stopped':
         signingStopped()
         break
-      case 'partial':
+      case 'signing_refused': {
+        const s = sentences.refuse()
+        set({ signing: false })
+        if (s) void readWords('', [], s)
+        break
+      }
+      case 'recorder_ready':
+        if (state.mode === 'upload' && state.phase === 'connecting') set({ phase: 'ready' })
+        break
+      case 'partial': {
         deps.onEvent('partial')
         touch()
-        if (state.phase === 'signing' || state.phase === 'finishing')
+        const s = sentences.heard(e.itemId)
+        if (s && s === sentences.newest() && (state.phase === 'signing' || state.phase === 'finishing'))
           set({ transcript: { text: e.text, final: false, edited: false, canSendFeedback: false } })
         break
+      }
       case 'final':
-        void finalWords(e.text, e.segments)
+        finalWords(e.text, e.segments, sentences.finish(e.itemId))
         break
       case 'avatar':
         if (e.signing) deps.onEvent('avatar_started')
         set({ avatarSigning: e.signing })
         break
-      case 'recorded': {
-        const mine = turn
-        deps.server.translate(e.data, e.mimeType).then(
-          (r) => {
-            if (mine === turn) void finalWords(r.text, r.segments)
-          },
-          (err: unknown) => {
-            if (mine === turn) set({ phase: 'failed', message: err instanceof ServerError ? err.message : 'That recording could not be read. Sign it again.', fix: null })
-          }
-        )
+      case 'recorded':
+        recorded(e.data, e.mimeType)
         break
-      }
       case 'error': {
         deps.onEvent('error')
+        if (e.code === 'recording_failed') return recordingFailed(NOT_RECORDED, sentences.recordingFailed())
         if (!e.fatal) break
         if (state.mode === 'live' && USE_RECORDING.has(e.code)) return startRecordingMode()
         const p = PROBLEMS[e.code] ?? OTHER_PROBLEM
@@ -447,12 +572,14 @@ export function createController(deps: ControllerDeps) {
     stopListening,
     startSentence(): void {
       if (!state.listening || state.phase === 'connecting' || state.phase === 'waiting') return
-      deps.media({ type: 'start_sentence' })
+      if (state.mode === 'upload' && state.signing) return
+      // Before the recorder is asked, so a recorder that fails at once has a sentence to report about.
       if (state.mode === 'upload') signingStarted()
+      deps.media({ type: 'start_sentence' })
     },
     endSentence(): void {
       deps.media({ type: 'end_sentence' })
-      if (state.mode === 'upload') signingStopped()
+      if (state.mode === 'upload' && state.signing) signingStopped()
     },
     confirm,
     cancel,
@@ -463,12 +590,15 @@ export function createController(deps: ControllerDeps) {
       if (!lastUndo) return { ok: false, message: 'There is nothing to undo.' }
       if (lastUndo.undo.needsYes) {
         turn++
+        giveUpOffer()
         await offerUndo('rules')
         return { ok: true, message: 'Check the question first.' }
       }
-      const r = await runUndo()
-      set({ message: r.message })
-      return r
+      const offered = lastUndo
+      const mine = turn
+      const { result } = await carryOut((signal) => runUndo(offered, signal), 'That could not be undone.')
+      if (mine === turn) set({ message: result.message })
+      return { ok: result.ok, message: result.message }
     },
     clearHistory(): void {
       set({ history: [] })
@@ -477,12 +607,14 @@ export function createController(deps: ControllerDeps) {
       const text = correction.replace(/\s+/g, ' ').trim()
       const segment = segments[0]
       if (!deps.settings().sendFeedback) return { ok: false, message: 'Sending corrections is turned off in settings.' }
-      if (!segment || segments.length !== 1 || !text) return { ok: false, message: 'This sentence cannot be corrected.' }
+      if (!state.transcript || !segment || segments.length !== 1 || !text) return { ok: false, message: 'This sentence cannot be corrected.' }
       try {
         await deps.server.feedback({ segmentId: segment.id, rating: 'bad', correction: text })
       } catch (e) {
         return { ok: false, message: e instanceof ServerError ? e.message : 'The correction could not be sent.' }
       }
+      // The next sentence may be on screen by now.
+      if (segments[0] !== segment) return { ok: true, message: 'Correction sent to Sign-Speak. Thank you.' }
       segments = []
       if (state.transcript) set({ transcript: { ...state.transcript, canSendFeedback: false } })
       return { ok: true, message: 'Correction sent to Sign-Speak. Thank you.' }
@@ -501,6 +633,9 @@ export function createController(deps: ControllerDeps) {
       if (state.listening) stopListening()
       clip = null
       set({ source: 'camera', synthetic: false })
+    },
+    hotkeyTaken(taken: boolean): void {
+      if (taken !== state.hotkeyTaken) set({ hotkeyTaken: taken })
     },
     accessChanged(): void {
       if (!state.listening) set({ mode: deps.hasAccess() ? 'live' : 'practice', ...(state.phase === 'failed' && { phase: 'idle' as const, message: null, fix: null }) })

@@ -30,9 +30,9 @@ function readNumber(text: string): number | null {
   if (t === 'half') return 50
   const small = NUMBER_WORDS.indexOf(t)
   if (small >= 0) return small
-  const [ten, unit] = t.split(' ')
+  const [ten, unit, more] = t.split(' ')
   const tens = TENS.indexOf(ten ?? '')
-  if (tens < 0) return null
+  if (tens < 0 || more !== undefined) return null
   if (unit === undefined) return (tens + 2) * 10
   const ones = NUMBER_WORDS.indexOf(unit)
   return ones >= 1 && ones <= 9 ? (tens + 2) * 10 + ones : null
@@ -196,5 +196,7 @@ export function interpretWithRules(sentence: string): Interpretation | null {
   if (/\?$/.test(whole) && s === whole) return null
 
   const command = dropEndMarks(s).replace(POLITE_END, '')
-  return accept(readFixed(plain(command)) ?? readNamed(command))
+  // `plain` would drop the minus, and "-90" is not 90.
+  const minus = /(?:^|\s)[-\u2010-\u2015\u2212]\s*\d/.test(command)
+  return accept((minus ? null : readFixed(plain(command))) ?? readNamed(command))
 }

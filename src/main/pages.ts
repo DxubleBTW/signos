@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 
 /** Serves the app's own pages and test clips. Nothing else on disk can be reached. */
@@ -52,9 +52,21 @@ export async function servePage(root: string, url: string): Promise<Response> {
   }
 }
 
+/** A clip is read into memory, so it cannot be any size. */
+const MAX_CLIP = 200 * 1024 * 1024
+
+/** Why this video cannot be played, or null. */
+export async function clipProblem(path: string, limit = MAX_CLIP): Promise<string | null> {
+  try {
+    return (await stat(path)).size > limit ? 'That video is larger than 200 MB. Pick a shorter one.' : null
+  } catch {
+    return 'That video could not be opened. Pick another one.'
+  }
+}
+
 export async function serveClip(path: string | null): Promise<Response> {
   const type = path && TYPES[extname(path).toLowerCase()]
-  if (!type?.startsWith('video/')) return notFound()
+  if (!type?.startsWith('video/') || (await clipProblem(path!))) return notFound()
   try {
     return new Response(new Uint8Array(await readFile(path!)), { headers: { 'content-type': type, 'access-control-allow-origin': '*' } })
   } catch {

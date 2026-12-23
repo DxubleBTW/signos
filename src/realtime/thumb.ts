@@ -32,6 +32,10 @@ export function thumb(hand: Point[]): Answer | null {
 
 const HOLD_MS = 1000
 const FORGIVE_MS = 150
+/** The hand must be seen without a thumb for this long before a new question takes an answer. */
+const ARM_MS = 150
+/** Frames come about every 50 ms. After a longer gap nobody knows what the hand did. */
+const LONGEST_GAP_MS = 300
 
 export interface Held {
   answer: Answer | null
@@ -41,14 +45,29 @@ export interface Held {
   done: boolean
 }
 
-/** Turns a thumb that is held for a second into one answer. */
+/** Turns a thumb that is held for a second into one answer. A thumb that was up before the question does not count. */
 export function createHold(): (answer: Answer | null, now: number) => Held {
   let held: Answer | null = null
   let since = 0
   let seen = 0
   let answered = false
+  let armed = false
+  let emptySince: number | null = null
+  let last: number | null = null
 
   return (answer, now) => {
+    const gap = last !== null && now - last > LONGEST_GAP_MS
+    last = now
+    if (gap) {
+      emptySince = null
+      // An answer that was already given stays given until the thumb goes away.
+      if (!answered) held = null
+    }
+    if (!armed) {
+      emptySince = answer === null ? (emptySince ?? now) : null
+      armed = emptySince !== null && now - emptySince >= ARM_MS
+      return { answer: null, progress: 0, done: false }
+    }
     if (answer !== null && answer === held) seen = now
     else if (answer !== null || now - seen > FORGIVE_MS) {
       held = answer
@@ -57,7 +76,7 @@ export function createHold(): (answer: Answer | null, now: number) => Held {
     }
     if (held === null) return { answer: null, progress: 0, done: false }
     const progress = Math.min(1, (now - since) / HOLD_MS)
-    const done = progress === 1 && !answered
+    const done = progress === 1 && answer === held && !answered
     if (done) answered = true
     return { answer: held, progress, done }
   }

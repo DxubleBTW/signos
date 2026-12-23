@@ -73,18 +73,26 @@ async function openClip(clipUrl: string): Promise<VideoSource> {
   }
 }
 
-function record(stream: MediaStream) {
+function record(stream: MediaStream, onProblem: () => void) {
   const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
   const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1_500_000 })
   const parts: Blob[] = []
   recorder.ondataavailable = (e) => parts.push(e.data)
+  const file = new Promise<{ mimeType: string; data: ArrayBuffer }>((resolve, reject) => {
+    recorder.onstop = () => new Blob(parts).arrayBuffer().then((data) => resolve({ mimeType: 'video/webm', data }), reject)
+    recorder.onerror = () => {
+      reject(new Error('recording failed'))
+      onProblem()
+    }
+  })
+  file.catch(() => undefined)
   recorder.start(500)
   return {
-    stop: () =>
-      new Promise<{ mimeType: string; data: ArrayBuffer }>((resolve) => {
-        recorder.onstop = () => void new Blob(parts).arrayBuffer().then((data) => resolve({ mimeType: 'video/webm', data }))
-        recorder.stop()
-      })
+    stop() {
+      // It stops by itself when the camera goes away.
+      if (recorder.state !== 'inactive') recorder.stop()
+      return file
+    }
   }
 }
 

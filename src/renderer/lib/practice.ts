@@ -33,6 +33,8 @@ export function createPractice(): (frame: HandFrame, now: number) => Practice {
 
   return ({ hands }, now) => {
     let progress = 0
+    // Watches from the start, because a thumb only counts after a moment without one.
+    const held = hold(hands.some((h) => thumb(square(h)) === 'up') ? 'up' : null, now)
     if (task === 'open') {
       const open = hands.some((h) => isOpen(square(h)))
       if (open) openSeen = now
@@ -52,8 +54,6 @@ export function createPractice(): (frame: HandFrame, now: number) => Practice {
       }
       if (corners.every(Boolean)) task = 'thumb'
     } else if (task === 'thumb') {
-      const up = hands.some((h) => thumb(square(h)) === 'up')
-      const held = hold(up ? 'up' : null, now)
       progress = held.progress
       if (held.done) task = 'done'
     }

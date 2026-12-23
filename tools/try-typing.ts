@@ -24,19 +24,20 @@ for (let i = 0; i < 100 && !target; i++) {
 }
 if (!target) throw new Error('the test window did not open')
 const text = 'See you at noon, 50% off! Ñandú café 👋 "quotes" {braces} +^%~'
+const go = new AbortController().signal
 const results: Record<string, unknown> = { focus: await win.focus(target.id) }
-results.typed = (await win.type(target.id, text)) === text.length
+results.typed = (await win.type(target.id, text, go)) === text.length
 await sleep(300)
 results.exact = readFileSync(out, 'utf8') === text
 rmSync(keys, { force: true })
-await win.press('select_all')
-await win.press('undo')
-await win.press('go_back')
+await win.press('select_all', target.id, go)
+await win.press('undo', target.id, go)
+await win.press('go_back', target.id, go)
 results.stillInFront = win.windowInUse()?.id === target.id
 await sleep(200)
 results.keys = readFileSync(keys, 'utf8')
 if (before) results.focusBack = await win.focus(before.id)
-results.typeRefusedWhenBehind = before ? (await win.type(target.id, 'nope')) === 0 : 'skipped'
+results.typeRefusedWhenBehind = before ? (await win.type(target.id, 'nope', go)) === 0 : 'skipped'
 win.close(target.id)
 await sleep(600)
 results.closed = !win.isOpen(target.id)
