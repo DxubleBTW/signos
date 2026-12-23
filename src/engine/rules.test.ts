@@ -16,6 +16,9 @@ describe('interpretWithRules', () => {
     ['Open YouTube.', { type: 'open_website', site: 'YouTube' }],
     ['Go to wikipedia.org', { type: 'open_website', site: 'wikipedia.org' }],
     ['Search for the weather in Boston.', { type: 'web_search', query: 'the weather in Boston' }],
+    // Sign-Speak writes the same signs this way too.
+    ['Look for the weather in Boston.', { type: 'web_search', query: 'the weather in Boston' }],
+    ['Write an email, Sam.', { type: 'draft_email', to: 'Sam' }],
     ['Look up pizza near me', { type: 'web_search', query: 'pizza near me' }],
     ['Google how to tie a tie', { type: 'web_search', query: 'how to tie a tie' }],
     ['Search the web for red shoes and blue socks', { type: 'web_search', query: 'red shoes and blue socks' }],

@@ -56,7 +56,7 @@ function name(raw: string | undefined): string | null {
 
 function readEmail(s: string): Action | null {
   const m =
-    /^(?:write|send|draft|compose|start|create|make) (?:an? |the )?(?:new )?(?:e-?mail|mail)(?<rest> .+)?$/i.exec(s) ??
+    /^(?:write|send|draft|compose|start|create|make) (?:an? |the )?(?:new )?(?:e-?mail|mail)(?<rest>,? .+)?$/i.exec(s) ??
     /^e-?mail(?<rest> .+)$/i.exec(s)
   if (!m) return null
   let rest = dropEndMarks(m.groups?.rest ?? '') === '' ? '' : (m.groups?.rest ?? '')
@@ -72,7 +72,7 @@ function readEmail(s: string): Action | null {
     rest = subject[1]!
     draft.subject = dropEndMarks(subject[2]!)
   }
-  rest = rest.replace(/^ to /i, ' ').trim()
+  rest = rest.replace(/^,? (?:to )?/i, '').trim()
   if (rest) {
     const to = name(rest)
     if (!to || to.split(' ').length > 4 || /\b(?:draft|e-?mail|send|write)\b/i.test(to)) return null
@@ -87,7 +87,7 @@ function readFreeText(s: string): Action | null {
   if (email) return email
 
   const search =
-    /^(?:search (?:the )?(?:web|internet|online|google)(?: for)?|search for|search|look up|google) (.+)$/i.exec(s)
+    /^(?:search (?:the )?(?:web|internet|online|google)(?: for)?|search for|search|look up|look for(?! (?:me|us|him|her|them)\b)(?!.*\b(?:files?|folders?|windows?|documents?)\b)|google) (.+)$/i.exec(s)
   if (search) return { type: 'web_search', query: dropEndMarks(search[1]!) }
 
   return null
