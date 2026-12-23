@@ -73,14 +73,17 @@ const typeUnknown: ActionView = {
 
 const typeNotepad: ActionView = {
   id: 5,
-  details: [],
+  details: [{ label: 'Text', text: 'Hello, I will be 10 minutes late.' }],
   action: { type: 'type_text', text: 'Hello, I will be 10 minutes late.' },
   title: 'Type "Hello, I will be 10 minutes late."',
   question: 'Type "Hello, I will be 10 minutes late."?',
-  warnings: [],
-  needsYes: false,
+  warnings: ['If text is selected there, this replaces it.'],
+  needsYes: true,
   by: 'rules'
 }
+
+const LONG = 'Hello, I will be 10 minutes late. Please start without me and save me a seat near the front, so I can see the interpreter. I have the slides on my laptop. If the projector does not work, ask Sam for the adapter in the second drawer. See you soon!'
+const typeLong: ActionView = { ...typeNotepad, id: 8, details: [{ label: 'Text', text: LONG }], action: { type: 'type_text', text: LONG }, title: `Type "${LONG.slice(0, 40)}..."`, question: `Type "${LONG.slice(0, 40)}..."?` }
 
 const claudeMusic: ActionView = {
   id: 6,
@@ -144,7 +147,9 @@ export const OVERLAY_FIXTURES: Fixture[] = [
   { id: 'review-wait', title: 'review, waits for Yes', state: { ...live, phase: 'review', transcript: said('search for pizza near me'), action: searchPizza, autoRunAt: null }, settings: { autoRunSeconds: 0 } },
   { id: 'review-answer', title: 'review, reading an answer', state: { ...live, phase: 'review', transcript: said('open notepad'), action: openNotepad, autoRunAt: null, message: 'Reading your answer' } },
   { id: 'review-edited', title: 'review, after an edit', state: { ...live, phase: 'review', transcript: said('open notepad', { edited: true }), action: openNotepad, autoRunAt: now + 5000 }, settings: { sendFeedback: true } },
-  { id: 'review-typed', title: 'review, typed while not listening', state: { phase: 'review', listening: false, transcript: said('type Hello, I will be 10 minutes late.'), action: typeNotepad, autoRunAt: now + 5000, targetWindow: 'Untitled - Notepad' } },
+  { id: 'confirm-typed', title: 'confirm, typed while not listening', state: { phase: 'confirm', listening: false, transcript: said('type Hello, I will be 10 minutes late.'), action: typeNotepad, targetWindow: 'Untitled - Notepad' } },
+  { id: 'confirm-long', title: 'confirm, long text', state: { ...live, phase: 'confirm', transcript: said(`type ${LONG}`), action: typeLong, targetWindow: 'Untitled - Notepad' } },
+  { id: 'idle-hotkey', title: 'idle, shortcut key taken', state: { phase: 'idle', hotkeyTaken: true } },
   { id: 'confirm', title: 'confirm, close window', state: { ...live, phase: 'confirm', transcript: said('close notepad'), action: closeNotepad } },
   { id: 'confirm-type', title: 'confirm, unknown window', state: { ...live, phase: 'confirm', transcript: said('type see you at 5'), action: typeUnknown, targetWindow: null } },
   { id: 'confirm-claude', title: 'confirm, Claude guess', state: { ...live, phase: 'confirm', transcript: said('put on some music'), action: claudeMusic } },
@@ -163,6 +168,7 @@ const panelBase: Partial<AppState> = { history: HISTORY }
 
 export const PANEL_FIXTURES: PanelFixture[] = [
   { id: 'settings', page: 'settings', title: 'settings', state: panelBase, settings: { shortcuts: SHORTCUTS } },
+  { id: 'settings-hotkey', page: 'settings', title: 'settings, shortcut key taken', state: { ...panelBase, hotkeyTaken: true } },
   { id: 'settings-nocode', page: 'settings', title: 'settings, no access code', state: panelBase, access: { hasCode: false, sessionsLeftToday: null } },
   { id: 'shortcuts', page: 'shortcuts', title: 'shortcuts', state: panelBase, settings: { shortcuts: SHORTCUTS } },
   { id: 'shortcuts-empty', page: 'shortcuts', title: 'shortcuts, empty', state: panelBase },

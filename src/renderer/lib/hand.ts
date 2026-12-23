@@ -66,7 +66,7 @@ function line(ctx: CanvasRenderingContext2D, points: Point[]): void {
 }
 
 /** `scale` is the length of the palm in pixels. */
-export function drawSolid(ctx: CanvasRenderingContext2D, hand: Point[], scale: number, color: string): void {
+export function drawSolid(ctx: CanvasRenderingContext2D, hand: Point[], scale: number, color: string | CanvasGradient): void {
   ctx.strokeStyle = ctx.fillStyle = color
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.lineWidth = scale * 0.3

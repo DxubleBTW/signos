@@ -85,7 +85,7 @@ export function PanelApp() {
         {!state || !settings ? (
           <p>Loading.</p>
         ) : page === 'settings' ? (
-          <SettingsPage settings={settings} save={save} />
+          <SettingsPage settings={settings} hotkeyTaken={state.hotkeyTaken} save={save} />
         ) : page === 'shortcuts' ? (
           <ShortcutsPage settings={settings} save={save} />
         ) : page === 'history' ? (

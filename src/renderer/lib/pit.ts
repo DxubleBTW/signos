@@ -6,7 +6,7 @@ export interface Ball {
   vx: number
   vy: number
   r: number
-  /** Which of the flat tones to paint it with. */
+  /** Which color to paint it with. */
   tone: number
 }
 export interface Circle {

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { bend, DOWN, drawSolid, mix, OPEN, POINTER, UP, type Hand } from '../lib/hand'
+import { createJelly } from '../lib/jelly'
 import { createPit, type Ball, type Box, type Circle, type Pit } from '../lib/pit'
+import { circle, fill, fresh, jellies, loop, paintBall, shine } from './paint'
 
 /** `no` shakes the hand from side to side: SignOS did not get it. */
 export type HandPose = 'rest' | 'open' | 'drum' | 'up' | 'down' | 'no'
@@ -8,32 +10,17 @@ export type HandPose = 'rest' | 'open' | 'drum' | 'up' | 'down' | 'no'
 const FOLDS: Record<'rest' | 'open', number[]> = { rest: [0.12, 0.34, 0.3, 0.36, 0.44], open: [0, 0, 0, 0, 0] }
 const STEP_MS = 230
 const POP_MS = 340
-/** How many balls fit: about one for every 90 x 60 pixels. */
-const count = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.max(14, Math.min(44, Math.round((w * h) / 5400)))
+/** How many balls fit. */
+const count = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.max(7, Math.min(22, Math.round((w * h) / 11000)))
+/** The soft shapes behind the hand: where they are and how big, measured in palms from the middle of the hand, and which color. */
+const SHAPES = [
+  { x: -1.35, y: 0.2, r: 1.0, tone: 1, seed: 3 },
+  { x: 1.4, y: -0.45, r: 0.92, tone: 0, seed: 9 },
+  { x: -1.25, y: -1.15, r: 0.36, tone: 0, seed: 6 },
+  { x: 1.05, y: 0.95, r: 0.5, tone: 1, seed: 4 }
+]
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** Three flat tones: the text color, and two steps between the hand and the ground it stands on. */
-export const tones = (ink: string, hand: string, ground: string) => [ink, `color-mix(in srgb, ${hand} 46%, ${ground})`, `color-mix(in srgb, ${hand} 18%, ${ground})`]
-
-export function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  ctx.beginPath()
-  ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2)
-  ctx.fill()
-}
-
-/** Matches a canvas to its size on screen and clears it. */
-export function fresh(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): { w: number; h: number } {
-  const { clientWidth: w, clientHeight: h } = canvas
-  const dpr = devicePixelRatio
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr)
-    canvas.height = Math.round(h * dpr)
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.clearRect(0, 0, w, h)
-  return { w, h }
-}
 
 function target(pose: HandPose, now: number, quiet: boolean): Hand {
   if (pose === 'up') return UP
@@ -49,10 +36,21 @@ function room(w: number, h: number, text: Box | undefined): Box {
   return beside > w * 0.34 ? { x: w - beside, y: 0, w: beside, h } : { x: 0, y: 0, w, h: text.y }
 }
 
+/** Keeps a soft shape off the text: it sits on top of it instead, as small as it has to be. */
+function clear(at: Circle, solids: readonly Box[]): Circle {
+  for (const b of solids) {
+    const [dx, dy] = [Math.max(b.x - at.x, 0, at.x - b.x - b.w), Math.max(b.y - at.y, 0)]
+    if (Math.hypot(dx, dy) > at.r * 1.15) continue
+    const r = Math.min(at.r, Math.max(0, b.y) * 0.42)
+    return { x: Math.min(at.x, b.x + b.w * 0.55), y: b.y - r * 1.1, r }
+  }
+  return at
+}
+
 /**
- * The hand from the icon, alive, in a pit of balls. Its fingers lean toward the mouse. The mouse and the fingers push the balls,
- * a click pops one, and moving the window shakes them. It only draws while something moves.
- * Text next to it is marked `data-solid`, so the balls land on it and never cover it.
+ * The hand from the icon, alive, in front of soft jelly shapes and among jelly balls. Its fingers lean toward the mouse.
+ * The mouse dents the shapes and pushes the balls, a click slaps a shape or pops a ball, and moving the window shakes them all.
+ * It only draws while something moves. Text next to it is marked `data-solid`, so nothing ever covers it or goes behind it.
  */
 export function HandMark({ pose }: { pose: HandPose }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -69,6 +67,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')!
     const pit: Pit = createPit(count(canvas))
+    const shapes = SHAPES.map((s) => ({ ...s, jelly: createJelly(s.seed) }))
     const mouse = { x: 0, y: 0 }
     const look = { x: 0, y: 0 }
     /** Where the mouse is in the picture, or null when it is not over it. */
@@ -98,9 +97,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
 
       const { w, h } = fresh(canvas, ctx)
       if (!w || !h) return void (frame = 0)
-      const style = getComputedStyle(canvas)
-      const [pale, ground] = [style.color, style.backgroundColor]
-      const paint = tones(style.getPropertyValue('--ball'), pale, ground)
+      const colors = jellies(canvas)
 
       const box = canvas.getBoundingClientRect()
       const solids = [...canvas.parentElement!.querySelectorAll('[data-solid]')].map((el) => {
@@ -130,23 +127,29 @@ export function HandMark({ pose }: { pose: HandPose }) {
       }
       if (!quiet) pit.step(dt, world)
 
-      for (const b of pit.balls) {
-        ctx.fillStyle = paint[b.tone]!
-        // Fast balls stretch a little.
-        const fast = Math.min(0.28, Math.hypot(b.vx, b.vy) / 3200)
-        ctx.save()
-        ctx.translate(b.x, b.y)
-        ctx.rotate(Math.atan2(b.vy, b.vx))
-        ctx.scale(1 + fast, 1 - fast)
-        circle(ctx, 0, 0, b.r)
-        ctx.restore()
+      const touch = { finger: quiet ? null : finger, solids }
+      const middle = { x: place.x + place.w / 2, y: place.y + place.h / 2 }
+      for (const { jelly, x, y, r, tone } of shapes) {
+        const at = clear({ x: middle.x + x * size, y: middle.y + y * size, r: r * size }, solids)
+        jelly.step(quiet ? 0 : dt, at, touch)
+        const edge = jelly.edge(solids)
+        const [top, low] = [Math.min(...edge.map((p) => p.y)), Math.max(...edge.map((p) => p.y))]
+        ctx.fillStyle = fill(ctx, colors.fades[tone]!, top, low)
+        loop(ctx, edge)
+        ctx.fill()
+        // The light sits a little inside the edge, at the top left, and moves with it.
+        const near = edge[Math.round(edge.length * 0.64)]!
+        shine(ctx, colors.shine, near.x + (at.x - near.x) * 0.34, near.y + (at.y - near.y) * 0.34, at.r * 0.24)
       }
-      drawSolid(ctx, drawn, size, pale)
+
+      for (const b of pit.balls) paintBall(ctx, b, colors.fades[b.tone]!, colors.shine)
+      const [tip, wrist] = [Math.min(...drawn.map((p) => p.y)) - size * 0.15, Math.max(...drawn.map((p) => p.y)) + size * 0.15]
+      drawSolid(ctx, drawn, size, fill(ctx, colors.hand, tip, wrist))
 
       ctx.save()
       ctx.translate(palm.x - size * 0.02 + look.x * size * 0.1, palm.y - size * 0.1 + look.y * size * 0.1)
       ctx.rotate(look.x * 0.5)
-      ctx.fillStyle = ground
+      ctx.fillStyle = colors.pointer
       ctx.beginPath()
       POINTER.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo']((p.x - 0.26) * size * 0.78, (p.y - 0.42) * size * 0.78))
       ctx.fill()
@@ -155,7 +158,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
       pops = pops.filter((p) => now - p.at < POP_MS)
       for (const { ball, at } of pops) {
         const t = (now - at) / POP_MS
-        ctx.fillStyle = pale
+        ctx.fillStyle = colors.fades[ball.tone]![0]
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2 + 0.3
           const far = ball.r * (0.7 + 1.5 * (1 - (1 - t) ** 3))
@@ -164,7 +167,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
       }
 
       const busy =
-        !quiet && (!pit.resting() || moved > 0.002 || pops.length > 0 || wanted.current === 'drum' || sway !== 0 || Math.abs(squash.speed) + Math.abs(squash.at) > 0.01)
+        !quiet && (!pit.resting() || shapes.some((s) => !s.jelly.resting()) || moved > 0.002 || pops.length > 0 || wanted.current === 'drum' || sway !== 0 || Math.abs(squash.speed) + Math.abs(squash.at) > 0.01)
       frame = busy ? requestAnimationFrame(draw) : 0
     }
     const start = () => {
@@ -177,6 +180,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
       squash.speed += 5
       if (next === 'up') pit.shove(0, -820)
       if (next === 'open') pit.shove(0, -260)
+      for (const { jelly } of shapes) jelly.shove(0, next === 'up' ? -260 : -120)
       pit.wake()
       start()
     }
@@ -192,6 +196,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
       mouse.y = Math.max(-1, Math.min(1, (y - h / 2) / (h / 2)))
       finger = x > 0 && y > 0 && x < w && y < h ? { x, y, r: 20 } : null
       pit.wake()
+      if (finger) for (const { jelly } of shapes) jelly.wake()
       start()
     }
     const onLeave = () => {
@@ -205,9 +210,10 @@ export function HandMark({ pose }: { pose: HandPose }) {
       const ball = pit.pop(x, y) ?? pit.pop(x + 14, y) ?? pit.pop(x - 14, y) ?? pit.pop(x, y + 14)
       if (ball) pops.push({ ball, at: performance.now() })
       else {
-        // A high five.
-        squash.speed += 7
-        pit.shove(0, -420)
+        // On a shape, or a high five.
+        const hit = shapes.map(({ jelly }) => jelly.slap(x, y)).some(Boolean)
+        squash.speed += hit ? 2 : 7
+        pit.shove(0, hit ? -160 : -420)
       }
       start()
     }
@@ -223,6 +229,7 @@ export function HandMark({ pose }: { pose: HandPose }) {
       if ((!dx && !dy) || calm()) return
       const clamp = (v: number) => Math.max(-700, Math.min(700, v * -7))
       pit.shove(clamp(dx), clamp(dy) - 60)
+      for (const { jelly } of shapes) jelly.shove(clamp(dx) * 0.6, clamp(dy) * 0.6)
       start()
     }, 80)
 

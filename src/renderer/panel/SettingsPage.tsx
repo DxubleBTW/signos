@@ -103,7 +103,7 @@ function WaitTime({ value, save }: { value: number; save: SaveFn }) {
   )
 }
 
-export function SettingsPage({ settings, save }: { settings: Settings; save: SaveFn }) {
+export function SettingsPage({ settings, hotkeyTaken, save }: { settings: Settings; hotkeyTaken: boolean; save: SaveFn }) {
   const searchId = useId()
   const avatarId = useId()
 
@@ -121,6 +121,7 @@ export function SettingsPage({ settings, save }: { settings: Settings; save: Sav
             value={settings.hotkey}
             onChange={(hotkey) => save({ hotkey })}
           />
+          {hotkeyTaken && <p className="error">Another app already uses these keys, so they do not start SignOS. Pick other keys.</p>}
           <Check
             checked={settings.handsFree}
             onChange={(handsFree) => void save({ handsFree })}

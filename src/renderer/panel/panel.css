@@ -18,15 +18,14 @@ body,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 1.5rem;
-  padding: 0.75rem 1.5rem;
-  background: var(--accent);
-  color: var(--on-accent);
+  padding: 0.875rem 1.5rem;
 }
 
 .app-name {
-  font-weight: 800;
+  font-family: var(--puff);
+  font-weight: 700;
   font-size: var(--s3);
-  letter-spacing: -0.02em;
+  color: var(--words);
 }
 
 .panel-header nav {
@@ -48,7 +47,9 @@ body,
   min-height: var(--target);
   padding: 0 1rem;
   border-radius: 16px;
-  color: var(--on-accent);
+  color: var(--fg);
+  font-family: var(--puff);
+  font-weight: 500;
   text-decoration: none;
   transition: color 200ms, scale 420ms var(--spring);
 }
@@ -62,15 +63,11 @@ body,
   scale: 0.92;
 }
 
-.panel-header nav a:focus-visible {
-  outline-color: var(--on-accent);
-}
-
-/* The current page: bold, on a patch that slides over from the last one. */
+/* The current page: bold, on a drop of jelly that slides over from the last one. */
 .panel-header nav a[aria-current='page'] {
   anchor-name: --page;
-  font-weight: 800;
-  color: var(--fg);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .panel-header nav::before {
@@ -82,8 +79,9 @@ body,
   right: anchor(right);
   top: anchor(top);
   bottom: anchor(bottom);
-  border-radius: 20px 14px 18px 16px;
-  background: var(--bg);
+  border-radius: 24px 18px 25px 17px;
+  background: linear-gradient(var(--sun-top), var(--sun-low));
+  box-shadow: var(--wet);
   transition:
     left 460ms var(--ease),
     right 460ms var(--ease),
@@ -126,21 +124,35 @@ body,
   width: fit-content;
   margin-bottom: 1rem;
   padding: 0.625rem 1.25rem;
-  border-radius: 18px;
-  background: var(--fg);
-  color: var(--bg);
+  border-radius: 24px 20px 26px 18px;
+  background: linear-gradient(var(--sun-top), var(--sun-low));
+  box-shadow: var(--wet);
+  color: var(--ink);
   font-weight: 700;
   animation: hop-in 480ms var(--spring) backwards;
 }
 
 .page-sections {
   display: grid;
-  gap: 2.75rem;
+  gap: 1.25rem;
 }
 
+/* One slab for each part of the page. */
 .page-sections > section {
   display: grid;
   gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 40px 30px 44px 28px;
+  background: var(--slab);
+  box-shadow: inset 0 8px 14px -10px var(--shine);
+}
+
+.page-sections > section:nth-child(even) {
+  border-radius: 28px 44px 30px 40px;
+}
+
+.page-sections > section > h2 {
+  color: var(--words);
 }
 
 /* Settings: the section names on the left, so they can be skimmed. */
@@ -169,6 +181,7 @@ input.narrow[type='number'] {
   list-style: none;
   padding: 0;
   display: grid;
+  gap: 0.75rem;
 }
 
 .item-list > li {
@@ -177,7 +190,10 @@ input.narrow[type='number'] {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
-  padding: 0.75rem 0;
+  padding: 1rem 1.25rem;
+  border-radius: 30px 24px 32px 22px;
+  background: var(--slab);
+  box-shadow: inset 0 8px 14px -10px var(--shine);
 }
 
 .item-text {
@@ -257,9 +273,6 @@ input.narrow[type='number'] {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 0 0 56px 0;
 }
 
 .onboarding-stage :is(.hand-mark, .picture-edge) {
@@ -267,11 +280,9 @@ input.narrow[type='number'] {
   inset: 0;
   width: 100%;
   height: 100%;
-  color: var(--on-accent);
 }
 
 .onboarding-stage .hand-mark {
-  background: var(--accent);
   cursor: pointer;
 }
 
@@ -291,8 +302,7 @@ input.narrow[type='number'] {
 
 .onboarding-step > h2 {
   font-size: var(--s4);
-  line-height: 1.02;
-  letter-spacing: -0.025em;
+  line-height: 1.05;
 }
 
 .onboarding-nav {
@@ -321,7 +331,7 @@ input.narrow[type='number'] {
   aspect-ratio: 4 / 3;
   overflow: hidden;
   border-radius: 26px;
-  background: #260a3d;
+  background: #2b041a;
   transform: scaleX(-1);
 }
 
@@ -341,7 +351,7 @@ input.narrow[type='number'] {
   height: 22%;
   border: 4px dashed var(--trace-light);
   border-radius: 26px;
-  background: rgb(38 10 61 / 0.35);
+  background: rgb(43 4 26 / 0.35);
   transition: background-color 160ms, scale 480ms var(--spring);
 }
 
@@ -399,28 +409,25 @@ kbd {
   font-weight: 700;
   min-width: var(--target);
   padding: 0.375rem 0.75rem;
-  border: 3px solid currentColor;
-  border-radius: 14px;
+  border-radius: 18px 14px 19px 13px;
+  background: linear-gradient(var(--milk-top), var(--milk-low));
+  box-shadow: var(--wet);
+  color: var(--ink);
+  font-family: var(--puff);
   text-align: center;
   transition: scale 420ms var(--spring), background-color 120ms;
 }
 
 .keys[data-down='true'] kbd {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  scale: 0.9;
+  background: linear-gradient(var(--sun-top), var(--sun-low));
+  scale: 1.04 0.84;
 }
 
 /* Big keys that press themselves one after another, twice. */
 .onboarding-stage kbd {
   font-size: var(--s3);
-  font-weight: 800;
-  padding: 1rem 1.5rem;
-  border: 0;
-  border-radius: 24px;
-  background: var(--on-accent);
-  color: var(--accent);
+  padding: 1.25rem 1.5rem;
+  border-radius: 30px 24px 32px 22px;
   animation: press 900ms var(--spring) 500ms 2 backwards;
   animation-delay: calc(400ms + sibling-index() * 90ms);
 }
@@ -437,8 +444,9 @@ kbd {
   align-items: center;
   min-height: 4rem;
   padding: 0.5rem 0.75rem;
-  border: 2px solid var(--gray);
-  border-radius: 18px;
+  border: 2px solid var(--line);
+  border-radius: 24px 20px 26px 18px;
+  background: var(--well);
 }
 
 .hotkey-input:focus-within {
@@ -474,20 +482,22 @@ kbd {
 }
 
 .slider input::-webkit-slider-runnable-track {
-  height: 16px;
-  border: 2px solid var(--gray);
-  border-radius: 8px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: var(--well);
 }
 
 /* A ball that swells when it is grabbed. */
 .slider input::-webkit-slider-thumb {
   appearance: none;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   margin-top: -11px;
   border: 0;
   border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(var(--sun-top), var(--sun-low));
+  box-shadow: var(--wet);
   transition: scale 420ms var(--spring);
 }
 

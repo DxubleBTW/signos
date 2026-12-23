@@ -15,16 +15,16 @@ const filter = process.argv[3] ?? ''
 const OVERLAY = [
   'idle', 'idle-message', 'practice', 'connecting', 'waiting', 'waiting-unknown', 'ready', 'ready-message', 'ready-byhand',
   'upload', 'signing-empty', 'signing', 'signing-byhand', 'synthetic', 'clip-file', 'finishing', 'thinking', 'review',
-  'review-wait', 'review-answer', 'review-edited', 'review-typed', 'confirm', 'confirm-type', 'confirm-claude',
+  'review-wait', 'review-answer', 'review-edited', 'confirm-typed', 'confirm-long', 'idle-hotkey', 'confirm', 'confirm-type', 'confirm-claude',
   'confirm-shortcut', 'running', 'done', 'unclear', 'unclear-plain', 'failed-retry', 'failed-settings', 'failed-camera',
   'failed-action'
 ]
-const PANEL = ['settings', 'settings-nocode', 'shortcuts', 'shortcuts-empty', 'history', 'history-empty', 'onboarding']
+const PANEL = ['settings', 'settings-hotkey', 'settings-nocode', 'shortcuts', 'shortcuts-empty', 'history', 'history-empty', 'onboarding']
 
 const jobs = []
 for (const f of OVERLAY) jobs.push({ name: `overlay-${f}`, view: 'overlay', fixture: f, w: 400, h: 700 })
 for (const f of ['ready', 'review', 'confirm', 'unclear', 'confirm-shortcut']) {
-  jobs.push({ name: `overlay-${f}-dark`, view: 'overlay', fixture: f, w: 400, h: 700, theme: 'dark' })
+  jobs.push({ name: `overlay-${f}-light`, view: 'overlay', fixture: f, w: 400, h: 700, theme: 'light' })
   jobs.push({ name: `overlay-${f}-small`, view: 'overlay', fixture: f, w: 300, h: 400, compact: true })
   jobs.push({ name: `overlay-${f}-largest`, view: 'overlay', fixture: f, w: 400, h: 700, size: 'largest' })
   jobs.push({ name: `overlay-${f}-zoom200`, view: 'overlay', fixture: f, w: 400, h: 700, zoom: 2 })
@@ -34,7 +34,7 @@ for (const f of PANEL) {
   jobs.push({ name: `panel-${f}`, view: 'panel', fixture: f, w: 900, h: 680, full: true })
   jobs.push({ name: `panel-${f}-small`, view: 'panel', fixture: f, w: 640, h: 480 })
 }
-jobs.push({ name: 'panel-settings-dark', view: 'panel', fixture: 'settings', w: 900, h: 680, theme: 'dark' })
+jobs.push({ name: 'panel-settings-light', view: 'panel', fixture: 'settings', w: 900, h: 680, theme: 'light' })
 jobs.push({ name: 'panel-settings-zoom200', view: 'panel', fixture: 'settings', w: 640, h: 480, zoom: 2 })
 
 app.disableHardwareAcceleration()
@@ -45,7 +45,7 @@ async function shoot(job) {
   const win = new BrowserWindow({ width: job.w, height: job.h, show: false, useContentSize: true, webPreferences: { offscreen: true } })
   try {
     win.webContents.setFrameRate(30)
-    const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'light', size: job.size ?? 'normal', still: '1', ...(job.compact ? { compact: '1' } : {}) })
+    const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'dark', size: job.size ?? 'normal', still: '1', ...(job.compact ? { compact: '1' } : {}) })
     await win.loadURL(`${BASE}?${q}`)
     // Offscreen windows report reduced motion, whatever Windows says.
     win.webContents.debugger.attach('1.3')

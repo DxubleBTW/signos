@@ -1,27 +1,45 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/dynapuff/wght.css';
 
 /*
- * SignOS base styles. Bubblegum pink, plum ink, a plum gray and one electric blue. The dark theme swaps them around.
- * --soft is the background with a little of the accent in it, for things to press.
- * Contrast (worked out):
- *   light  text 13.2:1, gray 5.7:1, blue 5.7:1, red 5.5:1 on #FFD3EA, and at least 4.5:1 on --soft
- *   dark   text 15.1:1, gray 8.9:1, pink 8.3:1, red 9.3:1 on #2C0B36
+ * SignOS base styles: jelly. A plum room, and things to press that are shiny, squashy and yellow, pink or cream.
+ * Every jelly has the same dark plum text on it, in both themes. The light theme swaps the plum room for a peach one.
+ * Contrast (worked out against both ends of each fade, on plain ground, slabs and wells):
+ *   plum   text 8.0:1, gray 5.6:1, signed words 6.5:1, red 5.9:1, field borders 4.0:1 or more
+ *   peach  text 11.1:1, gray 6.3:1, signed words 5.4:1, red 5.6:1, field borders 3.5:1 or more
+ *   text on jelly 6.1:1 or more
  */
 
 :root {
-  --bg: #ffd3ea;
-  --fg: #260a3d;
-  --gray: #644a70;
-  --accent: #2d2bf5;
-  --on-accent: #ffd3ea;
-  --danger: #b00020;
-  --soft: color-mix(in srgb, var(--accent) 10%, var(--bg));
-  /* The darkest of the balls. */
-  --ball: var(--fg);
+  --bg: #834262;
+  --ground: linear-gradient(#703355, #96506e);
+  --fg: #fff6ea;
+  --gray: #ffe0dc;
+  --words: #ffe6ab;
+  --danger: #ffdccb;
+  --line: #f3bcc4;
+  --well: rgb(43 4 26 / 0.34);
+  --slab: rgb(43 4 26 / 0.2);
+  --lift: rgb(36 2 20 / 0.55);
+  --hand-top: #fffdf5;
+  --hand-low: #ffe3bf;
+  --pointer: #c9466f;
+  /* Text on jelly. */
+  --ink: #4f1a38;
+  --sun-top: #fff1b8;
+  --sun-low: #ffc988;
+  --berry-top: #ffd9d0;
+  --berry-low: #ffb0b2;
+  --milk-top: #fffdf8;
+  --milk-low: #ffe6cd;
+  --shine: rgb(255 255 255 / 0.75);
+  /* Light along the top, shade along the bottom, and a soft shadow under it. */
+  --wet: inset 0 10px 12px -6px rgb(255 255 255 / 0.8), inset 0 -10px 14px -4px rgb(74 12 44 / 0.24), 0 6px 14px -6px var(--lift);
 
-  /* Drawn by the Braille Institute so that letters are hard to mix up. */
+  /* Drawn by the Braille Institute so that letters are hard to mix up. For everything that is read. */
   --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-
+  /* For the few big words: what was signed, the question, the answers, titles. */
+  --puff: 'DynaPuff Variable', var(--font);
   /* The only four text sizes. They scale with the text size setting through rem. */
   --s1: 1rem;
   --s2: 1.25rem;
@@ -33,35 +51,49 @@
   --spring: linear(0, 0.058, 0.205, 0.401, 0.612, 0.811, 0.979, 1.105, 1.187, 1.227, 1.232, 1.209, 1.17, 1.122, 1.073, 1.029, 0.993, 0.967, 0.952, 0.946, 0.947, 0.954, 0.964, 0.976, 0.987, 0.997, 1.004, 1.009, 1.012, 1.013, 1.012, 1.01, 1);
   /* For big things, which should not swing as far. */
   --settle: linear(0, 0.065, 0.215, 0.396, 0.574, 0.729, 0.852, 0.941, 1.001, 1.035, 1.051, 1.054, 1.05, 1.041, 1.031, 1.022, 1.013, 1.007, 1.003, 1, 0.998, 0.997, 0.997, 0.997, 1);
-  --trace: #2d2bf5;
-  --trace-light: #ffd3ea;
-  --round: 20px;
+  /* On the camera picture. */
+  --trace: #d81e5f;
+  --trace-light: #fff3e2;
 
   --gap: 1rem;
   --target: 44px;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #2c0b36;
-    --fg: #ffe9f5;
-    --gray: #d0b0cd;
-    --accent: #ff8fce;
-    --on-accent: #2c0b36;
-    --danger: #ffa79b;
-    color-scheme: dark;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #ffe3cf;
+    --ground: linear-gradient(#fff4e2, #ffd3be);
+    --fg: #4a0c2c;
+    --gray: #7a3350;
+    --words: #a81049;
+    --danger: #a80f1e;
+    --line: #a85a72;
+    --well: rgb(255 255 255 / 0.6);
+    --slab: rgb(255 255 255 / 0.42);
+    --lift: rgb(142 27 70 / 0.35);
+    --hand-top: #ff6f8a;
+    --hand-low: #b5124f;
+    --pointer: #ffe9c9;
+    color-scheme: light;
   }
 }
 
-:root[data-theme='dark'] {
-  --bg: #2c0b36;
-  --fg: #ffe9f5;
-  --gray: #d0b0cd;
-  --accent: #ff8fce;
-  --on-accent: #2c0b36;
-  --danger: #ffa79b;
-  color-scheme: dark;
+:root[data-theme='light'] {
+  --bg: #ffe3cf;
+  --ground: linear-gradient(#fff4e2, #ffd3be);
+  --fg: #4a0c2c;
+  --gray: #7a3350;
+  --words: #a81049;
+  --danger: #a80f1e;
+  --line: #a85a72;
+  --well: rgb(255 255 255 / 0.6);
+  --slab: rgb(255 255 255 / 0.42);
+  --lift: rgb(142 27 70 / 0.35);
+  --hand-top: #ff6f8a;
+  --hand-low: #b5124f;
+  --pointer: #ffe9c9;
+  color-scheme: light;
 }
 
 :root[data-text-size='large'] {
@@ -78,10 +110,13 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  min-height: 100%;
+  background: var(--ground) fixed var(--bg);
+}
+
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--fg);
   font-family: var(--font);
   font-size: var(--s1);
@@ -103,19 +138,20 @@ figure {
   margin: 0;
 }
 
+h1,
+h2 {
+  font-family: var(--puff);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
 h1 {
   font-size: var(--s3);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
 }
 
 h2 {
   text-wrap: balance;
   font-size: var(--s2);
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
 }
 
 h3 {
@@ -166,33 +202,35 @@ a {
 }
 
 /*
- * Buttons. The color spreads from where the pointer comes in (--px and --py, see ink.ts),
- * a press squashes the button, and letting go lets it spring back.
+ * Buttons are jelly. The light on them follows the mouse (--px and --py, see ink.ts), they bulge when the mouse
+ * comes over them, a press squashes them flat, and letting go lets them wobble back.
  */
 
 button {
+  --top: var(--milk-top);
+  --low: var(--milk-low);
   position: relative;
   isolation: isolate;
   overflow: hidden;
   font: inherit;
+  font-family: var(--puff);
   font-size: var(--s1);
-  font-weight: 700;
+  font-weight: 600;
   min-height: var(--target);
   min-width: var(--target);
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.125rem;
   border: 0;
-  border-radius: 16px;
-  background: var(--soft);
-  color: var(--fg);
+  border-radius: 24px 20px 26px 18px;
+  background: linear-gradient(var(--top), var(--low));
+  box-shadow: var(--wet);
+  color: var(--ink);
   cursor: pointer;
   text-align: center;
-  line-height: 1.25;
+  line-height: 1.2;
   transition:
-    color 140ms,
-    background-color 140ms,
     border-radius 420ms var(--spring),
-    scale 480ms var(--spring),
-    rotate 480ms var(--spring);
+    scale 560ms var(--spring),
+    box-shadow 200ms;
 }
 
 button::before {
@@ -201,61 +239,62 @@ button::before {
   z-index: -1;
   left: var(--px, 50%);
   top: var(--py, 50%);
-  width: 220%;
+  width: max(9rem, 60%);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--accent);
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.85), transparent);
   translate: -50% -50%;
-  scale: 0;
-  transition: scale 380ms var(--ease);
+  scale: 0.4;
+  opacity: 0;
+  transition: scale 380ms var(--ease), opacity 200ms;
 }
 
 button:hover:not(:disabled) {
-  color: var(--on-accent);
-  border-radius: 24px 14px 22px 16px;
-  scale: 1.02;
+  border-radius: 20px 28px 18px 26px;
+  scale: 1.05 0.97;
 }
 
 button:hover:not(:disabled)::before {
   scale: 1;
+  opacity: 1;
 }
 
 button:active:not(:disabled) {
-  scale: 1.05 0.88;
-  transition-duration: 140ms, 140ms, 90ms, 90ms, 90ms;
+  scale: 1.07 0.84;
+  transition-duration: 90ms;
 }
 
 button.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-button.primary::before {
-  background: var(--fg);
-}
-
-button.primary:hover:not(:disabled) {
-  color: var(--bg);
+  --top: var(--sun-top);
+  --low: var(--sun-low);
 }
 
 button.big {
   min-height: 68px;
   width: 100%;
-  font-size: var(--s2);
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 700;
   padding: 0.75rem 1rem;
-  border-radius: 26px;
+  border-radius: 38px 30px 40px 28px;
 }
 
 button.big:hover:not(:disabled) {
-  border-radius: 36px 22px 32px 24px;
+  border-radius: 30px 40px 28px 38px;
+  scale: 1.025 0.97;
+}
+
+button.big:active:not(:disabled) {
+  scale: 1.04 0.86;
 }
 
 /* A button that reads like a link, for small secondary steps. */
 button.link {
   min-width: 0;
   overflow: visible;
-  background: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  font-family: var(--font);
   padding-left: 0;
   padding-right: 0;
   font-weight: 400;
@@ -269,20 +308,12 @@ button.link::before {
 }
 
 button.link:hover:not(:disabled) {
-  color: var(--accent);
+  color: var(--words);
   text-decoration-thickness: 3px;
 }
 
 button.danger {
-  color: var(--danger);
-}
-
-button.danger::before {
-  background: var(--danger);
-}
-
-button.danger:hover:not(:disabled) {
-  color: var(--bg);
+  color: #a80f1e;
 }
 
 button:disabled {
@@ -290,7 +321,8 @@ button:disabled {
   color: var(--gray);
   outline: 2px dashed var(--gray);
   outline-offset: -2px;
-  background: transparent;
+  background: none;
+  box-shadow: none;
   text-decoration: none;
 }
 
@@ -310,9 +342,10 @@ select {
   font-size: var(--s1);
   min-height: var(--target);
   padding: 0.5rem 0.75rem;
-  border: 2px solid var(--gray);
-  border-radius: 14px;
-  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 20px 16px 22px 15px;
+  background: var(--well);
+  box-shadow: inset 0 5px 10px -4px var(--lift);
   color: var(--fg);
   width: 100%;
   max-width: 100%;
@@ -320,17 +353,23 @@ select {
 }
 
 :is(input[type='text'], input[type='password'], input[type='number'], input:not([type]), textarea):focus {
-  border-color: var(--accent);
-  border-radius: 20px 14px 18px 14px;
+  border-color: var(--words);
+  border-radius: 16px 22px 15px 20px;
 }
 
 ::placeholder {
   color: var(--gray);
 }
 
+/* The list that opens is drawn by Windows. */
+select option {
+  background: var(--bg);
+  color: var(--fg);
+}
+
 ::selection {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--sun-top);
+  color: var(--ink);
 }
 
 input:hover,
@@ -348,11 +387,12 @@ input[type='radio'] {
   height: 1.75rem;
   margin: 0;
   flex: none;
-  border: 2px solid var(--gray);
-  border-radius: 9px;
-  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 11px 9px 12px 8px;
+  background: var(--well);
+  box-shadow: inset 0 4px 7px -3px var(--lift);
   cursor: pointer;
-  transition: background-color 140ms, border-color 140ms, scale 480ms var(--spring);
+  transition: border-color 140ms, scale 480ms var(--spring);
 }
 
 input[type='radio'] {
@@ -365,7 +405,7 @@ input[type='checkbox']::before {
   width: 0.45rem;
   height: 0.85rem;
   margin-top: -0.2rem;
-  border: solid var(--on-accent);
+  border: solid var(--ink);
   border-width: 0 4px 4px 0;
   border-radius: 2px;
   rotate: 45deg;
@@ -378,14 +418,15 @@ input[type='radio']::before {
   width: 0.75rem;
   height: 0.75rem;
   border-radius: 50%;
-  background: var(--on-accent);
+  background: var(--ink);
   scale: 0;
   transition: scale 480ms var(--spring);
 }
 
 :is(input[type='checkbox'], input[type='radio']):checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(var(--sun-top), var(--sun-low));
+  border-color: var(--sun-top);
+  box-shadow: inset 0 4px 5px -2px rgb(255 255 255 / 0.8);
 }
 
 :is(input[type='checkbox'], input[type='radio']):checked::before {
@@ -454,7 +495,7 @@ legend {
 hr,
 .rule {
   border: 0;
-  border-top: 1px solid var(--gray);
+  border-top: 1px solid var(--line);
   margin: 0;
 }
 
@@ -479,39 +520,34 @@ hr,
 
 .answer {
   min-height: 80px;
-  font-size: var(--s3);
-  font-weight: 800;
-  border-radius: 28px;
+  font-size: 2rem;
+  font-weight: 700;
+  border-radius: 38px 30px 40px 28px;
 }
 
+.answer-no,
 .answer:hover:not(:disabled) {
-  border-radius: 40px 24px 36px 26px;
+  border-radius: 28px 40px 30px 38px;
 }
 
 .answer-no:hover:not(:disabled) {
-  border-radius: 24px 38px 26px 40px;
+  border-radius: 38px 30px 40px 28px;
 }
 
 .answer-yes {
-  background: var(--accent);
-  color: var(--on-accent);
+  --top: var(--sun-top);
+  --low: var(--sun-low);
 }
 
-.answer-yes::before {
-  background: var(--fg);
-}
-
-.answer-yes:hover:not(:disabled) {
-  color: var(--bg);
-}
-
+/* Fills with plum, like a glass. The word on it turns yellow. */
 .answer-fill {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--fg);
-  color: var(--bg);
+  background: linear-gradient(#7c1a45, #4a0c2c);
+  box-shadow: inset 0 9px 10px -6px rgb(255 255 255 / 0.45);
+  color: #ffe27a;
   clip-path: inset(0 100% 0 0);
   animation-timing-function: linear;
   animation-fill-mode: both;
@@ -573,12 +609,32 @@ hr,
     outline-color: Highlight;
   }
 
+  html {
+    background: Canvas;
+  }
+
+  /* The drawings use the two colors the user chose. */
+  :root {
+    --sun-top: CanvasText;
+    --sun-low: CanvasText;
+    --berry-top: GrayText;
+    --berry-low: GrayText;
+    --milk-top: CanvasText;
+    --milk-low: CanvasText;
+    --hand-top: CanvasText;
+    --hand-low: CanvasText;
+    --pointer: Canvas;
+    --shine: Canvas;
+  }
+
   button {
     border: 2px solid ButtonText;
+    background: ButtonFace;
   }
 
   button.link {
     border: 0;
+    background: none;
   }
 
   button::before {

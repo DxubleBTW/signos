@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { onHands } from '@realtime/hands'
 import { around, createEdge, EDGE_POINTS, type Mood } from '../lib/edge'
-import { calm, circle, fresh, tones } from './HandMark'
+import { calm } from './HandMark'
+import { fill, fresh, jellies, loop, paintBall, type Fade } from './paint'
 
 const CORNER = 26
+/** The color of the edge says it too: yellow while it reads or asks, cream while it works, pink otherwise. */
+const TONE: Record<Mood, number> = { wait: 1, sign: 0, work: 2, ask: 0, stop: 1 }
+const blend = (a: Fade, b: Fade, t: number): Fade => (t >= 1 ? b : [`color-mix(in srgb, ${b[0]} ${Math.round(t * 100)}%, ${a[0]})`, `color-mix(in srgb, ${b[1]} ${Math.round(t * 100)}%, ${a[1]})`])
 
 /**
  * Behind the picture: an edge that swells where the user's hands move, and shows what SignOS is doing.
@@ -26,6 +30,7 @@ export function PictureEdge({ mood, mirrored, beat }: { mood: Mood; mirrored: bo
     const ctx = canvas.getContext('2d')!
     let frame = 0
     let last = performance.now()
+    const tone = { from: TONE[latest.current.mood], to: TONE[latest.current.mood], at: 1 }
 
     const stop = onHands(({ hands }) => {
       const middles = hands.map((hand) => {
@@ -48,15 +53,25 @@ export function PictureEdge({ mood, mirrored, beat }: { mood: Mood; mirrored: bo
         const p = around(i / EDGE_POINTS, w, h, CORNER)
         return { x: main.offsetLeft + p.x + p.nx * far, y: main.offsetTop + p.y + p.ny * far }
       })
-      const half = (i: number) => {
-        const [a, b] = [dots[i % EDGE_POINTS]!, dots[(i + 1) % EDGE_POINTS]!]
-        return [(a.x + b.x) / 2, (a.y + b.y) / 2] as const
-      }
-      ctx.fillStyle = getComputedStyle(canvas).color
-      ctx.beginPath()
-      ctx.moveTo(...half(EDGE_POINTS - 1))
-      dots.forEach((p, i) => ctx.quadraticCurveTo(p.x, p.y, ...half(i)))
+      const wanted = TONE[latest.current.mood]
+      if (wanted !== tone.to) Object.assign(tone, { from: tone.to, to: wanted, at: 0 })
+      tone.at = Math.min(1, tone.at + dt * 4)
+      const { fades, shine } = jellies(canvas)
+      ctx.fillStyle = fill(ctx, blend(fades[tone.from]!, fades[tone.to]!, tone.at), main.offsetTop - 10, main.offsetTop + h + 10)
+      loop(ctx, dots)
       ctx.fill()
+      // The light on the top left corner.
+      ctx.strokeStyle = shine
+      ctx.lineCap = 'round'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      for (let i = Math.round(EDGE_POINTS * 0.8); i < EDGE_POINTS * 0.93; i++) {
+        const p = around(i / EDGE_POINTS, w, h, CORNER)
+        const far = out[i]! - 3
+        if (far < 1.5) continue
+        ctx.lineTo(main.offsetLeft + p.x + p.nx * far, main.offsetTop + p.y + p.ny * far)
+      }
+      ctx.stroke()
     }
     frame = requestAnimationFrame(draw)
     return () => {
@@ -83,19 +98,18 @@ export function Burst() {
       vx: (Math.random() - 0.5) * 0.35,
       vy: 1.45 + Math.random() * 0.85,
       r: 5 + Math.random() ** 1.5 * 14,
-      tone: i % 4,
+      tone: i % 3,
       wait: Math.random() * 0.18
     }))
     let frame = 0
     const draw = (now: number) => {
       const { w, h } = fresh(canvas, ctx)
-      const style = getComputedStyle(canvas)
-      const paint = [...tones(style.getPropertyValue('--ball'), style.color, style.getPropertyValue('--accent')), style.color]
+      const { fades, shine } = jellies(canvas)
       for (const b of balls) {
         const t = (now - began) / 1000 - b.wait
         if (t < 0) continue
-        ctx.fillStyle = paint[b.tone]!
-        circle(ctx, (b.x + b.vx * t) * w, h + b.r - (b.vy * t - 1.75 * t * t) * h, b.r)
+        const ball = { x: (b.x + b.vx * t) * w, y: h + b.r - (b.vy * t - 1.75 * t * t) * h, r: b.r, vx: b.vx * w, vy: -(b.vy - 3.5 * t) * h }
+        paintBall(ctx, ball, fades[b.tone]!, shine)
       }
       if (now - began < BURST_MS) frame = requestAnimationFrame(draw)
       else ctx.clearRect(0, 0, w, h)
