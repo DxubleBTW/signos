@@ -13,7 +13,7 @@ const MAX_OUTPUT_TOKENS = 300
 /** Millionths of a dollar per token: $0.10 per million in, $0.50 per million out. */
 export const costOf = (input: number, output: number): number => Math.ceil(input * 0.1 + output * 0.5)
 /** The most one call can cost, reserved before it is made. */
-export const MOST_PER_CALL = costOf(2000, MAX_OUTPUT_TOKENS)
+export const MOST_PER_CALL = costOf(4000, MAX_OUTPUT_TOKENS)
 export const CLAUDE_BUDGET = 4_000_000
 
 const CHOICES = [
@@ -39,7 +39,8 @@ const FORMAT = {
 } as const
 
 export function createAskModel(apiKey: string): AskModel {
-  const client = new Anthropic({ apiKey, timeout: 8_000, maxRetries: 1 })
+  // No second try: a failed one may still be billed, and the budget would not see it.
+  const client = new Anthropic({ apiKey, timeout: 8_000, maxRetries: 0 })
   return async (sentence) => {
     const r = await client.messages.create({
       model: 'claude-haiku-5-5',

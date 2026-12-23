@@ -10,6 +10,16 @@ export interface Limit {
   total: number
 }
 
+interface OpenSession {
+  label: string
+  credits: number
+  until: number
+}
+interface TrackedCall {
+  label: string
+  endAt: number
+}
+
 const WRONG_CODE_LIMIT = 10
 const WRONG_CODE_WINDOW_MS = 15 * 60_000
 
@@ -53,11 +63,14 @@ export class Ledger {
     return kept
   }
 
-  wrongCode(ip: string): void {
+  /** Counts a wrong code. True when this address had already used up its tries. */
+  wrongCode(ip: string): boolean {
     const wrong = this.recentWrong()
+    const over = (wrong[ip]?.length ?? 0) >= WRONG_CODE_LIMIT
     wrong[ip] = [...(wrong[ip] ?? []), this.now()].slice(-WRONG_CODE_LIMIT)
     // Keep the record small if many addresses guess at once.
     this.store.put('wrong', Object.fromEntries(Object.entries(wrong).slice(-500)))
+    return over
   }
 
   blocked(ip: string): boolean {
@@ -79,16 +92,61 @@ export class Ledger {
     this.store.put('spent', Math.max(0, this.spent() - reserved + actual))
   }
 
-  trackCall(id: string, endAt: number): void {
-    this.store.put('calls', { ...this.store.get<Record<string, number>>('calls'), [id]: endAt })
+  private sessions(): OpenSession[] {
+    return (this.store.get<OpenSession[]>('sessions') ?? []).filter((s) => s.until > this.now())
+  }
+  private calls(): Record<string, TrackedCall> {
+    return this.store.get<Record<string, TrackedCall>>('tracked') ?? {}
   }
 
-  /** Calls past their time limit. Each is returned once. */
+  /** Holds credit for a session until its call ends or its time is over. False if that would pass what is left. */
+  openSession(label: string, credits: number, left: number, until: number): boolean {
+    const open = this.sessions()
+    if (open.reduce((sum, s) => sum + s.credits, 0) + credits > left) return false
+    this.store.put('sessions', [...open, { label, credits, until }])
+    return true
+  }
+
+  /** Gives back the credit of one session. */
+  closeSession(label: string): void {
+    const open = this.sessions()
+    const at = open.findIndex((s) => s.label === label)
+    this.store.put('sessions', open.filter((_, i) => i !== at))
+  }
+
+  /** Watches a call. A call that is already watched keeps its deadline. */
+  trackCall(label: string, id: string, endAt: number): boolean {
+    const calls = this.calls()
+    if (calls[id]) return calls[id].label === label
+    const watched = Object.values(calls).filter((c) => c.label === label && c.endAt > this.now()).length
+    if (watched >= this.sessions().filter((s) => s.label === label).length) return false
+    this.store.put('tracked', { ...calls, [id]: { label, endAt } })
+    return true
+  }
+
+  ownsCall(label: string, id: string): boolean {
+    return this.calls()[id]?.label === label
+  }
+
+  endCall(id: string): void {
+    const { [id]: ended, ...rest } = this.calls()
+    if (!ended) return
+    this.store.put('tracked', rest)
+    this.closeSession(ended.label)
+  }
+
+  /** Calls past their time limit. Each stays here until `endCall`, so a failed hang-up is tried again. */
   dueCalls(): { due: string[]; next: number | null } {
-    const calls = Object.entries(this.store.get<Record<string, number>>('calls') ?? {})
-    const due = calls.filter(([, t]) => t <= this.now()).map(([id]) => id)
-    const rest = calls.filter(([, t]) => t > this.now())
-    this.store.put('calls', Object.fromEntries(rest))
-    return { due, next: rest.length ? Math.min(...rest.map(([, t]) => t)) : null }
+    const calls = Object.entries(this.calls())
+    const later = calls.filter(([, c]) => c.endAt > this.now())
+    return { due: calls.filter(([, c]) => c.endAt <= this.now()).map(([id]) => id), next: later.length ? Math.min(...later.map(([, c]) => c.endAt)) : null }
+  }
+
+  /** Remembers which code a recording belongs to. Only the newest 300 are kept. */
+  own(label: string, id: string): void {
+    this.store.put('owned', [...(this.store.get<[string, string][]>('owned') ?? []), [id, label]].slice(-300))
+  }
+  owns(label: string, id: string): boolean {
+    return (this.store.get<[string, string][]>('owned') ?? []).some(([i, l]) => i === id && l === label)
   }
 }

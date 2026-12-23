@@ -1,7 +1,7 @@
 {
   "name": "signos",
   "productName": "SignOS",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Use your computer in your own language. Control Windows by signing in ASL.",
   "author": "Avery Lee",
@@ -17,19 +17,16 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dist": "npm run build && electron-builder --win --publish never",
+    "dist": "node tools/dist.mjs",
     "e2e": "npm run build:mock && tsx tools/e2e.ts",
     "build:mock": "node tools/copy-hands.mjs && node tools/build-mock.mjs"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "^1.5.0",
-    "koffi": "^3.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "koffi": "^3.5.1"
   },
   "devDependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.5.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -37,9 +34,12 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

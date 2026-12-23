@@ -29,3 +29,6 @@ clips/
 # Check runs
 out-mock/
 e2e-shots/
+
+# Written by tools/dist.mjs
+THIRD-PARTY.txt

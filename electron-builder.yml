@@ -1,0 +1,34 @@
+appId: com.signos.app
+productName: SignOS
+copyright: Copyright (c) 2026 Avery Lee
+directories:
+  output: release
+  buildResources: resources
+# Only the built app. out/ also holds screenshots and check logs, which must never ship.
+files:
+  - "!**/*"
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - package.json
+  - node_modules/koffi/{package.json,index.js,index.cjs,indirect.js,indirect.cjs,LICENSE.txt}
+  - node_modules/koffi/lib/**
+  - node_modules/@koromix/koffi-win32-x64/**
+extraResources:
+  - { from: resources, to: ., filter: ["icon.ico", "icon.png", "tray*.png", "clips/clips.json", "clips/*.mp4"] }
+  - { from: THIRD-PARTY.txt, to: THIRD-PARTY.txt }
+electronLanguages: [en-US]
+npmRebuild: false
+# No automatic updates.
+publish: null
+win:
+  icon: resources/icon.ico
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  artifactName: SignOS-Setup-${version}.exe
+  # Installs for this person only, so it needs no administrator password.
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: true
+  deleteAppDataOnUninstall: true

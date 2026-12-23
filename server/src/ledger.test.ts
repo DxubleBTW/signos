@@ -42,11 +42,67 @@ describe('Ledger', () => {
     expect(l.spent()).toBe(100)
     expect(new Ledger(store, at('2026-12-30T10:00:00Z')).reserve(901, 1000)).toBe(false)
   })
-  it('hands out each overdue call once', () => {
-    const store = memory()
-    new Ledger(store, () => 1000).trackCall('call_a', 5000)
-    expect(new Ledger(store, () => 4000).dueCalls()).toEqual({ due: [], next: 5000 })
-    expect(new Ledger(store, () => 6000).dueCalls()).toEqual({ due: ['call_a'], next: null })
-    expect(new Ledger(store, () => 6001).dueCalls()).toEqual({ due: [], next: null })
+  it('says when a wrong code uses up the last try, so parallel guesses are refused', () => {
+    const l = new Ledger(memory(), at('2026-12-24T10:00:00Z'))
+    const refused = Array.from({ length: 12 }, () => l.wrongCode('1.2.3.4'))
+    expect(refused.filter((r) => !r)).toHaveLength(10)
+  })
+
+  describe('sessions', () => {
+    const START = 1_000_000
+    const END = START + 660_000
+    it('holds credit for every open session, so two at once cannot both take the last of it', () => {
+      const l = new Ledger(memory(), () => START)
+      expect(l.openSession('a', 15, 30, END)).toBe(true)
+      expect(l.openSession('b', 15, 30, END)).toBe(true)
+      expect(l.openSession('a', 15, 30, END)).toBe(false)
+    })
+    it('gives the credit back when the call ends, or when its time is over', () => {
+      const store = memory()
+      const l = new Ledger(store, () => START)
+      l.openSession('a', 15, 15, END)
+      expect(l.trackCall('a', 'call_1', END)).toBe(true)
+      l.endCall('call_1')
+      expect(l.openSession('a', 15, 15, END)).toBe(true)
+      expect(l.openSession('a', 15, 15, END)).toBe(false)
+      expect(new Ledger(store, () => END + 1).openSession('a', 15, 15, END * 2)).toBe(true)
+    })
+    it('never moves the deadline of a call, and never lets another code claim it', () => {
+      const store = memory()
+      const l = new Ledger(store, () => START)
+      l.openSession('a', 15, 99, END)
+      l.openSession('b', 15, 99, END)
+      l.trackCall('a', 'call_1', 5_000_000)
+      expect(l.trackCall('a', 'call_1', 9_000_000)).toBe(true)
+      expect(l.trackCall('b', 'call_1', 9_000_000)).toBe(false)
+      expect(l.ownsCall('b', 'call_1')).toBe(false)
+      expect(new Ledger(store, () => 5_000_001).dueCalls().due).toEqual(['call_1'])
+    })
+    it('tracks no more calls than a code has sessions', () => {
+      const l = new Ledger(memory(), () => START)
+      expect(l.trackCall('a', 'call_1', END)).toBe(false)
+      l.openSession('a', 15, 99, END)
+      expect(l.trackCall('a', 'call_1', END)).toBe(true)
+      expect(l.trackCall('a', 'call_2', END)).toBe(false)
+    })
+    it('keeps an overdue call until it is really over', () => {
+      const store = memory()
+      const early = new Ledger(store, () => START)
+      early.openSession('a', 15, 99, END)
+      early.trackCall('a', 'call_1', END)
+      expect(early.dueCalls()).toEqual({ due: [], next: END })
+      const late = new Ledger(store, () => END + 1)
+      expect(late.dueCalls().due).toEqual(['call_1'])
+      expect(late.dueCalls().due).toEqual(['call_1'])
+      late.endCall('call_1')
+      expect(late.dueCalls()).toEqual({ due: [], next: null })
+    })
+  })
+
+  it('remembers which code a recording belongs to', () => {
+    const l = new Ledger(memory(), at('2026-12-24T10:00:00Z'))
+    l.own('a', 'slrtx_1')
+    expect(l.owns('a', 'slrtx_1')).toBe(true)
+    expect(l.owns('b', 'slrtx_1')).toBe(false)
   })
 })

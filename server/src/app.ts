@@ -11,11 +11,17 @@ type Awaitable<T> = T | Promise<T>
 export interface Limits {
   use(code: string, kind: string, limit: Limit): Awaitable<{ ok: boolean; left: number }>
   left(code: string, kind: string, limit: Limit): Awaitable<number>
-  wrongCode(ip: string): Awaitable<void>
+  wrongCode(ip: string): Awaitable<boolean>
   blocked(ip: string): Awaitable<boolean>
   reserve(amount: number, cap: number): Awaitable<boolean>
   settle(reserved: number, actual: number): Awaitable<void>
-  trackCall(id: string, endAt: number): Awaitable<void>
+  openSession(label: string, credits: number, left: number, until: number): Awaitable<boolean>
+  closeSession(label: string): Awaitable<void>
+  trackCall(label: string, id: string, endAt: number): Awaitable<boolean>
+  ownsCall(label: string, id: string): Awaitable<boolean>
+  endCall(id: string): Awaitable<void>
+  own(label: string, id: string): Awaitable<void>
+  owns(label: string, id: string): Awaitable<boolean>
 }
 
 export interface AppDeps {
@@ -27,19 +33,27 @@ export interface AppDeps {
   limits: Limits
   log: (entry: Record<string, string | number | null>) => void
   now: () => number
+  /** The most Sign-Speak credits this server may use in its whole life, counted from `totalSince`. */
+  totalCredits: number
+  totalSince: number
 }
 
 export const API = 'https://api.sign-speak.com/v1'
 export const MAX_SESSION_SECONDS = 600
 /** 60 credits is $15 at 4 credits to the dollar. Covers every code together. */
 const DAILY_CREDITS = 60
+/** Held for each open session. More than ten minutes of ordinary use. */
+const SESSION_CREDITS = 15
+/** A recording is at most 30 seconds. */
+const RECORDING_CREDITS = 1
 const MAX_VIDEO_BYTES = 12 * 1024 * 1024
 
 const LIMITS = {
   session: { perCode: 40, total: 120 },
   interpret: { perCode: 300, total: 1000 },
   feedback: { perCode: 60, total: 200 },
-  translation: { perCode: 60, total: 150 }
+  translation: { perCode: 60, total: 150 },
+  poll: { perCode: 3000, total: 6000 }
 } satisfies Record<string, Limit>
 
 const MESSAGES: Record<ServerErrorCode, [401 | 429 | 400 | 413 | 502 | 503 | 404, string]> = {
@@ -84,13 +98,14 @@ function base64(bytes: Uint8Array): string {
   return btoa(s)
 }
 
+const CallId = z.strictObject({ callId: z.string().regex(/^call_[A-Za-z0-9_-]{1,100}$/) })
 const Minted = z.object({
   client_secret: z.object({ value: z.string(), expires_at: z.number() }),
   ice_servers: z.array(
     z.object({ urls: z.union([z.string(), z.array(z.string())]), username: z.string().optional(), credential: z.string().optional() })
   )
 })
-const UsageReport = z.object({ data: z.array(z.object({ credits: z.number().optional() })) })
+const UsageReport = z.object({ data: z.array(z.object({ start_time: z.number(), credits: z.number().optional() })) })
 const Translation = z.object({
   id: z.string(),
   status: z.enum(['queued', 'in_progress', 'completed', 'failed', 'canceled']),
@@ -141,12 +156,18 @@ export function createApp(deps: AppDeps) {
     return r.left
   }
 
-  /** Asks Sign-Speak what today has cost. This holds even if an app misreports its use. */
-  async function checkCredits(): Promise<void> {
+  /** Asks Sign-Speak what was really used. This holds even if an app misreports its use. */
+  async function creditsLeft(): Promise<number> {
     const midnight = Math.floor(deps.now() / 86_400_000) * 86_400
-    const report = await signSpeak(`/usage?start_time=${midnight}&bucket=day`, UsageReport)
-    const used = report.data.reduce((sum, d) => sum + (d.credits ?? 0), 0)
-    if (used >= DAILY_CREDITS) throw new Refused('budget_reached')
+    const report = await signSpeak(`/usage?start_time=${Math.min(midnight, Math.floor(deps.totalSince / 1000))}&bucket=day`, UsageReport)
+    const used = (from: number) => report.data.reduce((sum, d) => sum + (d.start_time >= from ? (d.credits ?? 0) : 0), 0)
+    return Math.min(DAILY_CREDITS - used(midnight), deps.totalCredits - used(0))
+  }
+
+  /** Ends a call with the key, which also works when the app is gone. A call that is already over counts as ended. */
+  async function hangUp(id: string): Promise<boolean> {
+    const res = await deps.fetch(`${API}/realtime/calls/${id}`, { method: 'DELETE', headers: { authorization: `Bearer ${deps.signSpeakKey}` } }).catch(() => null)
+    return res !== null && (res.ok || res.status === 404 || res.status === 410)
   }
 
   async function read<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
@@ -170,7 +191,7 @@ export function createApp(deps: AppDeps) {
     const given = /^Bearer (.{1,100})$/.exec(c.req.header('authorization') ?? '')?.[1]
     const label = given ? await findLabel(deps.accessCodes, given) : null
     if (!label) {
-      if (given) await deps.limits.wrongCode(ip)
+      if (given && (await deps.limits.wrongCode(ip))) throw new Refused('too_many_tries')
       throw new Refused('bad_code')
     }
     c.set('label', label)
@@ -187,8 +208,11 @@ export function createApp(deps: AppDeps) {
 
   app.post('/v1/session', small, async (c) => {
     const { handsFree, avatar } = await read(c, SessionRequest)
-    await checkCredits()
+    const label = c.get('label')
+    const left = await creditsLeft()
     const sessionsLeftToday = await take(c, 'session')
+    // One extra minute, because the call may open that long after this.
+    if (!(await deps.limits.openSession(label, SESSION_CREDITS, left, deps.now() + (MAX_SESSION_SECONDS + 60) * 1000))) throw new Refused('budget_reached')
     const minted = await signSpeak('/realtime/client_secrets', Minted, {
       ...(handsFree && { beta: 'sign-activity-detection' }),
       body: {
@@ -204,6 +228,9 @@ export function createApp(deps: AppDeps) {
           ...(avatar && { slg: { avatar, quality: 'fast', background: 'solid', background_color: '#FFFFFF' } })
         }
       }
+    }).catch(async (e: unknown) => {
+      await deps.limits.closeSession(label)
+      throw e
     })
     deps.log({ event: 'session', code: c.get('label'), left: sessionsLeftToday })
     return c.json({
@@ -216,8 +243,15 @@ export function createApp(deps: AppDeps) {
   })
 
   app.post('/v1/calls', small, async (c) => {
-    const { callId } = await read(c, z.strictObject({ callId: z.string().regex(/^call_[A-Za-z0-9_-]{1,100}$/) }))
-    await deps.limits.trackCall(callId, deps.now() + MAX_SESSION_SECONDS * 1000)
+    const { callId } = await read(c, CallId)
+    if (!(await deps.limits.trackCall(c.get('label'), callId, deps.now() + MAX_SESSION_SECONDS * 1000))) throw new Refused('bad_request')
+    return c.json({ ok: true })
+  })
+  app.post('/v1/calls/end', small, async (c) => {
+    const { callId } = await read(c, CallId)
+    if (!(await deps.limits.ownsCall(c.get('label'), callId))) throw new Refused('not_found')
+    if (!(await hangUp(callId))) throw new Refused('upstream_error')
+    await deps.limits.endCall(callId)
     return c.json({ ok: true })
   })
 
@@ -254,16 +288,18 @@ export function createApp(deps: AppDeps) {
     const bytes = new Uint8Array(await c.req.arrayBuffer())
     if (bytes.length === 0) throw new Refused('bad_request')
     if (bytes.length > MAX_VIDEO_BYTES) throw new Refused('too_large')
-    await checkCredits()
+    if ((await creditsLeft()) < RECORDING_CREDITS) throw new Refused('budget_reached')
     await take(c, 'translation')
-    return c.json(
-      present(await signSpeak('/sign/translations', Translation, { body: { model: 'iris.5.glance', input: { data: base64(bytes), mime_type: mime } } }))
-    )
+    const job = await signSpeak('/sign/translations', Translation, { body: { model: 'iris.5.glance', input: { data: base64(bytes), mime_type: mime } } })
+    await deps.limits.own(c.get('label'), job.id)
+    return c.json(present(job))
   })
 
   app.get('/v1/translations/:id', async (c) => {
     const id = c.req.param('id')
     if (!/^slrtx_[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Refused('bad_request')
+    if (!(await deps.limits.owns(c.get('label'), id))) throw new Refused('not_found')
+    await take(c, 'poll')
     return c.json(present(await signSpeak(`/sign/translations/${id}`, Translation)))
   })
 
