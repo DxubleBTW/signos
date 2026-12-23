@@ -99,10 +99,11 @@ export function listWindows(): OpenWindow[] {
 }
 void EnumProc
 
-/** The window in use, or null when it is ours or part of Windows. */
+/** The window in use, or null when it is ours, part of Windows, or has no title to show the user. */
 export function windowInUse(): OpenWindow | null {
   const h = big(GetForeground())
-  return h !== 0n && isUserWindow(h) ? info(h) : null
+  const w = h !== 0n && isUserWindow(h) ? info(h) : null
+  return w?.title ? w : null
 }
 
 export const isOpen = (h: Handle): boolean => Boolean(IsWindow(h)) && Boolean(IsWindowVisible(h))

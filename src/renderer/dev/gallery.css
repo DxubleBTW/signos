@@ -1,0 +1,46 @@
+.gallery {
+  padding: 1.5rem;
+  display: grid;
+  gap: 2rem;
+}
+
+.gallery-controls {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gallery-controls .row {
+  align-items: end;
+}
+
+.gallery-controls .field input,
+.gallery-controls .field select {
+  width: auto;
+}
+
+.gallery section {
+  display: grid;
+  gap: 1rem;
+}
+
+.frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  align-items: flex-start;
+}
+
+.frames figure {
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.frames figcaption {
+  font-weight: 700;
+}
+
+.frames iframe {
+  border: 1px solid var(--gray);
+  display: block;
+}

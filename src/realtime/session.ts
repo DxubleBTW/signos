@@ -8,6 +8,8 @@ import type { MediaBridge, MediaCommand, MediaEvent, Segment } from '@shared/med
 const CALLS = 'https://api.sign-speak.com/v1/realtime/calls'
 const ANSWER_TIMEOUT_MS = 20_000
 const DROP_TIMEOUT_MS = 6_000
+/** Sign-Speak refuses a request with more than 64. A PC with several network adapters finds more than that. */
+const MAX_CANDIDATES = 50
 
 export interface VideoSource {
   stream: MediaStream
@@ -93,6 +95,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   let avatarBusy = false
   let dropped: ReturnType<typeof setTimeout> | undefined
   const found: (RTCIceCandidate | null)[] = []
+  let trickling = false
   const auth = { authorization: `Bearer ${c.clientSecret}` }
 
   const answerTimer = setTimeout(() => fail('connect_failed'), ANSWER_TIMEOUT_MS)
@@ -126,12 +129,13 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
     emit({ type: now ? 'signing_started' : 'signing_stopped' })
   }
 
-  /** Sends the candidates found so far as an SDP fragment (RFC 8840). */
+  /** Sends the candidates found so far as SDP fragments (RFC 8840), one request after the other. */
   function trickle(): void {
-    if (!callUrl || !pc || !found.length) return
+    if (trickling || !callUrl || !pc || !found.length || !open) return
+    const batch = found.splice(0, MAX_CANDIDATES)
     const byMid = new Map<string, string[]>()
     let done = false
-    for (const candidate of found.splice(0)) {
+    for (const candidate of batch) {
       if (!candidate?.candidate) done = true
       else {
         const mid = candidate.sdpMid ?? '0'
@@ -144,9 +148,14 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       lines.push(`m=${kind} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...candidates)
     }
     if (done) lines.push('a=end-of-candidates')
+    trickling = true
     void env
       .fetch(callUrl, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/trickle-ice-sdpfrag' }, body: `${lines.join('\r\n')}\r\n` })
       .catch(() => undefined)
+      .then(() => {
+        trickling = false
+        trickle()
+      })
   }
 
   function onServer(e: ServerEvent): void {

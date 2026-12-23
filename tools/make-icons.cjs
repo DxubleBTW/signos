@@ -1,9 +1,11 @@
 // Draws the app icon in every size Windows needs. Run: npx electron tools/make-icons.cjs
 const { app, BrowserWindow } = require('electron')
-const { writeFileSync } = require('node:fs')
+const { readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#00666B"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Segoe UI" font-size="40" font-weight="700" fill="#fff">S</text></svg>`
+const read = (name) => readFileSync(join(__dirname, '..', 'resources', name)).toString('base64')
+const icon = read('icon.svg')
+const tiny = read('tray.svg')
 const out = join(__dirname, '..', 'resources')
 
 app.whenReady().then(async () => {
@@ -13,7 +15,7 @@ app.whenReady().then(async () => {
     const url = await w.webContents.executeJavaScript(`new Promise((done, fail) => {
       const img = new Image(); img.onerror = fail
       img.onload = () => { const c = document.querySelector('canvas'); c.width = c.height = ${size}; const x = c.getContext('2d'); x.clearRect(0,0,${size},${size}); x.drawImage(img,0,0,${size},${size}); done(c.toDataURL('image/png')) }
-      img.src = 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}'
+      img.src = 'data:image/svg+xml;base64,${size <= 24 ? tiny : icon}'
     })`)
     return Buffer.from(url.split(',')[1], 'base64')
   }
@@ -35,6 +37,8 @@ app.whenReady().then(async () => {
   })
   writeFileSync(join(out, 'icon.ico'), Buffer.concat([head, ...images]))
   writeFileSync(join(out, 'icon.png'), images.at(-1))
-  writeFileSync(join(out, 'tray.png'), images[2])
+  writeFileSync(join(out, 'tray.png'), images[0])
+  writeFileSync(join(out, 'tray@1.5x.png'), images[1])
+  writeFileSync(join(out, 'tray@2x.png'), images[2])
   app.quit()
 })

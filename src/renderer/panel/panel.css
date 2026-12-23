@@ -1,0 +1,248 @@
+/* The panel: a normal window, about 900 x 680, usable at 640 x 480 and at 200% zoom. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.panel {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--gray);
+}
+
+.app-name {
+  font-weight: 700;
+  font-size: var(--s2);
+}
+
+.panel-header nav ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.panel-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--fg);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.panel-header nav a:hover {
+  text-decoration: underline;
+}
+
+/* The current page: bold and a thick line under it, not only a color. */
+.panel-header nav a[aria-current='page'] {
+  font-weight: 700;
+  border-bottom-color: var(--accent);
+}
+
+.panel-main {
+  flex: 1;
+  width: 100%;
+  max-width: 44rem;
+  padding: 1.5rem;
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.panel-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 0 1.5rem;
+}
+
+.panel-footer p {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--gray);
+}
+
+.page-sections {
+  display: grid;
+  gap: 2rem;
+}
+
+.page-sections > section {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--gray);
+}
+
+.page-sections > section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+select.narrow,
+input.narrow {
+  width: auto;
+  min-width: 12rem;
+  max-width: 100%;
+}
+
+input.narrow[type='number'] {
+  min-width: 7rem;
+}
+
+.hotkey-value {
+  font-size: var(--s2);
+}
+
+.hotkey-input {
+  font-weight: 700;
+}
+
+/* Lists of shortcuts and history */
+
+.item-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+
+.item-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--gray);
+}
+
+.item-list > li:last-child {
+  border-bottom: 1px solid var(--gray);
+}
+
+.item-text {
+  display: grid;
+  gap: 0.125rem;
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-title {
+  font-weight: 700;
+  font-size: var(--s2);
+}
+
+.item-confirm {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.outcome-failed {
+  color: var(--danger);
+}
+
+.editor {
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--gray);
+  border-bottom: 1px solid var(--gray);
+}
+
+.clip-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.clip-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.clip-list li span:first-child {
+  min-width: 12rem;
+}
+
+.type-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.type-row input {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+/* Camera check */
+
+.camera-check {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.camera-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--gray);
+}
+
+.camera-preview .tile-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 0.5rem;
+  color: var(--gray);
+}
+
+.camera-preview video {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-preview video.mirror {
+  transform: scaleX(-1);
+}
+
+.spaced {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.onboarding {
+  max-width: 40rem;
+}
+
+.onboarding-nav {
+  padding-top: 0.5rem;
+}
+
+@media (forced-colors: active) {
+  .panel-header nav a[aria-current='page'] {
+    border-bottom-color: Highlight;
+  }
+
+  .outcome-failed {
+    color: CanvasText;
+  }
+}

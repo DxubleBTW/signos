@@ -1,0 +1,341 @@
+/* The overlay: a frameless window, 420 px wide by default, usable at 360 x 480 and at 200% zoom. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+.overlay {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--gray);
+  background: var(--bg);
+}
+
+/* Starting: a dashed frame. Listening: a thick solid frame in the accent and a filled header.
+   Each state also changes the header words, so color is never the only cue. */
+.overlay[data-frame='starting'] {
+  border: 6px dashed var(--gray);
+}
+
+.overlay[data-frame='live'] {
+  border: 8px solid var(--accent);
+}
+
+.overlay-loading {
+  padding: 1rem;
+}
+
+/* Header: the window is dragged by it. */
+
+.bar {
+  -webkit-app-region: drag;
+  user-select: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--gray);
+}
+
+.bar[data-frame='live'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-bottom-color: var(--accent);
+  /* Everything inside the header uses the inverted pair. */
+  --fg: var(--on-accent);
+  --gray: var(--on-accent);
+}
+
+.bar[data-frame='live'] button {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--on-accent);
+}
+
+.bar button,
+.bar a,
+.bar input {
+  -webkit-app-region: no-drag;
+}
+
+.status {
+  font-size: var(--s3);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.bar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Body */
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.mode-note {
+  display: grid;
+  gap: 0.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--gray);
+}
+
+/* Video */
+
+.video {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.video[data-layout='avatar'] {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.video[data-layout='small'] {
+  grid-template-columns: minmax(0, 10rem);
+}
+
+.tile {
+  position: relative;
+  margin: 0;
+  border: 1px solid var(--gray);
+  background: var(--bg);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.tile-large {
+  max-height: 38vh;
+}
+
+.tile-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 0.5rem;
+  color: var(--gray);
+}
+
+.tile video {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Only the user's own camera is mirrored, like a mirror. Clips and the avatar never are. */
+.tile video.mirror {
+  transform: scaleX(-1);
+}
+
+/* "Synthetic test clip" or "Video file, not the camera". Always on top of the video. */
+.tile-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+  font-size: var(--s1);
+  line-height: 1.25;
+}
+
+/* Words: the biggest thing on screen. */
+
+.words-block {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.words-label {
+  color: var(--gray);
+}
+
+.words {
+  font-size: var(--s4);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Final words: bold, full text color, no line. */
+.words[data-final='true'] {
+  font-weight: 700;
+}
+
+/* Words that may change: regular weight, gray, dashed underline, and the label above says so. */
+.words[data-final='false'] {
+  font-weight: 400;
+  color: var(--gray);
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.words-empty {
+  color: var(--gray);
+  font-size: var(--s2);
+}
+
+.words-edit {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.words-field {
+  font-size: var(--s3);
+  font-weight: 700;
+  line-height: 1.2;
+  resize: vertical;
+}
+
+/* Phase heading */
+
+.phase-heading {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.phase-heading h2 {
+  font-size: var(--s2);
+}
+
+.phase-heading h2.question {
+  font-size: var(--s3);
+}
+
+.message {
+  font-weight: 700;
+}
+
+/* Decision */
+
+.decision {
+  display: grid;
+  gap: 1rem;
+}
+
+.warnings {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--danger);
+}
+
+.answer-note {
+  font-weight: 700;
+}
+
+.countdown {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.countdown-bar {
+  height: 0.5rem;
+  border: 1px solid var(--gray);
+}
+
+.countdown-fill {
+  height: 100%;
+  background: var(--gray);
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: max(24px, 1.5rem);
+}
+
+/* Unclear */
+
+.unclear-actions {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.examples summary {
+  min-height: var(--target);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.examples ul {
+  margin-top: 0.25rem;
+}
+
+/* Controls */
+
+.controls {
+  display: grid;
+  gap: 1rem;
+}
+
+.type-command {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.type-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.type-row input {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+@media (forced-colors: active) {
+  .overlay[data-frame='live'] {
+    border-color: Highlight;
+  }
+
+  .bar[data-frame='live'] {
+    border-bottom: 4px solid Highlight;
+  }
+
+  .tile-label {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid CanvasText;
+  }
+
+  .countdown-fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .warnings {
+    color: CanvasText;
+  }
+}

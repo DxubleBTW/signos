@@ -119,6 +119,23 @@ describe('opening a call', () => {
     expect(patches.map((p) => p.body).join('')).toContain('m=video 9 UDP/TLS/RTP/SAVPF 0\r\na=mid:1\r\na=candidate:2 udp\r\n')
     expect(patches.at(-1)!.body).toMatch(/a=end-of-candidates\r\n$/)
   })
+  it('sends at most 64 candidates in one request, in order, with the end mark last', async () => {
+    let answer: (r: Response) => void = () => undefined
+    const quick = env.fetch
+    env.fetch = (url, init) => (init?.method === 'POST' ? new Promise((r) => (answer = r)) : quick(url, init))
+    command(connect)
+    await settle()
+    for (let i = 0; i < 70; i++) FakePeer.last.onicecandidate!({ candidate: { sdpMid: String(i % 3), candidate: `candidate:${i} udp` } })
+    FakePeer.last.onicecandidate!({ candidate: null })
+    answer(respond('POST'))
+    await settle()
+    const patches = calls.filter((c) => c.method === 'PATCH').map((c) => c.body!)
+    const count = (b: string) => b.match(/a=candidate/g)?.length ?? 0
+    expect(Math.max(...patches.map(count))).toBeLessThanOrEqual(64)
+    expect(patches.reduce((n, b) => n + count(b), 0)).toBe(70)
+    expect(patches.join('').indexOf('end-of-candidates')).toBeGreaterThan(patches.join('').lastIndexOf('a=candidate'))
+    expect(patches.every((b) => !count(b) || b.startsWith('m='))).toBe(true)
+  })
   it('passes on the reason when the call is refused', async () => {
     respond = () => Response.json({ error: { code: 'overloaded', message: 'x' } }, { status: 503 })
     command(connect)

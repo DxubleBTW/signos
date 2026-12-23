@@ -22,3 +22,7 @@ clips/
 *.mov
 *.log
 .superpowers/
+
+# Check runs
+out-mock/
+e2e-shots/
