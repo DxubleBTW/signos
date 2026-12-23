@@ -13,9 +13,9 @@ const DROP_TIMEOUT_MS = 6_000
 /** Sign-Speak refuses a request with more than 64. A PC with several network adapters finds more than that. */
 const MAX_CANDIDATES = 50
 const START_KBPS = 1500
+/** Enough to read hands at 640 by 480. A still picture sends almost nothing, and then Chromium guesses far too low when signing starts. */
+const LEAST_KBPS = 600
 const MAX_BITRATE = 2_500_000
-/** Sign-Speak reads 15 frames a second unless the session says otherwise. */
-const READ_FPS = 15
 /** Signing is noticed after it starts, so earlier frames are read too. Used when the hands did not show how many. */
 const USUAL_MISSED_MS = 1200
 const LEAD_IN_MS = 300
@@ -87,11 +87,11 @@ function readSegments(raw: unknown): Segment[] {
 
 /**
  * Chromium starts video at 300 kbps and works up from there, so the first signs of a call would be blurry.
- * This asks it to start higher. It still slows down on a weak connection.
+ * This asks it to start higher and not to go below what hands need.
  */
 export function sharpFromTheStart(answer: string): string {
   const [head, ...sections] = answer.split(/(?=^m=)/m)
-  const start = `x-google-start-bitrate=${START_KBPS}`
+  const start = `x-google-start-bitrate=${START_KBPS};x-google-min-bitrate=${LEAST_KBPS}`
   return [
     head,
     ...sections.map((section) => {
@@ -146,7 +146,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   function startSentence(missedMs = 0): boolean {
     // A second press on Start is not a new sentence.
     if (started) return false
-    startId = send('slr.start', { preroll_frames: Math.round((missedMs / 1000) * READ_FPS) })
+    startId = send('slr.start', { preroll_frames: Math.round((missedMs / 1000) * c.fps) })
     started = startId !== null
     clearTimeout(byHandLimit)
     if (started && !c.handsFree) byHandLimit = setTimeout(endSentence, BY_HAND_LIMIT_MS)

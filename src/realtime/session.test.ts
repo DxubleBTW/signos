@@ -72,7 +72,7 @@ let respond: (method: string) => Response
 let shown: Record<string, unknown>
 let hands: ((h: HandFrame) => void) | null
 const settle = () => vi.advanceTimersByTimeAsync(0)
-const connect: MediaCommand = { type: 'connect', clientSecret: 's8k_cs_1', iceServers: [{ urls: 'stun:x' }], cameraId: null, clipUrl: null, handsFree: true }
+const connect: MediaCommand = { type: 'connect', clientSecret: 's8k_cs_1', iceServers: [{ urls: 'stun:x' }], cameraId: null, clipUrl: null, handsFree: true, fps: 15 }
 const server = (e: Record<string, unknown>) => FakePeer.last.channel.onmessage!({ data: JSON.stringify(e) })
 const types = () => events.map((e) => e.type)
 
@@ -183,8 +183,8 @@ it('asks for a sharp picture from the first second', async () => {
   expect(FakePeer.last.bitrate).toBe(2_500_000)
   const answer = ['v=0', 'm=audio 9 X 111', 'a=rtpmap:111 opus/48000/2', 'a=fmtp:111 minptime=10', 'm=video 9 X 96 97 98', 'a=rtpmap:96 VP8/90000', 'a=rtpmap:97 rtx/90000', 'a=fmtp:97 apt=96', 'a=rtpmap:98 H264/90000', 'a=fmtp:98 packetization-mode=1', ''].join('\r\n')
   const out = sharpFromTheStart(answer).split('\r\n')
-  expect(out).toContain('a=fmtp:96 x-google-start-bitrate=1500')
-  expect(out).toContain('a=fmtp:98 packetization-mode=1;x-google-start-bitrate=1500')
+  expect(out).toContain('a=fmtp:96 x-google-start-bitrate=1500;x-google-min-bitrate=600')
+  expect(out).toContain('a=fmtp:98 packetization-mode=1;x-google-start-bitrate=1500;x-google-min-bitrate=600')
   expect(out).toContain('a=fmtp:97 apt=96')
   expect(out).toContain('a=fmtp:111 minptime=10')
   expect(out.at(-1)).toBe('')
@@ -234,16 +234,16 @@ describe('during a call', () => {
     await move({}, 1000)
     expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop', 'slr.start'])
   })
-  it('hands-free: asks for the video from the moment the hands started to move', async () => {
-    await live()
+  it.each([15, 30])('hands-free: asks for the video from the moment the hands started to move, at %i frames a second', async (fps) => {
+    await live({ ...connect, fps })
     for (let t = 0; t < 2000; t += 50) {
       hands!({ seen: 1, motion: 3, hands: [] })
       await vi.advanceTimersByTimeAsync(50)
     }
     server({ type: 'sign_activity_detection.activity', state: 'signing' })
     const frames = FakePeer.last.channel.sent[0]!.preroll_frames!
-    expect(frames).toBeGreaterThanOrEqual(2 * 15)
-    expect(frames).toBeLessThanOrEqual(2.6 * 15)
+    expect(frames).toBeGreaterThanOrEqual(2 * fps)
+    expect(frames).toBeLessThanOrEqual(2.6 * fps)
   })
   it('hands-free: the end of a test clip ends the sentence', async () => {
     await live({ ...connect, clipUrl: 'signos-clip://a' })

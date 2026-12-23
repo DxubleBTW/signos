@@ -89,6 +89,7 @@ describe('POST /v1/session', () => {
     expect(body.session.modalities).toEqual(['slr', 'slg'])
     expect(body.session.slr.model).toBe('iris.5.glance')
     expect(body.session.slr.interim.model).toBe('iris.5.glimpse')
+    expect(body.session.slr.fps).toBe(JSON.parse(text).fps)
     expect(body.session.slr.sign_activity_detection).toEqual({ enabled: true, autotrigger: false })
     expect(body.session.slg).toMatchObject({ avatar: 'default-female', background: 'solid', background_color: '#FFFFFF' })
   })

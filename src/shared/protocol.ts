@@ -21,6 +21,8 @@ export const SessionResponse = z.object({
     })
   ),
   maxSeconds: z.number(),
+  /** Frames a second that Sign-Speak reads. The app counts missed frames with it, so both have to agree. */
+  fps: z.number().int().positive().default(15),
   sessionsLeftToday: z.number()
 })
 export type SessionResponse = z.infer<typeof SessionResponse>

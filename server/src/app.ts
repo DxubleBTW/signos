@@ -40,6 +40,8 @@ export interface AppDeps {
 
 export const API = 'https://api.sign-speak.com/v1'
 export const MAX_SESSION_SECONDS = 600
+/** Frames a second that Sign-Speak reads. On our clips, 30 took longer and read no better. */
+export const READ_FPS = 15
 /** 60 credits is $15 at 4 credits to the dollar. Covers every code together. */
 const DAILY_CREDITS = 60
 /** Held for each open session. More than ten minutes of ordinary use. */
@@ -221,6 +223,7 @@ export function createApp(deps: AppDeps) {
           modalities: avatar ? ['slr', 'slg'] : ['slr'],
           slr: {
             model: 'iris.5.glance',
+            fps: READ_FPS,
             interim: { model: 'iris.5.glimpse', rate_hz: 3 },
             // The app sends slr.start and slr.stop, so it can end a sentence that is not reported as finished.
             ...(handsFree && { sign_activity_detection: { enabled: true, autotrigger: false } })
@@ -238,6 +241,7 @@ export function createApp(deps: AppDeps) {
       expiresAt: minted.client_secret.expires_at,
       iceServers: minted.ice_servers,
       maxSeconds: MAX_SESSION_SECONDS,
+      fps: READ_FPS,
       sessionsLeftToday
     })
   })
