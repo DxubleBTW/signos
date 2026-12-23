@@ -45,28 +45,61 @@ describe('holding the thumb', () => {
     }
     return { done, progress }
   }
-  it('answers once after a full second, and shows the way there', () => {
+  /** A hold that has already seen the question without a thumb. */
+  const armed = () => {
     const hold = createHold()
+    feed(hold, null, -200, 0)
+    return hold
+  }
+  it('answers once after a full second, and shows the way there', () => {
+    const hold = armed()
     expect(feed(hold, 'up', 0, 500)).toEqual({ done: [], progress: expect.closeTo(0.45, 1) })
     expect(feed(hold, 'up', 500, 5000).done).toEqual(['up'])
   })
   it('starts over when the thumb changes or goes away', () => {
-    const hold = createHold()
+    const hold = armed()
     feed(hold, 'up', 0, 800)
     expect(feed(hold, 'down', 800, 1500).done).toEqual([])
     expect(feed(hold, null, 1500, 2000).progress).toBe(0)
   })
   it('forgives one lost frame', () => {
-    const hold = createHold()
+    const hold = armed()
     feed(hold, 'down', 0, 600)
     feed(hold, null, 600, 700)
     expect(feed(hold, 'down', 700, 1200).done).toEqual(['down'])
   })
   it('needs the thumb to go away before it answers again', () => {
-    const hold = createHold()
+    const hold = armed()
     feed(hold, 'up', 0, 1200)
     expect(feed(hold, 'up', 1200, 9000).done).toEqual([])
     feed(hold, null, 9000, 9500)
     expect(feed(hold, 'up', 9500, 11_000).done).toEqual(['up'])
+  })
+  it('a thumb that is already up when the question appears does nothing until it went away', () => {
+    const hold = createHold()
+    expect(feed(hold, 'up', 0, 3000)).toEqual({ done: [], progress: 0 })
+    feed(hold, null, 3000, 3100)
+    expect(feed(hold, 'up', 3100, 6000).done).toEqual([])
+    feed(hold, null, 6000, 6200)
+    expect(feed(hold, 'up', 6200, 7500).done).toEqual(['up'])
+  })
+  it('does not count time in which no frames came', () => {
+    const hold = armed()
+    feed(hold, 'up', 0, 500)
+    expect(hold('up', 1500)).toEqual({ answer: 'up', progress: 0, done: false })
+    expect(feed(hold, 'up', 1550, 2400).done).toEqual([])
+    expect(feed(hold, 'up', 2400, 2700).done).toEqual(['up'])
+  })
+  it('a gap without frames does not count as a thumb that went away', () => {
+    const hold = createHold()
+    hold(null, 0)
+    hold(null, 1000)
+    expect(feed(hold, 'up', 1050, 3000).done).toEqual([])
+  })
+  it('a frame without the thumb never completes the hold', () => {
+    const hold = armed()
+    feed(hold, 'up', 0, 1000)
+    expect(hold(null, 1000).done).toBe(false)
+    expect(hold('up', 1050).done).toBe(true)
   })
 })
