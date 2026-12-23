@@ -17,6 +17,8 @@ export type MediaCommand =
       clipUrl: string | null
       handsFree: boolean
     }
+  /** Swaps the test clip without opening a new call. */
+  | { type: 'play_clip'; clipUrl: string }
   | { type: 'start_sentence' }
   | { type: 'end_sentence' }
   | { type: 'sign'; text: string }

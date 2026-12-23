@@ -9,7 +9,11 @@ const alias = {
 }
 
 export default defineConfig({
-  main: { resolve: { alias }, build: { rollupOptions: { input: resolve('src/main/index.ts') } } },
+  main: {
+    resolve: { alias },
+    define: { __SERVER_URL__: JSON.stringify(process.env.SIGNOS_SERVER_URL ?? 'http://127.0.0.1:8787') },
+    build: { rollupOptions: { input: resolve('src/main/index.ts') } }
+  },
   preload: {
     resolve: { alias },
     // Sandboxed preload scripts must be one CommonJS file.

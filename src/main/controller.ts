@@ -476,8 +476,13 @@ export function createController(deps: ControllerDeps) {
       return { ok: true, message: 'Correction sent to Sign-Speak. Thank you.' }
     },
     useClip(next: { url: string; synthetic: boolean }): void {
-      if (state.listening) stopListening()
+      const swap = state.listening && clip !== null
+      if (state.listening && !swap) stopListening()
       clip = next
+      if (swap) {
+        touch()
+        deps.media({ type: 'play_clip', clipUrl: next.url })
+      }
       set({ source: 'clip', synthetic: next.synthetic })
     },
     useCamera(): void {

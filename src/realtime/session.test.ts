@@ -1,0 +1,290 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import type { MediaCommand, MediaEvent } from '@shared/media'
+import { startMedia, type MediaEnv, type VideoSource } from './session'
+
+const API = 'https://api.sign-speak.com/v1/realtime/calls'
+type Sent = { type: string; event_id: string; text?: string }
+
+class FakeChannel {
+  readyState = 'connecting'
+  sent: Sent[] = []
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onmessage: ((e: { data: string }) => void) | null = null
+  send(s: string) {
+    this.sent.push(JSON.parse(s))
+  }
+  close() {}
+}
+class FakePeer {
+  static last: FakePeer
+  order: string[] = []
+  channel = new FakeChannel()
+  connectionState = 'new'
+  localDescription = { sdp: 'offer-sdp' }
+  remote: unknown = null
+  closed = false
+  onicecandidate: ((e: { candidate: unknown }) => void) | null = null
+  ontrack: ((e: { track: { kind: string }; streams: unknown[] }) => void) | null = null
+  onconnectionstatechange: (() => void) | null = null
+  constructor(public config: unknown) {
+    FakePeer.last = this
+  }
+  createDataChannel(name: string) {
+    this.order.push(`channel ${name}`)
+    return this.channel
+  }
+  addTransceiver(t: unknown) {
+    this.order.push(typeof t === 'string' ? t : 'camera')
+  }
+  getTransceivers() {
+    return [
+      { mid: '0', receiver: { track: { kind: 'audio' } } },
+      { mid: '1', receiver: { track: { kind: 'video' } } }
+    ]
+  }
+  async createOffer() {
+    return {}
+  }
+  async setLocalDescription() {}
+  async setRemoteDescription(d: unknown) {
+    this.remote = d
+  }
+  close() {
+    this.closed = true
+  }
+}
+
+let events: MediaEvent[]
+let command: (c: MediaCommand) => void
+let source: VideoSource & { play: Mock<VideoSource['play']>; stop: Mock<VideoSource['stop']> }
+let env: MediaEnv
+let calls: { url: string; method: string; body: string | undefined; headers: Record<string, string> }[]
+let respond: (method: string) => Response
+let shown: Record<string, unknown>
+const settle = () => vi.advanceTimersByTimeAsync(0)
+const connect: MediaCommand = { type: 'connect', clientSecret: 's8k_cs_1', iceServers: [{ urls: 'stun:x' }], cameraId: null, clipUrl: null, handsFree: true }
+const server = (e: Record<string, unknown>) => FakePeer.last.channel.onmessage!({ data: JSON.stringify(e) })
+const types = () => events.map((e) => e.type)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  events = []
+  calls = []
+  shown = {}
+  source = { stream: { getVideoTracks: () => [{ kind: 'video' }] } as never, play: vi.fn<VideoSource['play']>(), stop: vi.fn<VideoSource['stop']>(), swap: vi.fn(async () => undefined) }
+  respond = (method) => (method === 'POST' ? new Response('answer-sdp', { status: 201, headers: { location: '/v1/realtime/calls/call_7' } }) : new Response(null, { status: 204 }))
+  env = {
+    Peer: FakePeer as never,
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body as string, headers: init?.headers as Record<string, string> })
+      return respond(init?.method ?? 'GET')
+    },
+    openCamera: vi.fn(async () => source),
+    openClip: vi.fn(async () => source),
+    record: vi.fn(),
+    show: (name, stream) => void (shown[name] = stream),
+    now: () => Date.now()
+  }
+  startMedia({ onCommand: (cb) => ((command = cb), () => undefined), emit: (e) => events.push(e) }, env)
+})
+afterEach(() => vi.useRealTimers())
+
+async function live(c = connect) {
+  command(c)
+  await settle()
+  FakePeer.last.channel.readyState = 'open'
+  server({ type: 'session.admitted' })
+}
+
+describe('opening a call', () => {
+  it('puts audio before the camera and sends the offer with the client secret', async () => {
+    command(connect)
+    await settle()
+    expect(FakePeer.last.order).toEqual(['channel sign-speak-events', 'audio', 'camera'])
+    expect(FakePeer.last.config).toEqual({ iceServers: [{ urls: 'stun:x' }] })
+    expect(calls[0]).toMatchObject({ url: API, method: 'POST', body: 'offer-sdp', headers: { authorization: 'Bearer s8k_cs_1', 'content-type': 'application/sdp' } })
+    expect(FakePeer.last.remote).toEqual({ type: 'answer', sdp: 'answer-sdp' })
+    expect(events).toContainEqual({ type: 'call_opened', callId: 'call_7' })
+  })
+  it('sends candidates that were found before and after the answer', async () => {
+    command(connect)
+    FakePeer.last?.onicecandidate?.({ candidate: { sdpMid: '0', candidate: 'candidate:1 udp' } })
+    await settle()
+    FakePeer.last.onicecandidate!({ candidate: { sdpMid: '1', candidate: 'candidate:2 udp' } })
+    FakePeer.last.onicecandidate!({ candidate: null })
+    await settle()
+    const patches = calls.filter((c) => c.method === 'PATCH')
+    expect(patches.every((p) => p.url === `${API}/call_7`)).toBe(true)
+    expect(patches.map((p) => p.body).join('')).toContain('m=video 9 UDP/TLS/RTP/SAVPF 0\r\na=mid:1\r\na=candidate:2 udp\r\n')
+    expect(patches.at(-1)!.body).toMatch(/a=end-of-candidates\r\n$/)
+  })
+  it('passes on the reason when the call is refused', async () => {
+    respond = () => Response.json({ error: { code: 'overloaded', message: 'x' } }, { status: 503 })
+    command(connect)
+    await settle()
+    expect(events).toContainEqual({ type: 'error', code: 'overloaded', fatal: true })
+    expect(source.stop).toHaveBeenCalled()
+    expect(FakePeer.last.closed).toBe(true)
+  })
+  it('names camera problems', async () => {
+    env.openCamera = async () => Promise.reject(new DOMException('no', 'NotAllowedError'))
+    command(connect)
+    await settle()
+    expect(events).toEqual([{ type: 'error', code: 'camera_denied', fatal: true }])
+  })
+  it('a call answered after the user stopped is hung up', async () => {
+    command(connect)
+    command({ type: 'disconnect' })
+    await settle()
+    expect(types()).not.toContain('call_opened')
+    expect(calls.filter((c) => c.method === 'POST').length === 0 || calls.some((c) => c.method === 'DELETE')).toBe(true)
+    expect(source.stop).toHaveBeenCalled()
+  })
+  it('stops trying after 20 seconds without an answer', async () => {
+    env.fetch = () => new Promise(() => undefined)
+    command(connect)
+    await vi.advanceTimersByTimeAsync(20_001)
+    expect(events).toContainEqual({ type: 'error', code: 'connect_failed', fatal: true })
+  })
+})
+
+describe('during a call', () => {
+  it('reports the waiting room and admission', async () => {
+    command(connect)
+    await settle()
+    server({ type: 'session.waiting', queue_position: 2 })
+    server({ type: 'session.admitted' })
+    expect(events.slice(-2)).toEqual([{ type: 'waiting', position: 2 }, { type: 'admitted' }])
+  })
+  it('hands-free: signing, words, then the final text with its delay', async () => {
+    await live()
+    events.length = 0
+    server({ type: 'sign_activity_detection.activity', state: 'signing' })
+    server({ type: 'slr.started' })
+    server({ type: 'slr.transcript.delta', item_id: 'i1', text: 'Open' })
+    server({ type: 'sign_activity_detection.activity', state: 'idle' })
+    await vi.advanceTimersByTimeAsync(700)
+    server({ type: 'slr.stopped' })
+    server({ type: 'slr.transcript.done', item_id: 'i1', text: 'Open Chrome.', confidence: 0.6, segments: [{ id: 's', start: 0, end: 1, text: 'Open Chrome.' }] })
+    expect(events).toEqual([
+      { type: 'signing_started' },
+      { type: 'partial', itemId: 'i1', text: 'Open' },
+      { type: 'signing_stopped' },
+      { type: 'final', itemId: 'i1', text: 'Open Chrome.', segments: [{ id: 's', start: 0, end: 1, text: 'Open Chrome.' }], confidence: 0.6, delayMs: 700 }
+    ])
+    expect(FakePeer.last.channel.sent).toEqual([])
+  })
+  it('by hand: start and stop are sent with unique ids', async () => {
+    await live({ ...connect, handsFree: false })
+    command({ type: 'start_sentence' })
+    server({ type: 'slr.started' })
+    command({ type: 'end_sentence' })
+    server({ type: 'slr.stopped' })
+    const sent = FakePeer.last.channel.sent
+    expect(sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop'])
+    expect(new Set(sent.map((s) => s.event_id)).size).toBe(2)
+    expect(types().slice(-2)).toEqual(['signing_started', 'signing_stopped'])
+  })
+  it('plays a clip only once the call is live, and marks sentences itself when not hands-free', async () => {
+    command({ ...connect, handsFree: false, clipUrl: 'signos-clip://a' })
+    await settle()
+    expect(source.play).not.toHaveBeenCalled()
+    FakePeer.last.channel.readyState = 'open'
+    server({ type: 'session.admitted' })
+    expect(source.play).toHaveBeenCalledTimes(1)
+    const { onStart, onEnd } = source.play.mock.calls[0]![0]
+    onStart()
+    onEnd()
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop'])
+    expect(events.at(-1)).toEqual({ type: 'source', source: 'clip', ended: true })
+  })
+  it('swaps to another clip in the same call', async () => {
+    await live({ ...connect, clipUrl: 'signos-clip://a' })
+    command({ type: 'play_clip', clipUrl: 'signos-clip://b' })
+    await settle()
+    expect(source.swap).toHaveBeenCalledWith('signos-clip://b')
+    expect(source.play).toHaveBeenCalledTimes(2)
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+  })
+  it('the avatar signs, and a new text replaces the old one', async () => {
+    await live()
+    command({ type: 'sign', text: 'Open Chrome?' })
+    server({ type: 'slg.render.started', item_id: 'r1' })
+    command({ type: 'sign', text: 'Close Notepad?' })
+    server({ type: 'slg.render.done', item_id: 'r1' })
+    expect(FakePeer.last.channel.sent.map((s) => [s.type, s.text])).toEqual([
+      ['slg.render', 'Open Chrome?'],
+      ['slg.cancel', undefined],
+      ['slg.render', 'Close Notepad?']
+    ])
+    expect(events.filter((e) => e.type === 'avatar')).toEqual([{ type: 'avatar', signing: true }, { type: 'avatar', signing: false }])
+  })
+  it('shows the avatar track', async () => {
+    await live()
+    const stream = { id: 'avatar' }
+    FakePeer.last.ontrack!({ track: { kind: 'video' }, streams: [stream] })
+    expect(shown.avatar).toBe(stream)
+  })
+  it('ignores junk and unknown events', async () => {
+    await live()
+    const before = events.length
+    FakePeer.last.channel.onmessage!({ data: 'not json' })
+    FakePeer.last.channel.onmessage!({ data: 'null' })
+    server({ type: 'something.new' })
+    server({ type: 'slr.transcript.done' })
+    expect(events.length).toBe(before)
+  })
+  it('passes on errors and frees everything on a fatal one', async () => {
+    await live()
+    server({ type: 'error', fatal: false, error: { code: 'invalid_parameter' } })
+    expect(source.stop).not.toHaveBeenCalled()
+    server({ type: 'error', fatal: true, error: { code: 'quota_exceeded' } })
+    server({ type: 'session.ended', reason: 'quota_exceeded' })
+    expect(events.filter((e) => e.type === 'error' || e.type === 'ended')).toEqual([
+      { type: 'error', code: 'invalid_parameter', fatal: false },
+      { type: 'error', code: 'quota_exceeded', fatal: true }
+    ])
+    expect(source.stop).toHaveBeenCalled()
+  })
+  it('a short drop is forgiven, a long one ends the call', async () => {
+    await live()
+    const pc = FakePeer.last
+    pc.connectionState = 'disconnected'
+    pc.onconnectionstatechange!()
+    await vi.advanceTimersByTimeAsync(3000)
+    pc.connectionState = 'connected'
+    pc.onconnectionstatechange!()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(types()).not.toContain('error')
+    pc.connectionState = 'failed'
+    pc.onconnectionstatechange!()
+    expect(events.at(-1)).toEqual({ type: 'error', code: 'connection_lost', fatal: true })
+  })
+  it('hangs up when the user stops, and stays silent afterwards', async () => {
+    await live()
+    const pc = FakePeer.last
+    command({ type: 'disconnect' })
+    await settle()
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: `${API}/call_7` })
+    expect(shown).toEqual({ camera: null, avatar: null })
+    const n = events.length
+    pc.channel.onclose?.()
+    pc.channel.onmessage?.({ data: JSON.stringify({ type: 'slr.transcript.done', item_id: 'x', text: 'late', segments: [] }) })
+    expect(events.length).toBe(n)
+  })
+})
+
+describe('recording instead', () => {
+  it('records one sentence and hands over the file', async () => {
+    const stop = vi.fn(async () => ({ mimeType: 'video/webm', data: new ArrayBuffer(4) }))
+    env.record = () => ({ stop })
+    command({ type: 'open_recorder', cameraId: null, clipUrl: null })
+    await settle()
+    command({ type: 'start_sentence' })
+    command({ type: 'end_sentence' })
+    await settle()
+    expect(events).toEqual([{ type: 'recorded', mimeType: 'video/webm', data: expect.any(ArrayBuffer) }])
+    expect(calls).toEqual([])
+  })
+})

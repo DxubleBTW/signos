@@ -1,0 +1,362 @@
+import type { MediaBridge, MediaCommand, MediaEvent, Segment } from '@shared/media'
+
+/**
+ * The real-time call with Sign-Speak. Runs in the overlay window, which owns the camera.
+ * Contract: https://docs.sign-speak.com/guides/realtime.md
+ */
+
+const CALLS = 'https://api.sign-speak.com/v1/realtime/calls'
+const ANSWER_TIMEOUT_MS = 20_000
+const DROP_TIMEOUT_MS = 6_000
+
+export interface VideoSource {
+  stream: MediaStream
+  /** Plays a clip from the start. Does nothing for a camera. */
+  play(on: { onStart(): void; onEnd(): void }): void
+  /** Changes the clip. The stream stays the same. */
+  swap(clipUrl: string): Promise<void>
+  stop(): void
+}
+export interface Recording {
+  stop(): Promise<{ mimeType: string; data: ArrayBuffer }>
+}
+export interface MediaEnv {
+  Peer: typeof RTCPeerConnection
+  fetch: typeof fetch
+  openCamera(cameraId: string | null): Promise<VideoSource>
+  openClip(clipUrl: string): Promise<VideoSource>
+  record(stream: MediaStream): Recording
+  show(name: 'camera' | 'avatar', stream: MediaStream | null): void
+  now(): number
+}
+
+interface Active {
+  startSentence(): void
+  endSentence(): void
+  playClip(url: string): void
+  sign(text: string): void
+  stopSigning(): void
+  close(): void
+}
+
+type ServerEvent = Record<string, unknown> & { type: string }
+type Connect = Extract<MediaCommand, { type: 'connect' }>
+
+function cameraProblem(e: unknown): string {
+  const name = e instanceof DOMException ? e.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'camera_denied'
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'camera_missing'
+  return 'camera_busy'
+}
+
+function parse(data: unknown): ServerEvent | null {
+  try {
+    const e: unknown = JSON.parse(String(data))
+    return typeof e === 'object' && e !== null && typeof (e as ServerEvent).type === 'string' ? (e as ServerEvent) : null
+  } catch {
+    return null
+  }
+}
+
+function readSegments(raw: unknown): Segment[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((s: Partial<Segment> | null) =>
+    typeof s?.id === 'string' && typeof s.text === 'string' ? [{ id: s.id, text: s.text, start: Number(s.start) || 0, end: Number(s.end) || 0 }] : []
+  )
+}
+
+/** Sentences marked by hand, or by the clip itself, share this with the recorder. */
+function clipPlayer(source: VideoSource, isClip: boolean, active: () => boolean, emit: (e: MediaEvent) => void, marks: { start(): void; end(): void } | null) {
+  return () => {
+    if (!isClip) return
+    source.play({
+      onStart: () => active() && marks?.start(),
+      onEnd: () => {
+        if (!active()) return
+        marks?.end()
+        emit({ type: 'source', source: 'clip', ended: true })
+      }
+    })
+  }
+}
+
+function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Active {
+  let open = true
+  let source: VideoSource | null = null
+  let pc: RTCPeerConnection | null = null
+  let channel: RTCDataChannel | null = null
+  let callUrl: string | null = null
+  let play = (): void => undefined
+  let live = false
+  let signing = false
+  let stoppedAt: number | null = null
+  let avatarBusy = false
+  let dropped: ReturnType<typeof setTimeout> | undefined
+  const found: (RTCIceCandidate | null)[] = []
+  const auth = { authorization: `Bearer ${c.clientSecret}` }
+
+  const answerTimer = setTimeout(() => fail('connect_failed'), ANSWER_TIMEOUT_MS)
+
+  function release(): void {
+    open = false
+    clearTimeout(answerTimer)
+    clearTimeout(dropped)
+    source?.stop()
+    env.show('camera', null)
+    env.show('avatar', null)
+    channel?.close()
+    pc?.close()
+  }
+  function hangUp(): void {
+    if (callUrl) void env.fetch(callUrl, { method: 'DELETE', headers: auth, keepalive: true }).catch(() => undefined)
+  }
+  function fail(code: string): void {
+    if (!open) return
+    hangUp()
+    release()
+    emit({ type: 'error', code, fatal: true })
+  }
+  function send(type: string, more: Record<string, unknown> = {}): void {
+    if (channel?.readyState === 'open') channel.send(JSON.stringify({ type, event_id: crypto.randomUUID(), ...more }))
+  }
+  function setSigning(now: boolean): void {
+    if (now === signing) return
+    signing = now
+    if (!now) stoppedAt = env.now()
+    emit({ type: now ? 'signing_started' : 'signing_stopped' })
+  }
+
+  /** Sends the candidates found so far as an SDP fragment (RFC 8840). */
+  function trickle(): void {
+    if (!callUrl || !pc || !found.length) return
+    const byMid = new Map<string, string[]>()
+    let done = false
+    for (const candidate of found.splice(0)) {
+      if (!candidate?.candidate) done = true
+      else {
+        const mid = candidate.sdpMid ?? '0'
+        byMid.set(mid, [...(byMid.get(mid) ?? []), `a=${candidate.candidate}`])
+      }
+    }
+    const lines: string[] = []
+    for (const [mid, candidates] of byMid) {
+      const kind = pc.getTransceivers().find((t) => t.mid === mid)?.receiver.track.kind ?? 'audio'
+      lines.push(`m=${kind} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...candidates)
+    }
+    if (done) lines.push('a=end-of-candidates')
+    void env
+      .fetch(callUrl, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/trickle-ice-sdpfrag' }, body: `${lines.join('\r\n')}\r\n` })
+      .catch(() => undefined)
+  }
+
+  function onServer(e: ServerEvent): void {
+    switch (e.type) {
+      case 'session.waiting':
+        return emit({ type: 'waiting', position: typeof e.queue_position === 'number' ? e.queue_position : null })
+      case 'session.admitted':
+        if (live) return
+        live = true
+        emit({ type: 'admitted' })
+        return play()
+      case 'sign_activity_detection.activity':
+        return setSigning(e.state === 'signing')
+      case 'slr.started':
+        return setSigning(true)
+      case 'slr.stopped':
+        return setSigning(false)
+      case 'slr.transcript.delta':
+        if (typeof e.text === 'string') emit({ type: 'partial', itemId: String(e.item_id), text: e.text })
+        return
+      case 'slr.transcript.done':
+        if (typeof e.text !== 'string') return
+        setSigning(false)
+        emit({
+          type: 'final',
+          itemId: String(e.item_id),
+          text: e.text,
+          segments: readSegments(e.segments),
+          confidence: typeof e.confidence === 'number' ? e.confidence : null,
+          delayMs: stoppedAt === null ? null : env.now() - stoppedAt
+        })
+        return
+      case 'slg.render.started':
+        avatarBusy = true
+        return emit({ type: 'avatar', signing: true })
+      case 'slg.render.done':
+      case 'slg.canceled':
+        if (avatarBusy) emit({ type: 'avatar', signing: false })
+        avatarBusy = false
+        return
+      case 'usage.update': {
+        const seconds = (e.usage as { input_seconds?: unknown } | undefined)?.input_seconds
+        if (typeof seconds === 'number') emit({ type: 'usage', inputSeconds: seconds })
+        return
+      }
+      case 'error': {
+        const code = String((e.error as { code?: unknown } | undefined)?.code ?? 'internal_error')
+        if (e.fatal === true) fail(code)
+        else emit({ type: 'error', code, fatal: false })
+        return
+      }
+      case 'session.ended':
+        release()
+        return emit({ type: 'ended', reason: String(e.reason) })
+    }
+  }
+
+  async function start(): Promise<void> {
+    try {
+      const opened = await (c.clipUrl ? env.openClip(c.clipUrl) : env.openCamera(c.cameraId))
+      if (!open) return opened.stop()
+      source = opened
+    } catch (e) {
+      return fail(c.clipUrl ? 'clip_failed' : cameraProblem(e))
+    }
+    env.show('camera', source.stream)
+    const byHand = { start: () => send('slr.start'), end: () => send('slr.stop') }
+    play = clipPlayer(source, c.clipUrl !== null, () => open, emit, c.handsFree ? null : byHand)
+
+    try {
+      pc = new env.Peer({ iceServers: c.iceServers })
+      channel = pc.createDataChannel('sign-speak-events')
+      channel.onmessage = ({ data }: MessageEvent) => {
+        const e = open ? parse(data) : null
+        if (e) onServer(e)
+      }
+      channel.onclose = () => fail('connection_lost')
+      pc.ontrack = ({ track, streams }) => {
+        if (open && track.kind === 'video') env.show('avatar', streams[0] ?? new MediaStream([track]))
+      }
+      pc.onicecandidate = ({ candidate }) => {
+        found.push(candidate)
+        trickle()
+      }
+      pc.onconnectionstatechange = () => {
+        clearTimeout(dropped)
+        if (pc?.connectionState === 'failed') fail('connection_lost')
+        else if (pc?.connectionState === 'disconnected') dropped = setTimeout(() => fail('connection_lost'), DROP_TIMEOUT_MS)
+      }
+      // Sign-Speak reads audio from the first section and video from the second. No sound is sent.
+      pc.addTransceiver('audio')
+      pc.addTransceiver(source.stream.getVideoTracks()[0]!, { streams: [source.stream] })
+      await pc.setLocalDescription(await pc.createOffer())
+      if (!open) return
+
+      const res = await env.fetch(CALLS, { method: 'POST', headers: { ...auth, 'content-type': 'application/sdp' }, body: pc.localDescription!.sdp })
+      const location = res.headers.get('location')
+      if (res.status !== 201 || !location) {
+        const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
+        return fail(body?.error?.code ?? 'connect_failed')
+      }
+      const callId = location.split('/').at(-1)!
+      callUrl = `${CALLS}/${encodeURIComponent(callId)}`
+      if (!open) return hangUp()
+      clearTimeout(answerTimer)
+      emit({ type: 'call_opened', callId })
+      await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() })
+      trickle()
+    } catch {
+      fail('connect_failed')
+    }
+  }
+  void start()
+
+  return {
+    startSentence: () => send('slr.start'),
+    endSentence: () => send('slr.stop'),
+    playClip(url) {
+      void source?.swap(url).then(
+        () => open && live && play(),
+        () => fail('clip_failed')
+      )
+    },
+    sign(text) {
+      if (avatarBusy) send('slg.cancel')
+      send('slg.render', { text })
+    },
+    stopSigning: () => send('slg.cancel'),
+    close() {
+      if (!open) return
+      hangUp()
+      release()
+    }
+  }
+}
+
+function openRecorder(c: Extract<MediaCommand, { type: 'open_recorder' }>, env: MediaEnv, emit: (e: MediaEvent) => void): Active {
+  let open = true
+  let source: VideoSource | null = null
+  let recording: Recording | null = null
+  let play = (): void => undefined
+
+  const start = (): void => {
+    if (source && !recording) recording = env.record(source.stream)
+  }
+  const end = (): void => {
+    const r = recording
+    recording = null
+    void r?.stop().then(({ mimeType, data }) => open && emit({ type: 'recorded', mimeType, data }))
+  }
+  ;(c.clipUrl ? env.openClip(c.clipUrl) : env.openCamera(c.cameraId)).then(
+    (opened) => {
+      if (!open) return opened.stop()
+      source = opened
+      env.show('camera', opened.stream)
+      // The main process has to know when a clip's sentence starts and stops.
+      const marks = { start: () => (emit({ type: 'signing_started' }), start()), end: () => (emit({ type: 'signing_stopped' }), end()) }
+      play = clipPlayer(opened, c.clipUrl !== null, () => open, emit, marks)
+      play()
+    },
+    (e: unknown) => {
+      open = false
+      emit({ type: 'error', code: c.clipUrl ? 'clip_failed' : cameraProblem(e), fatal: true })
+    }
+  )
+  return {
+    startSentence: start,
+    endSentence: end,
+    playClip: (url) => void source?.swap(url).then(() => open && play()),
+    sign: () => undefined,
+    stopSigning: () => undefined,
+    close() {
+      open = false
+      source?.stop()
+      env.show('camera', null)
+    }
+  }
+}
+
+/** Listens to the main process and runs at most one call or recorder at a time. */
+export function startMedia(bridge: MediaBridge, env: MediaEnv): () => void {
+  let active: Active | null = null
+  const replace = (next: Active | null): void => {
+    active?.close()
+    active = next
+  }
+  const off = bridge.onCommand((c) => {
+    switch (c.type) {
+      case 'connect':
+        replace(null)
+        return replace(openCall(c, env, bridge.emit))
+      case 'open_recorder':
+        replace(null)
+        return replace(openRecorder(c, env, bridge.emit))
+      case 'disconnect':
+        return replace(null)
+      case 'start_sentence':
+        return active?.startSentence()
+      case 'end_sentence':
+        return active?.endSentence()
+      case 'play_clip':
+        return active?.playClip(c.clipUrl)
+      case 'sign':
+        return active?.sign(c.text)
+      case 'stop_signing':
+        return active?.stopSigning()
+    }
+  })
+  return () => {
+    off()
+    replace(null)
+  }
+}

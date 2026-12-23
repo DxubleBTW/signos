@@ -59,6 +59,9 @@ export interface SignosApi {
   playSampleClip(id: string): Promise<Result>
   useCamera(): Promise<void>
 
+  /** Opens the Windows page where the user allows camera access. */
+  openCameraSettings(): Promise<void>
+
   openPanel(page: PanelPage): Promise<void>
   closePanel(): Promise<void>
   hideOverlay(): Promise<void>
