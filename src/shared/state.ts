@@ -66,6 +66,8 @@ export type RecognitionMode = 'live' | 'upload' | 'practice'
 
 export interface AppState {
   phase: Phase
+  /** True while a session is open or opening. Stays true through review, confirm, done and so on. */
+  listening: boolean
   transcript: Transcript | null
   action: ActionView | null
   /** Epoch milliseconds. Null means it waits for Yes. */
@@ -89,6 +91,7 @@ export interface AppState {
 
 export const initialState: AppState = {
   phase: 'idle',
+  listening: false,
   transcript: null,
   action: null,
   autoRunAt: null,

@@ -9,7 +9,7 @@ const POLITE_END = /,? (?:please|now|for me|thanks|thank you)$/i
 const NEGATION =
   /\b(?:no|not|never|don't|dont|doesn't|didn't|won't|can't|cannot|shouldn't|wouldn't|isn't|aren't|stop|avoid|without|instead)\b/i
 /** Words that mean the rest is a second command or a longer thought, not a name. */
-const JOINED = /[,;"]|\b(?:and|then|but|or|because|when|if|after|before|while|that|who|yesterday|tomorrow)\b/i
+const JOINED = /[,;"]|[.!?] |\b(?:and|then|but|or|because|when|if|after|before|while|that|who|yesterday|tomorrow)\b/i
 
 /** Things people say with "the" that are apps. "Open the door" must not become an app name. */
 const THE_APPS = new Set([
@@ -85,15 +85,19 @@ function readEmail(s: string): Action | null {
 function readFreeText(s: string): Action | null {
   const email = readEmail(s)
   if (email) return email
-  if (/^(?:write|send|draft|compose) (?:an? |the )?(?:new )?(?:e-?mail|mail)\b/i.test(s)) return null
 
   const search =
     /^(?:search (?:the )?(?:web|internet|online|google)(?: for)?|search for|search|look up|google) (.+)$/i.exec(s)
   if (search) return { type: 'web_search', query: dropEndMarks(search[1]!) }
 
-  const type = /^(?:type|write)(?: the words?)?:? (.+)$/i.exec(s)
-  if (type) return { type: 'type_text', text: type[1]!.replace(/^"(.*)"$/, '$1') }
   return null
+}
+
+/** Reads from the untouched sentence, so spacing and quotes are typed exactly as given. */
+function readTyping(raw: string): Action | null {
+  if (/^write (?:an? |the )?(?:new )?(?:e-?mail|mail)\b/i.test(raw)) return null
+  const type = /^(?:type|write)(?: the words?)?:? (.+)$/i.exec(raw)
+  return type ? { type: 'type_text', text: type[1]!.replace(/^["\u201c](.*)["\u201d]$/, '$1') } : null
 }
 
 function readFixed(words: string): Action | null {
@@ -175,13 +179,18 @@ export function interpretWithRules(sentence: string): Interpretation | null {
   const whole = tidy(sentence)
   if (!plain(whole)) return { kind: 'unclear', reason: 'empty' }
 
+  // A line break or tab is never part of one signed sentence.
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(sentence.trim())) return { kind: 'unclear', reason: 'not_a_command' }
+  // The whole sentence in quotes is someone's words, not a request.
+  if (whole.startsWith('"')) return null
+
   const s = stripPolite(whole)
   const accept = (candidate: Action | null): Interpretation | null => {
     const parsed = candidate && ActionSchema.safeParse(candidate)
     return parsed?.success ? { kind: 'action', action: parsed.data, by: 'rules' } : null
   }
 
-  const free = readFreeText(s)
+  const free = readFreeText(s) ?? readTyping(stripPolite(sentence.trim()))
   if (free) return accept(free)
   if (NEGATION.test(whole)) return { kind: 'unclear', reason: 'not_a_command' }
   if (/\?$/.test(whole) && s === whole) return null

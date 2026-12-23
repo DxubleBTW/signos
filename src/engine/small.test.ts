@@ -56,7 +56,7 @@ describe('bestMatch', () => {
     ['visual studio code', 'Visual Studio Code']
   ])('%s', (name, expected) => expect(bestMatch(name, apps, id)).toBe(expected))
   it.each(['visual studio', 'photoshop', 'o', '', 'the'])('does not guess for "%s"', (name) => expect(bestMatch(name, apps, id)).toBeNull())
-  it('treats the same name twice as one match', () => expect(bestMatch('word', ['Word', 'Word'], id)).toBe('Word'))
+  it('does not pick between two things with the same name', () => expect(bestMatch('word', ['Word', 'Word'], id)).toBeNull())
 })
 
 describe('describeAction', () => {

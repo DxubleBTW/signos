@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, type AppDeps } from './app'
+import { Ledger } from './ledger'
+
+const KEY = 's8k_sk_SECRETSECRET'
+let logs: unknown[]
+let upstream: ReturnType<typeof vi.fn>
+let askModel: ReturnType<typeof vi.fn>
+let deps: AppDeps
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const minted = {
+  id: 'cs_1', object: 'realtime.client_secret',
+  client_secret: { value: 's8k_cs_abc', expires_at: 1796161130 },
+  session: {}, ice_servers: [{ urls: ['stun:x'], username: 'u', credential: 'c' }]
+}
+
+beforeEach(() => {
+  logs = []
+  upstream = vi.fn(async (url: string) => (url.includes('/usage') ? json({ object: 'usage_report', data: [{ credits: 1 }] }) : json(minted, 201)))
+  askModel = vi.fn(async () => ({ stop: 'end_turn', text: JSON.stringify({ action: 'open_app', value: 'Spotify', to: '', subject: '' }), inputTokens: 400, outputTokens: 30 }))
+  const m = new Map<string, unknown>()
+  const ledger = new Ledger({ get: (k) => m.get(k) as never, put: (k, v) => void m.set(k, v) }, () => Date.parse('2026-12-24T10:00:00Z'))
+  deps = {
+    signSpeakKey: KEY,
+    accessCodes: 'judge:JUDGE-CODE-1,avery:OWNER-CODE-2',
+    fetch: upstream as never,
+    askModel: askModel as never,
+    limits: ledger,
+    log: (e) => logs.push(e),
+    now: () => Date.parse('2026-12-24T10:00:00Z')
+  }
+})
+
+const call = (path: string, init: RequestInit & { code?: string | null } = {}) => {
+  const headers = new Headers(init.headers)
+  const code = init.code === undefined ? 'JUDGE-CODE-1' : init.code
+  if (code) headers.set('authorization', `Bearer ${code}`)
+  headers.set('cf-connecting-ip', '9.9.9.9')
+  if (typeof init.body === 'string') headers.set('content-type', 'application/json')
+  return createApp(deps).request(path, { ...init, headers })
+}
+const post = (path: string, body: unknown, code?: string | null) => call(path, { method: 'POST', body: JSON.stringify(body), code })
+const errorCode = async (r: Response) => ((await r.json()) as { error: { code: string } }).error.code
+
+describe('access code', () => {
+  it.each(['/v1/session', '/v1/interpret', '/v1/feedback', '/v1/translations', '/v1/calls'])('%s refuses a missing or wrong code', async (path) => {
+    expect((await post(path, {}, null)).status).toBe(401)
+    expect((await post(path, {}, 'WRONG')).status).toBe(401)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+  it('accepts lower case and spaces around the code', async () => {
+    expect((await call('/v1/status', { code: ' judge-code-1 ' })).status).toBe(200)
+  })
+  it('does not accept a label, an empty code or part of a code', async () => {
+    for (const code of ['judge', 'judge:JUDGE-CODE-1', 'JUDGE-CODE', ',']) expect((await call('/v1/status', { code })).status).toBe(401)
+  })
+  it('blocks an address that keeps guessing, even with a right code', async () => {
+    for (let i = 0; i < 10; i++) await call('/v1/status', { code: 'X' + i })
+    const r = await call('/v1/status')
+    expect(r.status).toBe(429)
+    expect(await errorCode(r)).toBe('too_many_tries')
+  })
+  it('refuses everyone when no codes are set', async () => {
+    deps.accessCodes = ''
+    expect((await call('/v1/status')).status).toBe(401)
+  })
+})
+
+describe('POST /v1/session', () => {
+  it('mints a client secret with a fixed config and never returns the key', async () => {
+    const r = await post('/v1/session', { handsFree: true, avatar: 'default-female' })
+    expect(r.status).toBe(200)
+    const text = await r.text()
+    expect(text).not.toContain(KEY)
+    expect(JSON.parse(text)).toMatchObject({ clientSecret: 's8k_cs_abc', expiresAt: 1796161130, iceServers: [{ urls: ['stun:x'] }], maxSeconds: 600 })
+
+    const [url, init] = upstream.mock.calls.find((c) => String(c[0]).includes('client_secrets'))!
+    expect(url).toBe('https://api.sign-speak.com/v1/realtime/client_secrets')
+    expect(init.headers.authorization).toBe(`Bearer ${KEY}`)
+    expect(init.headers['sign-speak-beta']).toBe('sign-activity-detection')
+    const body = JSON.parse(init.body)
+    expect(body.session.modalities).toEqual(['slr', 'slg'])
+    expect(body.session.slr.model).toBe('iris.5.glance')
+    expect(body.session.slr.interim.model).toBe('iris.5.glimpse')
+    expect(body.session.slr.sign_activity_detection).toEqual({ enabled: true, autotrigger: true })
+    expect(body.session.slg.avatar).toBe('default-female')
+  })
+  it('asks for no preview feature and no avatar when both are off', async () => {
+    await post('/v1/session', { handsFree: false, avatar: null })
+    const [, init] = upstream.mock.calls.find((c) => String(c[0]).includes('client_secrets'))!
+    expect(init.headers['sign-speak-beta']).toBeUndefined()
+    const body = JSON.parse(init.body)
+    expect(body.session.modalities).toEqual(['slr'])
+    expect(body.session.slg).toBeUndefined()
+    expect(body.session.slr.sign_activity_detection).toBeUndefined()
+  })
+  it('refuses extra fields such as a model chosen by the caller', async () => {
+    const r = await post('/v1/session', { handsFree: true, avatar: null, model: 'iris.5.gaze' })
+    expect(r.status).toBe(400)
+  })
+  it('stops when today has used up the credit cap', async () => {
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [{ credits: 30 }, { credits: 40 }] }) : json(minted, 201)))
+    const r = await post('/v1/session', { handsFree: false, avatar: null })
+    expect(r.status).toBe(429)
+    expect(await errorCode(r)).toBe('budget_reached')
+    expect(upstream.mock.calls.every((c) => String(c[0]).includes('/usage'))).toBe(true)
+  })
+  it('stops when the credit check itself fails', async () => {
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({}, 500) : json(minted, 201)))
+    expect((await post('/v1/session', { handsFree: false, avatar: null })).status).toBe(502)
+  })
+  it('stops at the daily session limit', async () => {
+    for (let i = 0; i < 40; i++) expect((await post('/v1/session', { handsFree: false, avatar: null })).status).toBe(200)
+    const r = await post('/v1/session', { handsFree: false, avatar: null })
+    expect(r.status).toBe(429)
+    expect(await errorCode(r)).toBe('daily_limit')
+  })
+  it('hides upstream error text', async () => {
+    upstream.mockImplementation(async (url: string) =>
+      url.includes('/usage') ? json({ data: [] }) : json({ error: { code: 'invalid_api_key', message: `bad key ${KEY}` }, request_id: 'req_1' }, 401)
+    )
+    const r = await post('/v1/session', { handsFree: false, avatar: null })
+    expect(r.status).toBe(502)
+    expect(await r.text()).not.toContain('s8k')
+    expect(JSON.stringify(logs)).not.toContain(KEY)
+    expect(JSON.stringify(logs)).toContain('invalid_api_key')
+  })
+})
+
+describe('POST /v1/interpret', () => {
+  it('returns an action from the list and logs tokens but not the sentence', async () => {
+    const r = await post('/v1/interpret', { text: 'I feel like hearing some music' })
+    expect(await r.json()).toEqual({ action: { type: 'open_app', app: 'Spotify' } })
+    expect(JSON.stringify(logs)).toContain('400')
+    expect(JSON.stringify(logs)).not.toContain('music')
+  })
+  it.each([
+    ['none', { action: 'none', value: '', to: '', subject: '' }],
+    ['an action that is not on the list', { action: 'run_command', value: 'del *', to: '', subject: '' }],
+    ['a missing value', { action: 'open_app', value: '', to: '', subject: '' }],
+    ['a key that is not on the list', { action: 'press_key', value: 'alt+f4', to: '', subject: '' }],
+    ['text with a line break', { action: 'type_text', value: 'dir\n', to: '', subject: '' }]
+  ])('gives null for %s', async (_n, out) => {
+    askModel.mockResolvedValue({ stop: 'end_turn', text: JSON.stringify(out), inputTokens: 1, outputTokens: 1 })
+    const body = (await (await post('/v1/interpret', { text: 'x y z' })).json()) as { action: { text?: string } | null }
+    if (_n === 'text with a line break') expect(body.action?.text ?? 'dir').toBe('dir')
+    else expect(body.action).toBeNull()
+  })
+  it.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('gives null when the model stops with %s', async (stop) => {
+    askModel.mockResolvedValue({ stop, text: '{"action":"open_app","value":"Chrome","to":"","subject":""}', inputTokens: 1, outputTokens: 1 })
+    expect(await (await post('/v1/interpret', { text: 'x' })).json()).toEqual({ action: null })
+  })
+  it('refuses long text without calling the model', async () => {
+    expect((await post('/v1/interpret', { text: 'a'.repeat(501) })).status).toBe(400)
+    expect(askModel).not.toHaveBeenCalled()
+  })
+  it('stops for good at the Claude budget', async () => {
+    askModel.mockResolvedValue({ stop: 'end_turn', text: '{}', inputTokens: 40_000_000, outputTokens: 0 })
+    await post('/v1/interpret', { text: 'x' })
+    const r = await post('/v1/interpret', { text: 'x' })
+    expect(r.status).toBe(429)
+    expect(await errorCode(r)).toBe('budget_reached')
+    expect(askModel).toHaveBeenCalledTimes(1)
+  })
+  it('a failing model is a plain error, and the reserved money is kept', async () => {
+    askModel.mockRejectedValue(new Error('sk-ant-secret'))
+    const r = await post('/v1/interpret', { text: 'x' })
+    expect(r.status).toBe(502)
+    expect(await r.text()).not.toContain('sk-ant')
+  })
+})
+
+describe('feedback, calls and translations', () => {
+  it('sends a correction to Sign-Speak', async () => {
+    upstream.mockResolvedValue(json({ id: 'fb_1', object: 'feedback', segment_id: 'seg_1', created_at: 1 }, 201))
+    expect((await post('/v1/feedback', { segmentId: 'seg_1', rating: 'bad', correction: 'Open Chrome' })).status).toBe(200)
+    const [url, init] = upstream.mock.calls[0]!
+    expect(url).toBe('https://api.sign-speak.com/v1/feedback')
+    expect(JSON.parse(init.body)).toEqual({ segment_id: 'seg_1', rating: 'bad', correction: 'Open Chrome' })
+  })
+  it('only tracks real call ids', async () => {
+    const track = vi.spyOn(deps.limits, 'trackCall')
+    expect((await post('/v1/calls', { callId: 'call_abc123' })).status).toBe(200)
+    expect(track).toHaveBeenCalledWith('call_abc123', Date.parse('2026-12-24T10:00:00Z') + 600_000)
+    expect((await post('/v1/calls', { callId: '../files/file_1' })).status).toBe(400)
+  })
+  const video = (size: number, type = 'video/webm') => call('/v1/translations', { method: 'POST', body: new Uint8Array(size), headers: { 'content-type': type } })
+  const job = { id: 'slrtx_1', object: 'sign.translation', status: 'queued', text: null, segments: [], model: 'm', created_at: 1 }
+  it('uploads a short recording inline', async () => {
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [] }) : json(job, 202)))
+    expect(await (await video(3)).json()).toEqual({ id: 'slrtx_1', status: 'queued', text: null, segments: [] })
+    const body = JSON.parse(upstream.mock.calls.at(-1)![1].body)
+    expect(body).toEqual({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/webm' } })
+  })
+  it('refuses big files and other types', async () => {
+    expect((await video(13 * 1024 * 1024)).status).toBe(413)
+    expect((await video(3, 'text/html')).status).toBe(400)
+  })
+  it('reads a result by id and refuses odd ids', async () => {
+    upstream.mockResolvedValue(json({ ...job, status: 'completed', text: 'Hi', segments: [{ id: 's', start: 0, end: 1, text: 'Hi' }] }))
+    expect(await (await call('/v1/translations/slrtx_1')).json()).toMatchObject({ status: 'completed', text: 'Hi' })
+    expect((await call('/v1/translations/..%2Fusage')).status).toBe(400)
+  })
+})

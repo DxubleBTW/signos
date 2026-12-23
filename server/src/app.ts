@@ -1,0 +1,270 @@
+import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { z } from 'zod'
+import { FeedbackBody, InterpretRequest, SessionRequest, type ServerErrorCode } from '../../src/shared/protocol'
+import { CLAUDE_BUDGET, costOf, MOST_PER_CALL, readModelAnswer, type AskModel } from './claude'
+import type { Limit } from './ledger'
+
+type Awaitable<T> = T | Promise<T>
+
+/** The Ledger, directly in tests or through a Durable Object in production. */
+export interface Limits {
+  use(code: string, kind: string, limit: Limit): Awaitable<{ ok: boolean; left: number }>
+  left(code: string, kind: string, limit: Limit): Awaitable<number>
+  wrongCode(ip: string): Awaitable<void>
+  blocked(ip: string): Awaitable<boolean>
+  reserve(amount: number, cap: number): Awaitable<boolean>
+  settle(reserved: number, actual: number): Awaitable<void>
+  trackCall(id: string, endAt: number): Awaitable<void>
+}
+
+export interface AppDeps {
+  signSpeakKey: string
+  /** "label:CODE,label:CODE" */
+  accessCodes: string
+  fetch: typeof fetch
+  askModel: AskModel
+  limits: Limits
+  log: (entry: Record<string, string | number | null>) => void
+  now: () => number
+}
+
+export const API = 'https://api.sign-speak.com/v1'
+export const MAX_SESSION_SECONDS = 600
+/** 60 credits is $15 at 4 credits to the dollar. Covers every code together. */
+const DAILY_CREDITS = 60
+const MAX_VIDEO_BYTES = 12 * 1024 * 1024
+
+const LIMITS = {
+  session: { perCode: 40, total: 120 },
+  interpret: { perCode: 300, total: 1000 },
+  feedback: { perCode: 60, total: 200 },
+  translation: { perCode: 60, total: 150 }
+} satisfies Record<string, Limit>
+
+const MESSAGES: Record<ServerErrorCode, [401 | 429 | 400 | 413 | 502 | 503 | 404, string]> = {
+  bad_code: [401, 'That access code is not right.'],
+  too_many_tries: [429, 'Too many wrong codes. Wait 15 minutes, then try again.'],
+  daily_limit: [429, 'This access code has reached its limit for today.'],
+  budget_reached: [429, 'The shared budget for this demo is used up for now.'],
+  bad_request: [400, 'The request was not valid.'],
+  too_large: [413, 'The recording is too large.'],
+  upstream_error: [502, 'The service did not answer correctly. Try again.'],
+  busy: [503, 'The service is busy. Try again in a moment.'],
+  not_found: [404, 'Not found.']
+}
+
+class Refused extends Error {
+  constructor(public code: ServerErrorCode) {
+    super(code)
+  }
+}
+
+async function digest(s: string): Promise<string> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Compares hashes, so timing says nothing about how much of a guess was right. */
+async function findLabel(codes: string, given: string): Promise<string | null> {
+  const want = await digest(given.trim().toUpperCase())
+  let found: string | null = null
+  for (const entry of codes.split(',')) {
+    const at = entry.indexOf(':')
+    const code = entry.slice(at + 1).trim().toUpperCase()
+    if (at < 1 || code.length < 8) continue
+    if ((await digest(code)) === want) found = entry.slice(0, at).trim()
+  }
+  return found
+}
+
+function base64(bytes: Uint8Array): string {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+
+const Minted = z.object({
+  client_secret: z.object({ value: z.string(), expires_at: z.number() }),
+  ice_servers: z.array(
+    z.object({ urls: z.union([z.string(), z.array(z.string())]), username: z.string().optional(), credential: z.string().optional() })
+  )
+})
+const UsageReport = z.object({ data: z.array(z.object({ credits: z.number().optional() })) })
+const Translation = z.object({
+  id: z.string(),
+  status: z.enum(['queued', 'in_progress', 'completed', 'failed', 'canceled']),
+  text: z.string().nullish(),
+  segments: z.array(z.object({ id: z.string(), start: z.number(), end: z.number(), text: z.string() })).nullish()
+})
+
+export function createApp(deps: AppDeps) {
+  const app = new Hono<{ Variables: { label: string } }>()
+
+  async function signSpeak<T>(path: string, schema: z.ZodType<T>, init?: { body?: unknown; beta?: string }): Promise<T> {
+    let res: Response
+    try {
+      res = await deps.fetch(`${API}${path}`, {
+        method: init?.body === undefined ? 'GET' : 'POST',
+        headers: {
+          authorization: `Bearer ${deps.signSpeakKey}`,
+          'content-type': 'application/json',
+          ...(init?.beta && { 'sign-speak-beta': init.beta })
+        },
+        ...(init?.body !== undefined && { body: JSON.stringify(init.body) }),
+        signal: AbortSignal.timeout(20_000)
+      })
+    } catch {
+      deps.log({ event: 'sign_speak_unreachable', path: path.split('?')[0]! })
+      throw new Refused('upstream_error')
+    }
+    const body: unknown = await res.json().catch(() => null)
+    if (!res.ok) {
+      const e = body as { error?: { code?: string; param?: string }; request_id?: string } | null
+      const code = e?.error?.code ?? 'unknown'
+      deps.log({ event: 'sign_speak_error', path: path.split('?')[0]!, status: res.status, code, param: e?.error?.param ?? null, request: e?.request_id ?? null })
+      if (code === 'insufficient_credits' || code === 'quota_exceeded') throw new Refused('budget_reached')
+      if (res.status === 503 || code === 'rate_limited') throw new Refused('busy')
+      throw new Refused('upstream_error')
+    }
+    const parsed = schema.safeParse(body)
+    if (!parsed.success) {
+      deps.log({ event: 'sign_speak_shape', path: path.split('?')[0]! })
+      throw new Refused('upstream_error')
+    }
+    return parsed.data
+  }
+
+  async function take(c: Context<{ Variables: { label: string } }>, kind: keyof typeof LIMITS): Promise<number> {
+    const r = await deps.limits.use(c.get('label'), kind, LIMITS[kind])
+    if (!r.ok) throw new Refused('daily_limit')
+    return r.left
+  }
+
+  /** Asks Sign-Speak what today has cost. This holds even if an app misreports its use. */
+  async function checkCredits(): Promise<void> {
+    const midnight = Math.floor(deps.now() / 86_400_000) * 86_400
+    const report = await signSpeak(`/usage?start_time=${midnight}&bucket=day`, UsageReport)
+    const used = report.data.reduce((sum, d) => sum + (d.credits ?? 0), 0)
+    if (used >= DAILY_CREDITS) throw new Refused('budget_reached')
+  }
+
+  async function read<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
+    const parsed = schema.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) throw new Refused('bad_request')
+    return parsed.data
+  }
+
+  app.onError((err, c) => {
+    const code: ServerErrorCode = err instanceof Refused ? err.code : 'upstream_error'
+    if (!(err instanceof Refused)) deps.log({ event: 'server_error', name: err.name })
+    const [status, message] = MESSAGES[code]
+    return c.json({ error: { code, message } }, status)
+  })
+  app.notFound((c) => c.json({ error: { code: 'not_found', message: MESSAGES.not_found[1] } }, 404))
+  app.get('/', (c) => c.text('SignOS server'))
+
+  app.use('/v1/*', async (c, next) => {
+    const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
+    if (await deps.limits.blocked(ip)) throw new Refused('too_many_tries')
+    const given = /^Bearer (.{1,100})$/.exec(c.req.header('authorization') ?? '')?.[1]
+    const label = given ? await findLabel(deps.accessCodes, given) : null
+    if (!label) {
+      if (given) await deps.limits.wrongCode(ip)
+      throw new Refused('bad_code')
+    }
+    c.set('label', label)
+    c.header('cache-control', 'no-store')
+    await next()
+  })
+
+  const small = bodyLimit({ maxSize: 8 * 1024, onError: () => { throw new Refused('too_large') } })
+  const large = bodyLimit({ maxSize: MAX_VIDEO_BYTES, onError: () => { throw new Refused('too_large') } })
+
+  app.get('/v1/status', async (c) =>
+    c.json({ ok: true, sessionsLeftToday: await deps.limits.left(c.get('label'), 'session', LIMITS.session) })
+  )
+
+  app.post('/v1/session', small, async (c) => {
+    const { handsFree, avatar } = await read(c, SessionRequest)
+    await checkCredits()
+    const sessionsLeftToday = await take(c, 'session')
+    const minted = await signSpeak('/realtime/client_secrets', Minted, {
+      ...(handsFree && { beta: 'sign-activity-detection' }),
+      body: {
+        expires_after_seconds: 60,
+        session: {
+          modalities: avatar ? ['slr', 'slg'] : ['slr'],
+          slr: {
+            model: 'iris.5.glance',
+            interim: { model: 'iris.5.glimpse', rate_hz: 3 },
+            ...(handsFree && { sign_activity_detection: { enabled: true, autotrigger: true } })
+          },
+          ...(avatar && { slg: { avatar, quality: 'fast' } })
+        }
+      }
+    })
+    deps.log({ event: 'session', code: c.get('label'), left: sessionsLeftToday })
+    return c.json({
+      clientSecret: minted.client_secret.value,
+      expiresAt: minted.client_secret.expires_at,
+      iceServers: minted.ice_servers,
+      maxSeconds: MAX_SESSION_SECONDS,
+      sessionsLeftToday
+    })
+  })
+
+  app.post('/v1/calls', small, async (c) => {
+    const { callId } = await read(c, z.strictObject({ callId: z.string().regex(/^call_[A-Za-z0-9_-]{1,100}$/) }))
+    await deps.limits.trackCall(callId, deps.now() + MAX_SESSION_SECONDS * 1000)
+    return c.json({ ok: true })
+  })
+
+  app.post('/v1/interpret', small, async (c) => {
+    const { text } = await read(c, InterpretRequest)
+    await take(c, 'interpret')
+    if (!(await deps.limits.reserve(MOST_PER_CALL, CLAUDE_BUDGET))) throw new Refused('budget_reached')
+    let answer
+    try {
+      answer = await deps.askModel(text)
+    } catch (e) {
+      // The money stays reserved, because the call may have been billed.
+      deps.log({ event: 'claude_error', status: (e as { status?: number }).status ?? null })
+      throw new Refused('upstream_error')
+    }
+    const cost = costOf(answer.inputTokens, answer.outputTokens)
+    await deps.limits.settle(MOST_PER_CALL, cost)
+    deps.log({ event: 'claude', code: c.get('label'), input: answer.inputTokens, output: answer.outputTokens, microdollars: cost, stop: answer.stop })
+    return c.json({ action: readModelAnswer(answer) })
+  })
+
+  app.post('/v1/feedback', small, async (c) => {
+    const { segmentId, rating, correction } = await read(c, FeedbackBody)
+    await take(c, 'feedback')
+    await signSpeak('/feedback', z.object({ id: z.string() }), { body: { segment_id: segmentId, rating, ...(correction && { correction }) } })
+    return c.json({ ok: true })
+  })
+
+  const present = (t: z.infer<typeof Translation>) => ({ id: t.id, status: t.status, text: t.text ?? null, segments: t.segments ?? [] })
+
+  app.post('/v1/translations', large, async (c) => {
+    const mime = (c.req.header('content-type') ?? '').split(';')[0]!.trim()
+    if (mime !== 'video/webm' && mime !== 'video/mp4') throw new Refused('bad_request')
+    const bytes = new Uint8Array(await c.req.arrayBuffer())
+    if (bytes.length === 0) throw new Refused('bad_request')
+    if (bytes.length > MAX_VIDEO_BYTES) throw new Refused('too_large')
+    await checkCredits()
+    await take(c, 'translation')
+    return c.json(
+      present(await signSpeak('/sign/translations', Translation, { body: { model: 'iris.5.glance', input: { data: base64(bytes), mime_type: mime } } }))
+    )
+  })
+
+  app.get('/v1/translations/:id', async (c) => {
+    const id = c.req.param('id')
+    if (!/^slrtx_[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Refused('bad_request')
+    return c.json(present(await signSpeak(`/sign/translations/${id}`, Translation)))
+  })
+
+  return app
+}

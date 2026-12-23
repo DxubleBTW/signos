@@ -28,7 +28,7 @@ function score(query: string, name: string): number {
   return 0
 }
 
-/** The one item that clearly fits the name. Null when nothing fits, or when two different names fit equally well. */
+/** The one item that clearly fits the name. Null when nothing fits, or when two fit about equally well. */
 export function bestMatch<T>(name: string, items: T[], getName: (item: T) => string): T | null {
   const query = plain(name).slice(0, 120)
   if (query.length < 2 || query.split(' ').every((w) => EMPTY_WORDS.has(w))) return null
@@ -39,6 +39,6 @@ export function bestMatch<T>(name: string, items: T[], getName: (item: T) => str
     .sort((a, b) => b.score - a.score)
   const top = ranked[0]
   if (!top) return null
-  const rival = ranked.find((x) => x.name !== top.name)
+  const rival = ranked[1]
   return rival && top.score - rival.score < 0.05 ? null : top.item
 }

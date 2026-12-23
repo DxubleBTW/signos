@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "signos",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "LimitsObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LimitsObject"] }],
+  "observability": { "enabled": true }
+}

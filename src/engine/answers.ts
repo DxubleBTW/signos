@@ -12,6 +12,8 @@ const NO = new Set([
 
 /** Reads a whole sentence as yes or no. Anything longer or different is null. */
 export function readAnswer(sentence: string): boolean | null {
+  // "Yes?" is a question back, not an answer.
+  if (sentence.includes('?')) return null
   const words = plain(sentence)
   if (YES.has(words)) return true
   if (NO.has(words)) return false
