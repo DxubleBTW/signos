@@ -1,0 +1,24 @@
+node_modules/
+out/
+dist/
+release/
+coverage/
+.wrangler/
+.vercel/
+
+# secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.pfx
+
+# recordings and generated clips never go in the repo
+recordings/
+clips/
+*.webm
+*.mp4
+*.mov
+*.log
+.superpowers/
