@@ -24,6 +24,8 @@ export default defineConfig({
     resolve: { alias },
     plugins: [react()],
     build: {
+      // Fonts stay files: the pages' security policy does not load anything from inside a style sheet.
+      assetsInlineLimit: 0,
       rollupOptions: {
         input: { overlay: resolve('src/renderer/overlay.html'), panel: resolve('src/renderer/panel.html') }
       }

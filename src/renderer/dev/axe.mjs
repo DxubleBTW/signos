@@ -1,11 +1,11 @@
 /**
  * Runs axe-core on every gallery screen. Dev only; needs the gallery server.
- *   AXE=path/to/axe.min.js npx electron src/renderer/dev/axe.mjs
+ *   npx electron src/renderer/dev/axe.mjs
  */
 import { readFileSync } from 'node:fs'
 import { app, BrowserWindow } from 'electron'
 
-const axe = readFileSync(process.env.AXE, 'utf8')
+const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const ids = [...readFileSync('src/renderer/dev/fixtures.ts', 'utf8').matchAll(/\{ id: '([^']+)', (page|title)/g)].map((m) => [m[2] === 'page' ? 'panel' : 'overlay', m[1]])
 
 app.disableHardwareAcceleration()
