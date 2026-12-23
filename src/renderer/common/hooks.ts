@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppState } from '@shared/state'
+import { LOOKS } from '@shared/looks'
 import type { Settings } from '@shared/settings'
+import { lookVars } from '../lib/look'
 
 /** The latest AppState from the main process. Null until the first answer. */
 export function useAppState(): AppState | null {
@@ -40,13 +42,14 @@ export function useSettings(): Settings | null {
   return settings
 }
 
-/** Puts theme and text size on <html>, where the CSS reads them. */
+/** Puts the theme's colors and the text size on <html>, where the CSS reads them. */
 export function useAppearance(settings: Settings | null): void {
   useEffect(() => {
     if (!settings) return
     const root = document.documentElement
-    if (settings.theme === 'system') delete root.dataset.theme
-    else root.dataset.theme = settings.theme
+    const vars = lookVars(LOOKS.find((l) => l.id === settings.theme) ?? LOOKS[0])
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
+    root.style.colorScheme = vars['--dark'] === '1' ? 'dark' : 'light'
     root.dataset.textSize = settings.textSize
   }, [settings?.theme, settings?.textSize])
 }

@@ -2,39 +2,16 @@
 @import '@fontsource-variable/dynapuff/wght.css';
 
 /*
- * SignOS base styles: jelly. A plum room, and things to press that are shiny, squashy and yellow, pink or cream.
- * Every jelly has the same dark plum text on it, in both themes. The light theme swaps the plum room for a peach one.
- * Contrast (worked out against both ends of each fade, on plain ground, slabs and wells):
- *   plum   text 8.0:1, gray 5.6:1, signed words 6.5:1, red 5.9:1, field borders 4.0:1 or more
- *   peach  text 11.1:1, gray 6.3:1, signed words 5.4:1, red 5.6:1, field borders 3.5:1 or more
- *   text on jelly 6.1:1 or more
+ * SignOS base styles: jelly. Things to press are shiny and squashy, and have the same dark ink on them.
+ * The colors come from the theme: lib/look.ts puts them on <html>, and look.test.ts checks the contrast in all 20.
+ * --fg --gray --words --danger --line are for the ground, --ink is for jelly.
+ * Jelly comes in three fades: --sun for the main thing to press, --berry for commands, --milk for the rest.
  */
 
 :root {
-  --bg: #834262;
-  --ground: linear-gradient(#703355, #96506e);
-  --fg: #fff6ea;
-  --gray: #ffe0dc;
-  --words: #ffe6ab;
-  --danger: #ffdccb;
-  --line: #f3bcc4;
-  --well: rgb(43 4 26 / 0.34);
-  --slab: rgb(43 4 26 / 0.2);
-  --lift: rgb(36 2 20 / 0.55);
-  --hand-top: #fffdf5;
-  --hand-low: #ffe3bf;
-  --pointer: #c9466f;
-  /* Text on jelly. */
-  --ink: #4f1a38;
-  --sun-top: #fff1b8;
-  --sun-low: #ffc988;
-  --berry-top: #ffd9d0;
-  --berry-low: #ffb0b2;
-  --milk-top: #fffdf8;
-  --milk-low: #ffe6cd;
   --shine: rgb(255 255 255 / 0.75);
   /* Light along the top, shade along the bottom, and a soft shadow under it. */
-  --wet: inset 0 10px 12px -6px rgb(255 255 255 / 0.8), inset 0 -10px 14px -4px rgb(74 12 44 / 0.24), 0 6px 14px -6px var(--lift);
+  --wet: inset 0 10px 12px -6px rgb(255 255 255 / 0.8), inset 0 -10px 14px -4px color-mix(in srgb, var(--ink) 24%, transparent), 0 6px 14px -6px var(--lift);
 
   /* Drawn by the Braille Institute so that letters are hard to mix up. For everything that is read. */
   --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
@@ -51,49 +28,9 @@
   --spring: linear(0, 0.058, 0.205, 0.401, 0.612, 0.811, 0.979, 1.105, 1.187, 1.227, 1.232, 1.209, 1.17, 1.122, 1.073, 1.029, 0.993, 0.967, 0.952, 0.946, 0.947, 0.954, 0.964, 0.976, 0.987, 0.997, 1.004, 1.009, 1.012, 1.013, 1.012, 1.01, 1);
   /* For big things, which should not swing as far. */
   --settle: linear(0, 0.065, 0.215, 0.396, 0.574, 0.729, 0.852, 0.941, 1.001, 1.035, 1.051, 1.054, 1.05, 1.041, 1.031, 1.022, 1.013, 1.007, 1.003, 1, 0.998, 0.997, 0.997, 0.997, 1);
-  /* On the camera picture. */
-  --trace: #d81e5f;
-  --trace-light: #fff3e2;
 
   --gap: 1rem;
   --target: 44px;
-  color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --bg: #ffe3cf;
-    --ground: linear-gradient(#fff4e2, #ffd3be);
-    --fg: #4a0c2c;
-    --gray: #7a3350;
-    --words: #a81049;
-    --danger: #a80f1e;
-    --line: #a85a72;
-    --well: rgb(255 255 255 / 0.6);
-    --slab: rgb(255 255 255 / 0.42);
-    --lift: rgb(142 27 70 / 0.35);
-    --hand-top: #ff6f8a;
-    --hand-low: #b5124f;
-    --pointer: #ffe9c9;
-    color-scheme: light;
-  }
-}
-
-:root[data-theme='light'] {
-  --bg: #ffe3cf;
-  --ground: linear-gradient(#fff4e2, #ffd3be);
-  --fg: #4a0c2c;
-  --gray: #7a3350;
-  --words: #a81049;
-  --danger: #a80f1e;
-  --line: #a85a72;
-  --well: rgb(255 255 255 / 0.6);
-  --slab: rgb(255 255 255 / 0.42);
-  --lift: rgb(142 27 70 / 0.35);
-  --hand-top: #ff6f8a;
-  --hand-low: #b5124f;
-  --pointer: #ffe9c9;
-  color-scheme: light;
 }
 
 :root[data-text-size='large'] {
@@ -112,7 +49,7 @@
 
 html {
   min-height: 100%;
-  background: var(--ground) fixed var(--bg);
+  background: linear-gradient(var(--ground-top), var(--ground-low)) fixed var(--bg);
 }
 
 body {
@@ -313,7 +250,7 @@ button.link:hover:not(:disabled) {
 }
 
 button.danger {
-  color: #a80f1e;
+  color: #9b1230;
 }
 
 button:disabled {
@@ -539,15 +476,15 @@ hr,
   --low: var(--sun-low);
 }
 
-/* Fills with plum, like a glass. The word on it turns yellow. */
+/* Fills with ink, like a glass, and the word on it turns light. */
 .answer-fill {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(#7c1a45, #4a0c2c);
+  background: linear-gradient(color-mix(in srgb, var(--ink) 82%, white), var(--ink));
   box-shadow: inset 0 9px 10px -6px rgb(255 255 255 / 0.45);
-  color: #ffe27a;
+  color: var(--sun-top);
   clip-path: inset(0 100% 0 0);
   animation-timing-function: linear;
   animation-fill-mode: both;
@@ -615,16 +552,16 @@ hr,
 
   /* The drawings use the two colors the user chose. */
   :root {
-    --sun-top: CanvasText;
-    --sun-low: CanvasText;
-    --berry-top: GrayText;
-    --berry-low: GrayText;
-    --milk-top: CanvasText;
-    --milk-low: CanvasText;
-    --hand-top: CanvasText;
-    --hand-low: CanvasText;
-    --pointer: Canvas;
-    --shine: Canvas;
+    --sun-top: CanvasText !important;
+    --sun-low: CanvasText !important;
+    --berry-top: GrayText !important;
+    --berry-low: GrayText !important;
+    --milk-top: CanvasText !important;
+    --milk-low: CanvasText !important;
+    --hand-top: CanvasText !important;
+    --hand-low: CanvasText !important;
+    --pointer: Canvas !important;
+    --shine: Canvas !important;
   }
 
   button {

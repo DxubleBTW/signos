@@ -154,6 +154,19 @@ body {
   max-height: 42vh;
 }
 
+/* The whole text needs the room more than the picture does. */
+[data-long='true'] > .stage {
+  max-height: 27vh;
+}
+
+[data-long='true'] > .stage[data-show='none'] {
+  flex-basis: 20vh;
+}
+
+[data-long='true'] .phase-heading h2.question {
+  font-size: 1.375rem;
+}
+
 /* Leaves room for the sentences to pick from. */
 [data-phase='unclear'] > .stage {
   max-height: 32vh;
@@ -435,7 +448,7 @@ input.word-field {
 
 /* The whole text of what will be typed or pasted, so nothing is hidden behind the question. */
 .details {
-  max-height: 9rem;
+  max-height: 7.5rem;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;

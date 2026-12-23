@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ActionSchema } from './actions'
+import { LOOK_IDS } from './looks'
 
 export const ShortcutSchema = z.strictObject({
   id: z.string().min(1).max(64),
@@ -27,7 +28,8 @@ export const SettingsSchema = z.object({
   sendFeedback: z.boolean().default(false),
   searchEngine: z.enum(['google', 'bing', 'duckduckgo']).default('google'),
   textSize: z.enum(['normal', 'large', 'largest']).default('normal'),
-  theme: z.enum(['system', 'light', 'dark']).default('dark'),
+  /** The color theme. */
+  theme: z.enum(LOOK_IDS).default('jelly'),
   /** The small window, for when SignOS should stay out of the way. */
   compact: z.boolean().default(false),
   startWithWindows: z.boolean().default(false),

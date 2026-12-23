@@ -25,7 +25,7 @@ export function HandTrace({ ink }: { ink: boolean }) {
         canvas.height = Math.round(h * dpr)
       }
       const style = getComputedStyle(canvas)
-      const [accent, light] = [style.getPropertyValue('--trace'), style.getPropertyValue('--trace-light')]
+      const [dark, light] = [style.getPropertyValue('--ink'), style.getPropertyValue('--sun-low')]
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
       const drawn = hands.map((hand) => hand.map((p) => ({ x: p.x * w, y: p.y * h })))
@@ -40,8 +40,8 @@ export function HandTrace({ ink }: { ink: boolean }) {
           if (!same) break
           path.unshift(same)
         }
-        for (const tip of TIPS) drawTrail(ctx, path.map((f) => f[tip]!), accent, w * 0.008)
-        drawTrace(ctx, hand, light, accent, Math.max(1.5, w * 0.006))
+        for (const tip of TIPS) drawTrail(ctx, path.map((f) => f[tip]!), light, w * 0.012)
+        drawTrace(ctx, hand, light, dark, Math.max(1.5, w * 0.006))
       }
     })
   }, [])

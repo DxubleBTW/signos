@@ -100,11 +100,16 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
   /** Short lines that fit next to the drawn hand. */
   const onStage = view.video === 'none' && ['idle', 'connecting', 'waiting'].includes(view.phase)
   const goesTo = view.decision?.goesTo ?? (view.phase === 'running' ? view.goesTo : null)
+  const target = goesTo && (
+    <p className="goes-to">
+      <strong>Goes to:</strong> {goesTo}
+    </p>
+  )
   const past = [...new Set(state.history.filter((h) => h.outcome === 'done').map((h) => h.sentence))]
   const showStart = view.showStart && view.fix?.kind !== 'retry'
 
   return (
-    <div className="overlay" data-frame={view.frame} data-compact={compact} data-phase={view.phase}>
+    <div className="overlay" data-frame={view.frame} data-compact={compact} data-phase={view.phase} data-long={view.decision ? view.decision.details.length > 0 : undefined}>
       <header className="bar">
         <h1 className="status">
           <span className="sr-only">SignOS: </span>
@@ -133,11 +138,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
         {!onStage && !view.decision && !WORDS_FIRST.has(view.phase) && heading}
         {words}
         {!view.decision && WORDS_FIRST.has(view.phase) && heading}
-        {goesTo && (
-          <p className="goes-to">
-            <strong>Goes to:</strong> {goesTo}
-          </p>
-        )}
+        {!view.decision && target}
         {view.decision?.note && <p className="muted">{view.decision.note}</p>}
         {view.decision && view.message && <p className="message">{view.message}</p>}
         {view.modeNote && <p className="muted mode-note">{view.modeNote}</p>}
@@ -165,6 +166,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
                   ))}
                 </dl>
               )}
+              {target}
               {view.decision.warnings.length > 0 && (
                 <ul className="warnings">
                   {view.decision.warnings.map((w) => (

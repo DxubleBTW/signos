@@ -4,7 +4,7 @@
  *   2. npx electron src/renderer/dev/shoot.mjs [outDir] [filter]
  * Writes PNGs to outDir (default: out/screens). Also shoots dark, largest text, forced colors and 200% zoom.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { app, BrowserWindow } from 'electron'
 
@@ -24,7 +24,7 @@ const PANEL = ['settings', 'settings-hotkey', 'settings-nocode', 'shortcuts', 's
 const jobs = []
 for (const f of OVERLAY) jobs.push({ name: `overlay-${f}`, view: 'overlay', fixture: f, w: 400, h: 700 })
 for (const f of ['ready', 'review', 'confirm', 'unclear', 'confirm-shortcut']) {
-  jobs.push({ name: `overlay-${f}-light`, view: 'overlay', fixture: f, w: 400, h: 700, theme: 'light' })
+  jobs.push({ name: `overlay-${f}-light`, view: 'overlay', fixture: f, w: 400, h: 700, theme: 'peach' })
   jobs.push({ name: `overlay-${f}-small`, view: 'overlay', fixture: f, w: 300, h: 400, compact: true })
   jobs.push({ name: `overlay-${f}-largest`, view: 'overlay', fixture: f, w: 400, h: 700, size: 'largest' })
   jobs.push({ name: `overlay-${f}-zoom200`, view: 'overlay', fixture: f, w: 400, h: 700, zoom: 2 })
@@ -34,8 +34,10 @@ for (const f of PANEL) {
   jobs.push({ name: `panel-${f}`, view: 'panel', fixture: f, w: 900, h: 680, full: true })
   jobs.push({ name: `panel-${f}-small`, view: 'panel', fixture: f, w: 640, h: 480 })
 }
-jobs.push({ name: 'panel-settings-light', view: 'panel', fixture: 'settings', w: 900, h: 680, theme: 'light' })
+jobs.push({ name: 'panel-settings-light', view: 'panel', fixture: 'settings', w: 900, h: 680, theme: 'peach' })
 jobs.push({ name: 'panel-settings-zoom200', view: 'panel', fixture: 'settings', w: 640, h: 480, zoom: 2 })
+
+for (const [, id] of readFileSync('src/shared/looks.ts', 'utf8').matchAll(/\{ id: '([^']+)'/g)) jobs.push({ name: `look-${id}`, view: 'overlay', fixture: 'idle', w: 400, h: 700, theme: id })
 
 app.disableHardwareAcceleration()
 // Each shot closes its window. Keep the app running between them.
@@ -45,7 +47,7 @@ async function shoot(job) {
   const win = new BrowserWindow({ width: job.w, height: job.h, show: false, useContentSize: true, webPreferences: { offscreen: true } })
   try {
     win.webContents.setFrameRate(30)
-    const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'dark', size: job.size ?? 'normal', still: '1', ...(job.compact ? { compact: '1' } : {}) })
+    const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'jelly', size: job.size ?? 'normal', still: '1', ...(job.compact ? { compact: '1' } : {}) })
     await win.loadURL(`${BASE}?${q}`)
     // Offscreen windows report reduced motion, whatever Windows says.
     win.webContents.debugger.attach('1.3')

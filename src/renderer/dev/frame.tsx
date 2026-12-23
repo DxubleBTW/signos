@@ -1,11 +1,12 @@
 /**
  * One overlay or panel screen with the mock API, chosen by the query string:
- *   frame.html?view=overlay&fixture=review&theme=dark&size=large
+ *   frame.html?view=overlay&fixture=review&theme=nord&size=large
  *   frame.html?view=panel&fixture=history#/history
  * `live=1` lets the mock run actions instead of holding the screen.
  */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { LOOKS } from '@shared/looks'
 import '../common/base.css'
 import { createMock } from './mock'
 import { OVERLAY_FIXTURES, PANEL_FIXTURES } from './fixtures'
@@ -15,13 +16,13 @@ const q = new URLSearchParams(location.search)
 const viewName = q.get('view') === 'panel' ? 'panel' : 'overlay'
 const fixtures = viewName === 'panel' ? PANEL_FIXTURES : OVERLAY_FIXTURES
 const fixture = fixtures.find((f) => f.id === q.get('fixture')) ?? fixtures[0]!
-const theme = q.get('theme')
+const theme = LOOKS.find((l) => l.id === q.get('theme'))?.id
 const size = q.get('size')
 
 const settings = {
   ...fixture.settings,
   ...(q.get('compact') ? { compact: true } : {}),
-  ...(theme === 'light' || theme === 'dark' || theme === 'system' ? { theme } : {}),
+  ...(theme ? { theme } : {}),
   ...(size === 'normal' || size === 'large' || size === 'largest' ? { textSize: size } : {})
 }
 

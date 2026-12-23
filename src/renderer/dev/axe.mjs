@@ -12,7 +12,7 @@ app.disableHardwareAcceleration()
 app.on('window-all-closed', () => {})
 app.whenReady().then(async () => {
   let found = 0
-  for (const theme of ['light', 'dark'])
+  for (const theme of ['jelly', 'github-light'])
     for (const [view, id] of ids) {
       const win = new BrowserWindow({ width: view === 'panel' ? 860 : 400, height: 700, show: false, webPreferences: { offscreen: true } })
       await win.loadURL(`http://localhost:5199/dev/frame.html?view=${view}&fixture=${id}&theme=${theme}&still=1`)

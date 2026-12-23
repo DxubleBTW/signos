@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { LOOKS, type LookId } from '@shared/looks'
 import { AVATARS, type Settings } from '@shared/settings'
 import { FillButton } from '../common/FillButton'
+import { lookVars } from '../lib/look'
 import { AccessCode } from './AccessCode'
 import { CameraPicker } from './Camera'
 import { HotkeyRecorder } from './HotkeyRecorder'
@@ -59,6 +61,34 @@ function Radios<T extends string>({
           </span>
         </label>
       ))}
+    </fieldset>
+  )
+}
+
+const WINDOWS = LOOKS.map((look) => {
+  const v = lookVars(look)
+  const fade = (name: 'sun' | 'berry' | 'milk') => `linear-gradient(${v[`--${name}-top`]}, ${v[`--${name}-low`]})`
+  return { id: look.id, name: look.name, back: `linear-gradient(${v['--ground-top']}, ${v['--ground-low']})`, jelly: [fade('berry'), fade('sun'), fade('milk')] }
+})
+
+/** Pick a color theme from small pictures of it. The whole app changes at once. */
+function Looks({ value, onChange }: { value: LookId; onChange: (id: LookId) => void }) {
+  return (
+    <fieldset>
+      <legend>Colors</legend>
+      <div className="looks">
+        {WINDOWS.map((w) => (
+          <label key={w.id} className="look">
+            <input type="radio" name="look" value={w.id} checked={value === w.id} onChange={() => onChange(w.id)} />
+            <span className="look-window" style={{ background: w.back }} aria-hidden="true">
+              {w.jelly.map((background, i) => (
+                <i key={i} style={{ background }} />
+              ))}
+            </span>
+            <span className="look-name">{w.name}</span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   )
 }
@@ -214,16 +244,7 @@ export function SettingsPage({ settings, hotkeyTaken, save }: { settings: Settin
               { value: 'largest', label: 'Largest' }
             ]}
           />
-          <Radios
-            legend="Colors"
-            value={settings.theme}
-            onChange={(theme) => void save({ theme })}
-            options={[
-              { value: 'system', label: 'Same as Windows' },
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' }
-            ]}
-          />
+          <Looks value={settings.theme} onChange={(theme) => void save({ theme })} />
         </div>
       </section>
 
