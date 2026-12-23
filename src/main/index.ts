@@ -12,6 +12,7 @@ import { serveClip, servePage } from './pages'
 import { createServerClient } from './serverClient'
 import { ServerError } from './serverError'
 import { createStore } from './store'
+import type { Settings } from '@shared/settings'
 import { createDesktop } from './windows'
 import { isOpen, windowInUse } from './windows/user32'
 
@@ -22,6 +23,12 @@ const PAGES = join(here, '..', 'renderer')
 const RESOURCES = app.isPackaged ? process.resourcesPath : join(here, '..', '..', 'resources')
 const CLIPS = join(RESOURCES, 'clips')
 const ORIGIN = 'signos://app'
+/** Larger text gets a larger window, as far as the screen allows. */
+const overlaySize = ({ compact, textSize }: Settings, room: number) => {
+  const k = { normal: 1, large: 1.15, largest: 1.3 }[textSize]
+  const [width, height] = compact ? [300, 400] : [400, 700]
+  return { width: Math.round(width * k), height: Math.min(Math.round(height * k), room - 32) }
+}
 const CODE = z.string().trim().min(8).max(100)
 
 protocol.registerSchemesAsPrivileged([
@@ -104,16 +111,15 @@ function main(): void {
 
   function createOverlay(): void {
     const { workArea } = screen.getPrimaryDisplay()
-    const width = 400
-    const height = Math.min(680, workArea.height - 32)
+    const { width, height } = overlaySize(store.settings(), workArea.height)
     overlay = new BrowserWindow({
       title: 'SignOS',
       width,
       height,
       x: workArea.x + workArea.width - width - 16,
       y: workArea.y + workArea.height - height - 16,
-      minWidth: 340,
-      minHeight: 360,
+      minWidth: 280,
+      minHeight: 300,
       frame: false,
       alwaysOnTop: true,
       skipTaskbar: true,
@@ -136,6 +142,15 @@ function main(): void {
     })
     overlay.once('ready-to-show', () => overlay.showInactive())
     void overlay.loadURL(`${ORIGIN}/overlay.html`)
+  }
+  /** Keeps the corner that is nearest to the screen's bottom right in place. */
+  function resizeOverlay(settings: Settings): void {
+    const old = overlay.getBounds()
+    const { workArea } = screen.getDisplayMatching(old)
+    const { width, height } = overlaySize(settings, workArea.height)
+    const x = Math.max(workArea.x, Math.min(old.x + old.width, workArea.x + workArea.width) - width)
+    const y = Math.max(workArea.y, Math.min(old.y + old.height, workArea.y + workArea.height) - height)
+    overlay.setBounds({ x, y, width, height })
   }
   function showOverlay(): void {
     if (overlay.isMinimized()) overlay.restore()
@@ -166,7 +181,10 @@ function main(): void {
     })
     secure(panel)
     panel.once('ready-to-show', () => panel?.show())
-    panel.on('closed', () => (panel = null))
+    panel.on('closed', () => {
+      panel = null
+      pauseHotkey(false)
+    })
     void panel.loadURL(`${ORIGIN}/panel.html#${page}`)
   }
 
@@ -202,6 +220,11 @@ function main(): void {
     }
   }
 
+  function pauseHotkey(paused: boolean): void {
+    globalShortcut.unregister(store.settings().hotkey)
+    if (!paused) setHotkey(store.settings().hotkey)
+  }
+
   function updateSettings(patch: unknown): Result {
     const before = store.settings()
     const wanted = (patch as { hotkey?: unknown } | null)?.hotkey
@@ -218,6 +241,7 @@ function main(): void {
     }
     const now = store.settings()
     if (app.isPackaged && now.startWithWindows !== before.startWithWindows) app.setLoginItemSettings({ openAtLogin: now.startWithWindows })
+    if (now.compact !== before.compact || now.textSize !== before.textSize) resizeOverlay(now)
     send('settings', now)
     return { ok: true, message: 'Saved.' }
   }
@@ -265,6 +289,7 @@ function main(): void {
       controller.accessChanged()
       return { ok: true, message: 'The code works. You can start signing.' }
     },
+    pauseHotkey: (paused) => pauseHotkey(z.boolean().parse(paused)),
     listApps: async () => (await desktop.apps()).map((a) => a.name),
     async chooseTestClip(): Promise<Result> {
       const picked = await dialog.showOpenDialog({ title: 'Pick a video to play in place of the camera', properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov'] }] })

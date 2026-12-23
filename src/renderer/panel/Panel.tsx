@@ -76,8 +76,8 @@ export function PanelApp() {
           </ul>
         </nav>
       </header>
-      <main className="panel-main">
-        <h1 ref={headingRef} tabIndex={-1}>
+      <main className="panel-main" data-page={page}>
+        <h1 ref={headingRef} tabIndex={-1} className={page === 'onboarding' ? 'sr-only' : undefined}>
           {label}
         </h1>
         {!state || !settings ? (
@@ -92,8 +92,8 @@ export function PanelApp() {
           <OnboardingPage state={state} settings={settings} save={save} />
         )}
       </main>
-      <footer className="panel-footer" role="status">
-        {saveNote && <p className={saveNote.ok ? undefined : 'error'}>{saveNote.message}</p>}
+      <footer className="panel-footer">
+        <div role="status">{saveNote && <p className={saveNote.ok ? undefined : 'error'}>{saveNote.message}</p>}</div>
       </footer>
     </div>
   )

@@ -258,6 +258,7 @@ export function createMock(opts: MockOptions = {}): SignosApi {
       set({ mode: 'live' })
       return ok('The code works. It is saved on this computer.')
     },
+    async pauseHotkey() {},
     async listApps() {
       return [...MOCK_APPS]
     },

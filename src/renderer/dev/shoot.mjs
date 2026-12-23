@@ -22,13 +22,13 @@ const OVERLAY = [
 const PANEL = ['settings', 'settings-nocode', 'shortcuts', 'shortcuts-empty', 'history', 'history-empty', 'onboarding']
 
 const jobs = []
-for (const f of OVERLAY) jobs.push({ name: `overlay-${f}`, view: 'overlay', fixture: f, w: 420, h: 640 })
+for (const f of OVERLAY) jobs.push({ name: `overlay-${f}`, view: 'overlay', fixture: f, w: 400, h: 700 })
 for (const f of ['ready', 'review', 'confirm', 'unclear', 'confirm-shortcut']) {
-  jobs.push({ name: `overlay-${f}-dark`, view: 'overlay', fixture: f, w: 420, h: 640, theme: 'dark' })
-  jobs.push({ name: `overlay-${f}-small`, view: 'overlay', fixture: f, w: 360, h: 480 })
-  jobs.push({ name: `overlay-${f}-largest`, view: 'overlay', fixture: f, w: 420, h: 640, size: 'largest' })
-  jobs.push({ name: `overlay-${f}-zoom200`, view: 'overlay', fixture: f, w: 420, h: 640, zoom: 2 })
-  jobs.push({ name: `overlay-${f}-forced`, view: 'overlay', fixture: f, w: 420, h: 640, forced: true })
+  jobs.push({ name: `overlay-${f}-dark`, view: 'overlay', fixture: f, w: 400, h: 700, theme: 'dark' })
+  jobs.push({ name: `overlay-${f}-small`, view: 'overlay', fixture: f, w: 300, h: 400, compact: true })
+  jobs.push({ name: `overlay-${f}-largest`, view: 'overlay', fixture: f, w: 400, h: 700, size: 'largest' })
+  jobs.push({ name: `overlay-${f}-zoom200`, view: 'overlay', fixture: f, w: 400, h: 700, zoom: 2 })
+  jobs.push({ name: `overlay-${f}-forced`, view: 'overlay', fixture: f, w: 400, h: 700, forced: true })
 }
 for (const f of PANEL) {
   jobs.push({ name: `panel-${f}`, view: 'panel', fixture: f, w: 900, h: 680, full: true })
@@ -45,17 +45,19 @@ async function shoot(job) {
   const win = new BrowserWindow({ width: job.w, height: job.h, show: false, useContentSize: true, webPreferences: { offscreen: true } })
   try {
     win.webContents.setFrameRate(30)
-    const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'light', size: job.size ?? 'normal', still: '1' })
+    const q = new URLSearchParams({ view: job.view, fixture: job.fixture, theme: job.theme ?? 'light', size: job.size ?? 'normal', still: '1', ...(job.compact ? { compact: '1' } : {}) })
     await win.loadURL(`${BASE}?${q}`)
-    if (job.forced) {
-      win.webContents.debugger.attach('1.3')
-      await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
-        features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-color-scheme', value: 'dark' }]
-      })
-    }
+    // Offscreen windows report reduced motion, whatever Windows says.
+    win.webContents.debugger.attach('1.3')
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: job.reduced ? 'reduce' : 'no-preference' },
+        ...(job.forced ? [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-color-scheme', value: 'dark' }] : [])
+      ]
+    })
     // Chromium keeps zoom per host, so set it on every shot.
     win.webContents.setZoomFactor(job.zoom ?? 1)
-    await new Promise((r) => setTimeout(r, 900))
+    await new Promise((r) => setTimeout(r, job.view === 'overlay' ? 2600 : 900))
     if (job.full) {
       const height = await win.webContents.executeJavaScript('document.documentElement.scrollHeight')
       win.setContentSize(job.w, Math.min(4000, Math.max(job.h, height)))

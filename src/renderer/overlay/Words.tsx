@@ -9,47 +9,52 @@ interface Props {
   offerFeedback: boolean
 }
 
-/** The words SignOS read. The biggest thing on screen. Editable in place when final. */
+const tidy = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/** The words SignOS read. They arrive one by one, and one click on a word changes just that word. */
 export function Words({ words, editing, onEditingChange, offerFeedback }: Props) {
-  const [draft, setDraft] = useState(words.text)
+  /** The word being changed, or null for the whole sentence. */
+  const [at, setAt] = useState<number | null>(null)
+  const [draft, setDraft] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ text: string; message: string; ok: boolean } | null>(null)
   const [sending, setSending] = useState(false)
-  const fieldRef = useRef<HTMLTextAreaElement>(null)
-  const editButtonRef = useRef<HTMLButtonElement>(null)
-  const returnFocus = useRef(false)
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
   const id = useId()
+  const parts = tidy(words.text).split(' ').filter(Boolean)
 
   useEffect(() => {
-    if (editing) {
-      setDraft(words.text)
-      setProblem(null)
-      fieldRef.current?.focus()
-    } else if (returnFocus.current) {
-      returnFocus.current = false
-      editButtonRef.current?.focus()
-    }
-    // Only when editing starts or stops, not on every new state.
-  }, [editing])
+    if (editing) field.current?.select()
+  }, [editing, at])
 
-  const stopEditing = () => {
-    returnFocus.current = true
+  const start = (word: number | null) => {
+    void window.signos.holdAutoRun()
+    setAt(word)
+    setDraft(word === null ? words.text : parts[word]!)
+    setProblem(null)
+    onEditingChange(true)
+  }
+
+  const stop = () => {
     onEditingChange(false)
+    requestAnimationFrame(() => editButton.current?.focus())
   }
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
-    const text = draft.replace(/\s+/g, ' ').trim()
+    const text = tidy(at === null ? draft : parts.map((w, i) => (i === at ? draft : w)).join(' '))
     if (text === '') {
-      setProblem('Type some words first, or press Keep the old words.')
-      fieldRef.current?.focus()
+      setProblem('Type some words first, or keep the old ones.')
+      field.current?.focus()
       return
     }
+    if (text === tidy(words.text)) return stop()
     onEditingChange(false)
-    if (text !== words.text.trim()) void window.signos.editTranscript(text)
+    void window.signos.editTranscript(text)
   }
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       // The words are one sentence. Enter uses them instead of adding a line.
       e.preventDefault()
@@ -58,7 +63,7 @@ export function Words({ words, editing, onEditingChange, offerFeedback }: Props)
       // Escape stops editing here. It must not also mean No for the action.
       e.preventDefault()
       e.stopPropagation()
-      stopEditing()
+      stop()
     }
   }
 
@@ -74,35 +79,32 @@ export function Words({ words, editing, onEditingChange, offerFeedback }: Props)
 
   if (editing) {
     return (
-      <form className="words-edit" onSubmit={submit} aria-label="Change the words">
-        <label htmlFor={`${id}-field`}>Change the words</label>
-        <textarea
-          id={`${id}-field`}
-          ref={fieldRef}
-          className="words-field"
-          rows={2}
-          maxLength={500}
-          spellCheck
-          value={draft}
-          aria-describedby={`${id}-hint${problem ? ` ${id}-problem` : ''}`}
-          aria-invalid={problem ? true : undefined}
-          onFocus={() => void window.signos.holdAutoRun()}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
+      <form className="words-block" onSubmit={submit}>
+        {at === null ? (
+          <>
+            <label htmlFor={`${id}-field`}>Change the words</label>
+            <textarea id={`${id}-field`} ref={field} className="words-field" rows={2} maxLength={500} spellCheck value={draft} aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+          </>
+        ) : (
+          <>
+            <label htmlFor={`${id}-field`}>Change this word</label>
+            <p className="words" data-final="true">
+              {parts.slice(0, at).join(' ')}{' '}
+              <input id={`${id}-field`} ref={field} type="text" className="word-field" style={{ width: `${Math.max(3, draft.length + 1)}ch` }} maxLength={100} value={draft} aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />{' '}
+              {parts.slice(at + 1).join(' ')}
+            </p>
+          </>
+        )}
         {problem && (
           <p id={`${id}-problem`} className="error">
             {problem}
           </p>
         )}
-        <p id={`${id}-hint`} className="muted">
-          Press Enter to use these words. Press Esc to stop. Nothing runs until you see the new action.
-        </p>
         <div className="row">
           <button type="submit" className="primary">
             Use these words
           </button>
-          <button type="button" onClick={stopEditing}>
+          <button type="button" onClick={stop}>
             Keep the old words
           </button>
         </div>
@@ -110,43 +112,37 @@ export function Words({ words, editing, onEditingChange, offerFeedback }: Props)
     )
   }
 
-  const feedbackForThese = feedback && feedback.text === words.text ? feedback : null
+  const sent = feedback?.text === words.text ? feedback : null
 
   return (
     <div className="words-block">
-      <p className="words-label">
-        {words.label}
-      </p>
-      {words.text.trim() === '' ? (
-        <p className="words words-empty">Waiting for words</p>
-      ) : (
-        <p className="words" data-final={words.final}>
-          {words.text}
-          {!words.final && <span className="sr-only"> (may change)</span>}
+      <p className="muted">{words.label}</p>
+      {parts.length > 0 && (
+        <p className="words" data-final={words.final} data-editable={words.editable}>
+          {parts.map((word, i) => (
+            // The key holds the word, so a word that changes comes in again.
+            <span key={`${i} ${word}`}>
+              {/* Mouse only. With the keyboard, "Change the words" does the same for the whole sentence. */}
+              <span className="word" title={words.editable ? 'Click to change this word' : undefined} onClick={words.editable ? () => start(i) : undefined}>
+                {word}
+              </span>{' '}
+            </span>
+          ))}
         </p>
       )}
       {words.editable && (
-        <div className="row">
-          <button
-            type="button"
-            ref={editButtonRef}
-            onClick={() => {
-              void window.signos.holdAutoRun()
-              onEditingChange(true)
-            }}
-          >
+        <div className="row links">
+          <button type="button" className="link" ref={editButton} onClick={() => start(null)}>
             Change the words
           </button>
-          {offerFeedback && !feedbackForThese?.ok && (
-            <button type="button" onClick={() => void sendFeedback()} disabled={sending}>
+          {offerFeedback && !sent?.ok && (
+            <button type="button" className="link" onClick={() => void sendFeedback()} disabled={sending}>
               {sending ? 'Sending' : 'Send this correction to Sign-Speak'}
             </button>
           )}
         </div>
       )}
-      <div role="status" className="feedback-result">
-        {feedbackForThese && <p className={feedbackForThese.ok ? undefined : 'error'}>{feedbackForThese.message}</p>}
-      </div>
+      <div role="status">{sent && <p className={sent.ok ? undefined : 'error'}>{sent.message}</p>}</div>
     </div>
   )
 }

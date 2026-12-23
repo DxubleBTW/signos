@@ -84,7 +84,7 @@ describe('POST /v1/session', () => {
     expect(body.session.slr.model).toBe('iris.5.glance')
     expect(body.session.slr.interim.model).toBe('iris.5.glimpse')
     expect(body.session.slr.sign_activity_detection).toEqual({ enabled: true, autotrigger: false })
-    expect(body.session.slg.avatar).toBe('default-female')
+    expect(body.session.slg).toMatchObject({ avatar: 'default-female', background: 'solid', background_color: '#FFFFFF' })
   })
   it('asks for no preview feature and no avatar when both are off', async () => {
     await post('/v1/session', { handsFree: false, avatar: null })

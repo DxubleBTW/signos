@@ -21,6 +21,11 @@ export function HistoryPage({ state }: { state: AppState }) {
     setNote({ ok: r.ok, text: r.message })
   }
 
+  const again = async (e: HistoryEntry) => {
+    await window.signos.submitText(e.sentence)
+    setNote({ ok: true, text: `SignOS is reading "${e.sentence}" again. Look at the SignOS window.` })
+  }
+
   const clear = async () => {
     await window.signos.clearHistory()
     setConfirmClear(false)
@@ -30,7 +35,6 @@ export function HistoryPage({ state }: { state: AppState }) {
   return (
     <div className="stack page-sections">
       <section className="stack">
-        <p>What SignOS did, newest first.</p>
         {entries.length > 0 &&
           (confirmClear ? (
             <div className="item-confirm">
@@ -62,11 +66,11 @@ export function HistoryPage({ state }: { state: AppState }) {
       </section>
 
       <section aria-labelledby="h-list" className="stack">
-        <h2 id="h-list">
-          {entries.length === 0 ? 'Nothing here yet' : `${entries.length} ${entries.length === 1 ? 'action' : 'actions'}`}
-        </h2>
+        <h2 id="h-list">{entries.length === 0 ? 'Nothing here yet' : 'What SignOS did, newest first'}</h2>
         {entries.length === 0 ? (
-          <p className="muted">When SignOS does something, it shows here.</p>
+          <p>
+            Sign or type a command, and it shows here. <a href="#/onboarding">Try one now</a>
+          </p>
         ) : (
           <ol className="item-list history">
             {entries.map((e) => (
@@ -84,13 +88,16 @@ export function HistoryPage({ state }: { state: AppState }) {
                     {e.message && <> {e.message}</>}
                   </p>
                 </div>
-                {e.canUndo && (
-                  <div className="row">
+                <div className="row">
+                  {e.canUndo && (
                     <button type="button" onClick={() => void undo()}>
                       Undo<span className="sr-only"> {e.title}</span>
                     </button>
-                  </div>
-                )}
+                  )}
+                  <button type="button" onClick={() => void again(e)}>
+                    Do it again<span className="sr-only">: {e.title}</span>
+                  </button>
+                </div>
               </li>
             ))}
           </ol>

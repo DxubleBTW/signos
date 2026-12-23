@@ -3,10 +3,11 @@ import type { AppState } from '@shared/state'
 import type { Settings } from '@shared/settings'
 import { useAppState, useAppearance, useSettings } from '../common/hooks'
 import { LiveRegion } from '../common/LiveRegion'
-import { EXAMPLE_SENTENCES, overlayView, type OverlayView } from '../lib/viewModel'
-import { Controls } from './Controls'
-import { Decision } from './Decision'
-import { VideoArea } from './VideoArea'
+import { useCoach } from '../common/useHands'
+import { overlayView, type OverlayView } from '../lib/viewModel'
+import { Answers } from './Answers'
+import { DidYouMean, TryOne, TypeCommand } from './Extras'
+import { Stage } from './Stage'
 import { Words } from './Words'
 
 export function OverlayApp() {
@@ -41,10 +42,17 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
     autoRunSeconds: settings.autoRunSeconds
   })
   const [editing, setEditing] = useState(false)
+  const [eager, setEager] = useState(false)
+  const [undone, setUndone] = useState<{ text: string; ok: boolean } | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const tip = useCoach(view.phase === 'ready' || view.phase === 'signing', view.mirrorCamera)
+  const { compact } = settings
 
   // A new phase ends any edit in progress.
-  useEffect(() => setEditing(false), [state.phase])
+  useEffect(() => {
+    setEditing(false)
+    setUndone(null)
+  }, [state.phase])
 
   // When the control that had focus disappears, put focus on the new heading, never on Yes.
   useEffect(() => {
@@ -68,138 +76,147 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
 
   const t = state.transcript
   const offerFeedback = Boolean(settings.sendFeedback && t?.edited && t.canSendFeedback)
+  const undo = async () => {
+    const result = await window.signos.undo()
+    setUndone({ text: result.message, ok: result.ok })
+  }
 
-  const words = view.words && (
-    <Words words={view.words} editing={editing} onEditingChange={setEditing} offerFeedback={offerFeedback} />
-  )
+  const words = view.words && <Words words={view.words} editing={editing} onEditingChange={setEditing} offerFeedback={offerFeedback} />
 
   const heading = (
     <div className="phase-heading">
-      {view.message && view.phase !== 'review' && view.phase !== 'confirm' && (
-        <p className="message">{view.message}</p>
-      )}
+      {view.message && !view.decision && <p className="message">{view.message}</p>}
       <h2 ref={headingRef} tabIndex={-1} className={view.decision ? 'question' : undefined}>
         {view.heading}
       </h2>
-      {view.detail && <p className="muted">{view.detail}</p>}
+      {view.detail && <p className="muted detail">{view.detail}</p>}
     </div>
   )
 
+  /** Short lines that fit next to the drawn hand. */
+  const onStage = view.video === 'none' && ['idle', 'connecting', 'waiting'].includes(view.phase)
+  const goesTo = view.decision?.goesTo ?? (view.phase === 'running' ? view.goesTo : null)
+  const past = [...new Set(state.history.filter((h) => h.outcome === 'done').map((h) => h.sentence))]
+  const showStart = view.showStart && view.fix?.kind !== 'retry'
+
   return (
-    <div className="overlay" data-frame={view.frame}>
-      <header className="bar" data-frame={view.frame}>
+    <div className="overlay" data-frame={view.frame} data-compact={compact} data-phase={view.phase}>
+      <header className="bar">
         <h1 className="status">
           <span className="sr-only">SignOS: </span>
           {view.status}
         </h1>
         <div className="bar-buttons">
-          <button type="button" onClick={() => void window.signos.openPanel('settings')}>
-            Settings
+          <button type="button" onClick={() => void window.signos.updateSettings({ compact: !compact })}>
+            {compact ? 'Larger' : 'Smaller'}
           </button>
+          {!compact && (
+            <button type="button" onClick={() => void window.signos.openPanel('settings')}>
+              Settings
+            </button>
+          )}
           <button type="button" onClick={() => void window.signos.hideOverlay()}>
             Hide
           </button>
         </div>
       </header>
 
+      <Stage view={view} clip={state.source === 'clip'} eager={eager} tip={tip}>
+        {onStage && heading}
+      </Stage>
+
       <main className="body">
-        {view.modeNote && (
-          <div className="mode-note">
-            <p>{view.modeNote}</p>
-            {view.needsAccessCode && view.phase !== 'idle' && (
-              <button type="button" className="link" onClick={() => void window.signos.openPanel('settings')}>
-                Add an access code
-              </button>
-            )}
-          </div>
-        )}
-
-        <VideoArea
-          layout={view.video}
-          mirrorCamera={view.mirrorCamera}
-          inputLabel={view.videoLabel}
-          usingClip={state.source === 'clip'}
-        />
-
-        {WORDS_FIRST.has(view.phase) ? (
-          <>
-            {words}
-            {heading}
-          </>
-        ) : (
-          <>
-            {heading}
-            {words}
-          </>
-        )}
-
-        {view.phase === 'idle' && view.showStart && (
-          <button type="button" className="primary big" onClick={() => void window.signos.startListening()}>
-            Start listening
-          </button>
-        )}
-
-        {view.phase === 'idle' && view.needsAccessCode && (
-          <button type="button" className="primary big" onClick={() => void window.signos.openPanel('settings')}>
-            Add an access code
-          </button>
-        )}
-
-        {view.sentenceButton && view.sentenceButtonMain && (
-          <button
-            type="button"
-            className="primary big"
-            onClick={() =>
-              void (view.sentenceButton === 'end' ? window.signos.endSentence() : window.signos.startSentence())
-            }
-          >
-            {view.sentenceButton === 'end' ? 'End sentence' : 'Start sentence'}
-          </button>
-        )}
-
-        {view.decision && (
-          <Decision
-            decision={view.decision}
-            message={view.message}
-            autoRunAt={state.autoRunAt}
-            autoRunSeconds={settings.autoRunSeconds}
-            editing={editing}
-            listening={view.listening}
-          />
-        )}
-
-        {view.phase === 'running' && view.goesTo && (
+        {!onStage && !view.decision && !WORDS_FIRST.has(view.phase) && heading}
+        {words}
+        {!view.decision && WORDS_FIRST.has(view.phase) && heading}
+        {goesTo && (
           <p className="goes-to">
-            <strong>Goes to:</strong> {view.goesTo}
+            <strong>Goes to:</strong> {goesTo}
           </p>
         )}
+        {view.decision?.note && <p className="muted">{view.decision.note}</p>}
+        {view.decision && view.message && <p className="message">{view.message}</p>}
+        {view.modeNote && <p className="muted mode-note">{view.modeNote}</p>}
 
-        {view.showExamples && !editing && (
-          <div className="unclear-actions">
-            <details className="examples">
-              <summary>Show example sentences</summary>
-              <p>You can sign sentences like these:</p>
-              <ul>
-                {EXAMPLE_SENTENCES.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ul>
-            </details>
-            <button type="button" onClick={() => void window.signos.cancel()}>
-              Clear these words
-            </button>
-          </div>
+        {view.phase === 'unclear' && view.words && !editing && (
+          <DidYouMean text={view.words.text} phrases={settings.shortcuts.map((s) => s.phrase)} past={past} />
         )}
-
-        {view.fix && (
-          <button type="button" className="primary big" onClick={() => runFix(view.fix!.kind)}>
-            {view.fix.label}
-          </button>
-        )}
-
-        <hr />
-        <Controls view={view} canUndo={state.canUndo} />
+        {view.phase === 'idle' && <TryOne canPlayClips={!view.needsAccessCode} />}
       </main>
+
+      {!editing && (
+        <footer className="foot">
+          <div role="status">{undone && <p className={undone.ok ? undefined : 'error'}>{undone.text}</p>}</div>
+
+          {view.decision && (
+            <>
+              {heading}
+              {view.decision.warnings.length > 0 && (
+                <ul className="warnings">
+                  {view.decision.warnings.map((w) => (
+                    <li key={w}>
+                      <strong>Warning:</strong> {w}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            <Answers decision={view.decision} autoRunAt={state.autoRunAt} autoRunSeconds={settings.autoRunSeconds} listening={view.listening} />
+            </>
+          )}
+          {view.fix && (
+            <button type="button" className="primary big" onClick={() => runFix(view.fix!.kind)}>
+              {view.fix.label}
+            </button>
+          )}
+          {view.phase === 'idle' && view.needsAccessCode && (
+            <button type="button" className="primary big" onClick={() => void window.signos.openPanel('settings')}>
+              Add an access code
+            </button>
+          )}
+          {showStart && !view.decision && (
+            <button
+              type="button"
+              className={view.fix ? undefined : 'primary big'}
+              onClick={() => void window.signos.startListening()}
+              onPointerEnter={() => setEager(true)}
+              onPointerLeave={() => setEager(false)}
+              onFocus={() => setEager(true)}
+              onBlur={() => setEager(false)}
+            >
+              Start listening
+            </button>
+          )}
+          {view.sentenceButton && (
+            <button
+              type="button"
+              className={view.sentenceButtonMain ? 'primary big' : undefined}
+              onClick={() => void (view.sentenceButton === 'end' ? window.signos.endSentence() : window.signos.startSentence())}
+            >
+              {view.sentenceButton === 'end' ? 'End sentence' : 'Start sentence'}
+            </button>
+          )}
+          {!view.decision && (view.showStop || state.canUndo || view.showExamples) && (
+            <div className="row">
+              {state.canUndo && (
+                <button type="button" onClick={() => void undo()}>
+                  Undo last action
+                </button>
+              )}
+              {view.showExamples && (
+                <button type="button" onClick={() => void window.signos.cancel()}>
+                  {compact ? 'Clear words' : 'Clear these words'}
+                </button>
+              )}
+              {view.showStop && (
+                <button type="button" onClick={() => void window.signos.stopListening()}>
+                  Stop listening
+                </button>
+              )}
+            </div>
+          )}
+          {!view.decision && !compact && <TypeCommand />}
+        </footer>
+      )}
 
       <LiveRegion text={view.announce} />
     </div>

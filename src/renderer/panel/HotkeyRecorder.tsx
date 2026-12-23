@@ -2,6 +2,21 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { defaultSettings } from '@shared/settings'
 import { formatAccelerator, readHotkey } from '../lib/hotkey'
 
+/** The keys of a shortcut, drawn as keys. `down`: these are being pressed. */
+export function Keys({ accelerator, down = false }: { accelerator: string; down?: boolean }) {
+  return (
+    <span className="keys" data-down={down}>
+      {formatAccelerator(accelerator)
+        .split(' + ')
+        .map((k) => (
+          <kbd key={k}>{k}</kbd>
+        ))}
+    </span>
+  )
+}
+
+const heldKeys = (e: KeyboardEvent) => [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean).join('+')
+
 interface Props {
   value: string
   /** Saves the new accelerator. Returns the message to show. */
@@ -20,6 +35,13 @@ export function HotkeyRecorder({ value, onChange }: Props) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const backToButton = useRef(false)
   const id = useId()
+
+  // Or pressing the old keys would start listening.
+  useEffect(() => {
+    if (!recording) return
+    void window.signos.pauseHotkey(true)
+    return () => void window.signos.pauseHotkey(false)
+  }, [recording])
 
   useEffect(() => {
     if (recording) inputRef.current?.focus()
@@ -49,7 +71,7 @@ export function HotkeyRecorder({ value, onChange }: Props) {
         stop(true)
         break
       case 'partial':
-        setPreview(step.held.length ? `${formatAccelerator(step.held.join('+'))} + ...` : '')
+        setPreview(step.held.join('+'))
         break
       case 'invalid':
         setPreview('')
@@ -78,30 +100,33 @@ export function HotkeyRecorder({ value, onChange }: Props) {
 
   return (
     <div className="hotkey stack">
-      <p>
-        Shortcut key: <strong className="hotkey-value">{formatAccelerator(value)}</strong>
-      </p>
-      <p className="muted">It starts and stops listening from any app.</p>
+      {!recording && (
+        <p>
+          <span className="sr-only">Shortcut key: </span>
+          <Keys accelerator={value} />
+        </p>
+      )}
       {recording ? (
         <div className="field">
-          <label htmlFor={`${id}-rec`}>New shortcut key</label>
-          <input
-            id={`${id}-rec`}
-            ref={inputRef}
-            type="text"
-            readOnly
-            className="hotkey-input"
-            value={preview}
-            placeholder="Press the keys now"
-            aria-describedby={`${id}-help`}
-            onKeyDown={(e) => void onKeyDown(e)}
-            onBlur={() => {
-              if (!backToButton.current) stop(false)
-            }}
-          />
+          <label htmlFor={`${id}-rec`}>Press the new keys now</label>
+          <div className="hotkey-input">
+            {preview ? <Keys accelerator={preview} down /> : <span className="muted">Waiting for keys</span>}
+            <input
+              id={`${id}-rec`}
+              ref={inputRef}
+              type="text"
+              readOnly
+              value={preview ? formatAccelerator(preview) : ''}
+              aria-describedby={`${id}-help`}
+              onKeyDown={(e) => void onKeyDown(e)}
+              onKeyUp={(e) => setPreview(heldKeys(e))}
+              onBlur={() => {
+                if (!backToButton.current) stop(false)
+              }}
+            />
+          </div>
           <p id={`${id}-help`} className="hint">
-            Hold Ctrl, Alt or the Windows key and press a letter, a number or an F key. Press Esc to keep the old key.
-            Press Tab to leave.
+            Hold Ctrl, Alt or the Windows key, then press a letter, a number or an F key. Esc keeps the old keys.
           </p>
         </div>
       ) : (

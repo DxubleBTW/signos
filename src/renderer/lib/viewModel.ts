@@ -9,8 +9,8 @@ import { formatAccelerator } from './hotkey'
 /** How the window frame shows whether SignOS is watching. */
 export type Frame = 'off' | 'starting' | 'live'
 
-/** `camera`: self-view large. `avatar`: avatar large, self-view small. `small`: self-view small. */
-export type VideoLayout = 'none' | 'camera' | 'avatar' | 'small'
+/** What fills the stage. With `avatar`, the self-view shrinks into the corner. `none`: the drawn hand. */
+export type VideoLayout = 'none' | 'camera' | 'avatar'
 
 export interface WordsView {
   text: string
@@ -75,11 +75,8 @@ export interface ViewOptions {
 }
 
 const STARTING: Phase[] = ['connecting', 'waiting']
-const WATCHING: Phase[] = ['connecting', 'waiting', 'ready', 'signing', 'finishing']
 const WORD_PHASES: Phase[] = ['signing', 'finishing', 'thinking', 'review', 'confirm', 'running', 'done', 'unclear', 'failed']
 const EDITABLE: Phase[] = ['review', 'confirm', 'unclear']
-
-export const EXAMPLE_SENTENCES = ['Open Chrome', 'Search for weather in Boston', 'Turn the volume down'] as const
 
 /** "Open Chrome" becomes "open Chrome". Leaves "TV" alone. */
 export function lowerFirst(s: string): string {
@@ -119,7 +116,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
       final: t.final,
       edited: t.edited,
       editable: t.final && EDITABLE.includes(phase),
-      label: !t.final ? 'Reading. These words may change.' : t.edited ? 'Your words, changed by you' : 'Your words'
+      label: !t.final ? (t.text.trim() ? 'These words may change' : 'Waiting for the first words') : t.edited ? 'Your words, changed by you' : 'Your words'
     }
   }
 
@@ -145,12 +142,11 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
 
   // Video
   let video: VideoLayout
-  if (state.avatarSigning && opts.avatarOn && listening) video = 'avatar'
-  else if (listening && WATCHING.includes(phase)) video = 'camera'
-  else if (listening) video = 'small'
+  if (listening && opts.avatarOn && (state.avatarSigning || (decision && state.mode === 'live'))) video = 'avatar'
+  else if (listening && phase !== 'connecting' && phase !== 'waiting') video = 'camera'
   else video = 'none'
   // A synthetic clip must always be shown with its label, so never hide the video while one plays.
-  if (video === 'none' && state.synthetic) video = 'small'
+  if (video === 'none' && state.synthetic) video = 'camera'
 
   const videoLabel = state.synthetic ? 'Synthetic test clip' : state.source === 'clip' ? 'Video file, not the camera' : null
 
@@ -173,13 +169,14 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
 
   switch (phase) {
     case 'idle':
-      heading = practice ? 'Type a command below.' : 'SignOS is not watching your camera.'
-      detail = practice ? null : `To start, press Start listening or ${hotkey}.`
+      heading = practice ? 'Signing needs an access code.' : 'Your camera is off.'
+      detail = practice ? 'Typing works without one.' : `Press ${hotkey} in any app to start signing.`
       // `message` here is left over from `done` and was announced then.
       announce = practice ? 'Not listening. Only typing works for now.' : 'Not listening.'
       break
     case 'connecting':
-      heading = 'Connecting to Sign-Speak and turning on your camera.'
+      heading = 'Connecting.'
+      detail = 'This takes a few seconds.'
       announce = 'Connecting.'
       break
     case 'waiting':
@@ -189,7 +186,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
       break
     case 'ready':
       heading = byHand ? 'Press Start sentence, then sign.' : 'Sign a command.'
-      detail = 'Keep your hands and face inside the picture.'
+      detail = 'For example: open Notepad, or turn the volume down.'
       announce = byHand ? 'Listening. Press Start sentence, then sign.' : 'Listening. Sign a command.'
       break
     case 'signing':
@@ -206,7 +203,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
       announce = `${wordsSay}Working out what to do.`
       break
     case 'review': {
-      heading = action?.title ?? 'Check this'
+      heading = action?.question ?? 'Do this?'
       const when =
         state.autoRunAt !== null && opts.autoRunSeconds > 0
           ? `It runs by itself in ${opts.autoRunSeconds} seconds. Choose No to stop it.`
@@ -233,7 +230,6 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
       break
     case 'unclear':
       heading = message ?? 'SignOS does not know what to do with these words.'
-      detail = 'Change the words, or sign it another way.'
       announce = `${endWithStop(heading)} ${wordsSay}You can change the words.`
       break
     case 'failed':
@@ -254,8 +250,10 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   }
 
   const modeNote =
-    state.mode === 'practice'
-      ? 'Practice mode. There is no access code yet, so SignOS cannot read signs. You can still type commands.'
+    phase === 'idle'
+      ? null
+      : state.mode === 'practice'
+      ? 'SignOS cannot read signs yet, because it has no access code. Typing works.'
       : state.mode === 'upload'
         ? 'Slower mode. SignOS records each sentence, then reads it. Press Start sentence and End sentence.'
         : null

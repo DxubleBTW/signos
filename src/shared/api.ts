@@ -50,6 +50,9 @@ export interface SignosApi {
   /** Checks the code with the server, then stores it encrypted for this Windows user. */
   setAccessCode(code: string): Promise<Result>
 
+  /** Lets go of the global hotkey while the user records a new one, so pressing it does not start listening. */
+  pauseHotkey(paused: boolean): Promise<void>
+
   /** Installed app names, for the shortcut editor. */
   listApps(): Promise<string[]>
   /** Test input: play a video file in place of the camera. */

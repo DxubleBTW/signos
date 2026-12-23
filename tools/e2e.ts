@@ -99,7 +99,7 @@ try {
   check('the avatar signs the action', s.avatarSigning)
   await sleep(300)
   await overlay.shot('04-review')
-  const playing = await overlay.run<number>(`document.querySelector('.tile-avatar video')?.videoWidth ?? 0`)
+  const playing = await overlay.run<number>(`document.querySelector('.stage-avatar video')?.videoWidth ?? 0`)
   check('the avatar video arrives', playing > 0, playing)
   s = await until((x) => ['done', 'failed'].includes(x.phase), 9000)
   await sleep(200)

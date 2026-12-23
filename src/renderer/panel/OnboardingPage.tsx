@@ -1,36 +1,29 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { AppState } from '@shared/state'
 import type { Settings } from '@shared/settings'
-import { formatAccelerator } from '../lib/hotkey'
+import { HandMark } from '../common/HandMark'
 import { overlayView } from '../lib/viewModel'
 import { AccessCode } from './AccessCode'
-import { CameraCheck } from './Camera'
-import { HotkeyRecorder } from './HotkeyRecorder'
+import { PracticeStage, PracticeSteps, usePractice } from './Practice'
+import { HotkeyRecorder, Keys } from './HotkeyRecorder'
 import { TestClips } from './TestClips'
 import type { SaveFn } from './Panel'
 
-const STEPS = ['What SignOS does', 'Your access code', 'Check your camera', 'Your shortcut key', 'Try one command'] as const
+const STEPS = ['Sign to use your computer', 'Practice with your hands', 'Add your access code', 'Start from any app', 'Try one command'] as const
 
 function WhatItDoes() {
   return (
     <div className="stack">
-      <p>SignOS lets you use your computer by signing in ASL.</p>
       <p>
-        Sign a command, like "open Chrome". SignOS shows the words it read and what it will do. Then it does it, or waits
-        for your Yes.
+        Sign a command in ASL, like "open Notepad". SignOS shows the words it read and what it will do. Then it does it,
+        or waits for your Yes.
       </p>
-      <h3>Good to know</h3>
       <ul className="spaced">
-        <li>Sign recognition makes mistakes. Check the words before you say yes. You can change them.</li>
-        <li>Nothing risky runs without your Yes. Closing a window, pressing Enter and saving always ask first.</li>
-        <li>Your camera video goes to Sign-Speak, which reads the signs.</li>
+        <li>Sign reading makes mistakes. Check the words, and click one to change it.</li>
+        <li>Closing a window, pressing Enter and saving always ask first. SignOS never sends an email for you.</li>
         <li>
-          If the built-in rules do not know a sentence, SignOS sends the words to Claude, an AI from Anthropic. It does
-          not send the video. You can turn this off in settings.
-        </li>
-        <li>
-          SignOS can do a short list of things: open apps, websites and files, search the web, type, switch and close
-          windows, change the volume, press common keys and start email drafts. It never sends an email for you.
+          While SignOS listens, your camera video goes to Sign-Speak, which reads the signs. Some sentences go to Claude,
+          an AI from Anthropic, as words only. You can turn Claude off in settings.
         </li>
       </ul>
     </div>
@@ -38,7 +31,7 @@ function WhatItDoes() {
 }
 
 function TryCommand({ state, settings }: { state: AppState; settings: Settings }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState('open Notepad')
   const [tried, setTried] = useState(false)
   const id = useId()
   const view = overlayView(state, {
@@ -58,7 +51,7 @@ function TryCommand({ state, settings }: { state: AppState; settings: Settings }
 
   return (
     <div className="stack">
-      <p>Type a command, or play a sample clip. Then look at the SignOS window. It shows the words and what it will do.</p>
+      <p>Look at the SignOS window after each one. It shows the words and what it will do.</p>
       <form className="field" onSubmit={submit}>
         <label htmlFor={`${id}-cmd`}>Type a command</label>
         <div className="type-row">
@@ -66,16 +59,11 @@ function TryCommand({ state, settings }: { state: AppState; settings: Settings }
             id={`${id}-cmd`}
             type="text"
             value={text}
-            placeholder="open Notepad"
             autoComplete="off"
-            aria-describedby={`${id}-cmd-hint`}
             onChange={(e) => setText(e.target.value)}
           />
           <button type="submit">Submit</button>
         </div>
-        <p id={`${id}-cmd-hint`} className="hint">
-          For example: open Notepad.
-        </p>
       </form>
       {tried && (
         <div className="try-result" role="status">
@@ -109,42 +97,39 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
     await window.signos.closePanel()
   }
 
+  const practice = usePractice(settings.cameraId)
   const last = step === STEPS.length - 1
 
   return (
-    <div className="onboarding stack">
-      <p className="muted">
-        Step {step + 1} of {STEPS.length}
-      </p>
-      <h2 ref={headingRef} tabIndex={-1}>
-        {STEPS[step]}
-      </h2>
+    <div className="onboarding">
+      <div className="onboarding-stage">
+        {step === 1 ? (
+          <PracticeStage practice={practice} />
+        ) : step === 3 ? (
+          <Keys accelerator={settings.hotkey} />
+        ) : (
+          <HandMark pose={step === 4 ? (state.phase === 'done' ? 'up' : 'open') : 'rest'} />
+        )}
+      </div>
+      <div className="onboarding-step">
+        <p className="muted">
+          Step {step + 1} of {STEPS.length}
+        </p>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {STEPS[step]}
+        </h2>
 
-      {step === 0 && <WhatItDoes />}
-      {step === 1 && (
-        <div className="stack">
-          <p>SignOS needs an access code to read signs. Without one, you can still type commands.</p>
-          <AccessCode />
-        </div>
-      )}
-      {step === 2 && (
-        <div className="stack">
-          <p>Sign-Speak reads signs best when it can see your hands and face clearly.</p>
-          <CameraCheck cameraId={settings.cameraId} />
-        </div>
-      )}
-      {step === 3 && (
-        <div className="stack">
-          <p>
-            Press {formatAccelerator(settings.hotkey)} in any app to start or stop listening. You can change it here or
-            later in settings.
-          </p>
-          <HotkeyRecorder value={settings.hotkey} onChange={(hotkey) => save({ hotkey })} />
-        </div>
-      )}
-      {step === 4 && <TryCommand state={state} settings={settings} />}
+        {step === 0 && <WhatItDoes />}
+        {step === 1 && <PracticeSteps practice={practice} />}
+        {step === 2 && <AccessCode />}
+        {step === 3 && (
+          <div className="stack">
+            <p>Press these keys in any app to start or stop listening.</p>
+            <HotkeyRecorder value={settings.hotkey} onChange={(hotkey) => save({ hotkey })} />
+          </div>
+        )}
+        {step === 4 && <TryCommand state={state} settings={settings} />}
 
-      <hr />
       <div className="row onboarding-nav">
         {last ? (
           <button type="button" className="primary" onClick={() => void finish()}>
@@ -152,7 +137,7 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
           </button>
         ) : (
           <button type="button" className="primary" onClick={() => setStep((s) => s + 1)}>
-            Next: {STEPS[step + 1]}
+            Next
           </button>
         )}
         {step > 0 && (
@@ -165,6 +150,7 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
             Skip setup
           </button>
         )}
+      </div>
       </div>
     </div>
   )

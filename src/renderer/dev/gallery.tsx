@@ -10,8 +10,8 @@ type Size = 'normal' | 'large' | 'largest'
 
 const SIZES = {
   overlay: [
-    { label: '420 x 640', w: 420, h: 640 },
-    { label: '360 x 480', w: 360, h: 480 }
+    { label: '400 x 700', w: 400, h: 700 },
+    { label: '300 x 400 (small)', w: 300, h: 400 }
   ],
   panel: [
     { label: '900 x 680', w: 900, h: 680 },

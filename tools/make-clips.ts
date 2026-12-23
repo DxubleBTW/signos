@@ -12,20 +12,21 @@ const API = 'https://api.sign-speak.com/v1'
 const OUT = join(import.meta.dirname, '..', 'resources', 'clips')
 const DOLLARS_PER_MINUTE = 0.4
 
+/** The first four read well every time, so the app offers those first. */
 const CLIPS = [
   { id: 'open-notepad', text: 'Open Notepad.' },
-  { id: 'open-youtube', text: 'Open YouTube.' },
-  { id: 'type-noon', text: 'Type see you at noon.' },
+  { id: 'volume-up', text: 'Turn the volume up.' },
   { id: 'close-notepad', text: 'Close Notepad.' },
   { id: 'do-not-close', text: "Don't close Notepad." },
-  { id: 'volume-up', text: 'Turn the volume up.' },
   { id: 'search-weather', text: 'Search for the weather in Boston.' },
+  { id: 'write-thanks', text: 'Write thank you for your help.' },
+  { id: 'open-youtube', text: 'Open YouTube.' },
+  { id: 'type-noon', text: 'Type see you at noon.' },
   { id: 'not-a-command', text: 'My sister is visiting next week.' },
   { id: 'yes', text: 'Yes.' },
   { id: 'no', text: 'No.' },
   { id: 'close-window', text: 'Close the window.' },
   { id: 'type-hello', text: 'Type hello.' },
-  { id: 'write-thanks', text: 'Write thank you for your help.' },
   { id: 'no-cancel', text: 'No, cancel.' },
   { id: 'yes-please', text: 'Yes, please.' },
   { id: 'undo', text: 'Undo that.' },

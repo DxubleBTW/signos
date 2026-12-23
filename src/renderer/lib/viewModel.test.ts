@@ -98,7 +98,9 @@ describe('overlayView', () => {
 
   it('gives the avatar the large area while it signs', () => {
     expect(overlayView(st({ phase: 'confirm', listening: true, avatarSigning: true, action: closeNotepad }), opts).video).toBe('avatar')
-    expect(overlayView(st({ phase: 'confirm', listening: true, avatarSigning: true, action: closeNotepad }), { ...opts, avatarOn: false }).video).toBe('small')
+    expect(overlayView(st({ phase: 'confirm', listening: true, avatarSigning: true, action: closeNotepad }), { ...opts, avatarOn: false }).video).toBe('camera')
+    expect(overlayView(st({ phase: 'review', listening: true, action: closeNotepad }), opts).video).toBe('avatar')
+    expect(overlayView(st({ phase: 'review', listening: false, action: closeNotepad }), opts).video).toBe('none')
     expect(overlayView(st({ phase: 'ready', listening: true }), opts).video).toBe('camera')
   })
 
@@ -113,7 +115,7 @@ describe('overlayView', () => {
     const v = overlayView(st({ phase: 'idle', mode: 'practice' }), opts)
     expect(v.needsAccessCode).toBe(true)
     expect(v.showStart).toBe(false)
-    expect(v.modeNote).toMatch(/access code/)
+    expect(v.heading).toMatch(/access code/)
   })
 
   it('keeps the message from done in ready and idle', () => {

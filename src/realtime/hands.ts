@@ -12,6 +12,12 @@ export interface HandFrame extends Hands {
   hands: Point[][]
 }
 
+/** The camera and test clips are both 4:3. */
+export const WIDE = 4 / 3
+
+/** The same points with one unit for both axes. */
+export const square = (hand: Point[]): Point[] => hand.map((p) => ({ x: p.x * WIDE, y: p.y }))
+
 const FRAME_MS = 1000 / 20
 const NONE: HandFrame = { seen: 0, motion: 0, hands: [] }
 
@@ -22,6 +28,10 @@ let tracker: Promise<Worker> | null = null
 export function onHands(cb: (frame: HandFrame) => void): () => void {
   listeners.add(cb)
   return () => void listeners.delete(cb)
+}
+
+export function showHands(frame: HandFrame): void {
+  for (const listener of listeners) listener(frame)
 }
 
 /** Loads the tracker ahead of time, so it is ready for the first sentence. */
@@ -46,7 +56,7 @@ export function watchHands(stream: MediaStream, cb: (frame: HandFrame) => void):
 
   const tell = (frame: HandFrame): void => {
     cb(frame)
-    for (const listener of listeners) listener(frame)
+    showHands(frame)
   }
   void loadHands().then(
     (worker) => {
@@ -57,9 +67,7 @@ export function watchHands(stream: MediaStream, cb: (frame: HandFrame) => void):
       worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
         busy = false
         if (!open || !('hands' in data)) return
-        const wide = video.videoWidth / video.videoHeight
-        const square = data.hands.map((hand) => hand.map((p) => ({ x: p.x * wide, y: p.y })))
-        tell({ seen: data.hands.length, motion: motion(square, data.at), hands: data.hands })
+        tell({ seen: data.hands.length, motion: motion(data.hands.map(square), data.at), hands: data.hands })
       }
       timer = setInterval(() => {
         if (busy || video.readyState < 2 || video.currentTime === last) return
@@ -78,6 +86,6 @@ export function watchHands(stream: MediaStream, cb: (frame: HandFrame) => void):
     open = false
     clearInterval(timer)
     video.srcObject = null
-    for (const listener of listeners) listener(NONE)
+    showHands(NONE)
   }
 }

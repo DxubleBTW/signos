@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 interface Camera {
   id: string
@@ -59,7 +59,7 @@ export function CameraPicker({ value, onChange }: { value: string | null; onChan
   )
 }
 
-function cameraProblem(err: unknown): string {
+export function cameraProblem(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
   switch (name) {
     case 'NotAllowedError':
@@ -73,85 +73,4 @@ function cameraProblem(err: unknown): string {
     default:
       return 'The camera did not start. Press Try again.'
   }
-}
-
-/** A mirrored preview with framing advice. Turns the camera off when it leaves the screen. */
-export function CameraCheck({ cameraId }: { cameraId: string | null }) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-  const [status, setStatus] = useState<'off' | 'starting' | 'on' | 'failed'>('off')
-  const [problem, setProblem] = useState<string | null>(null)
-
-  const stop = useCallback(() => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    streamRef.current = null
-    if (videoRef.current) videoRef.current.srcObject = null
-  }, [])
-
-  useEffect(() => stop, [stop])
-
-  const start = async () => {
-    stop()
-    setStatus('starting')
-    setProblem(null)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: cameraId ? { deviceId: { exact: cameraId } } : true,
-        audio: false
-      })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play().catch(() => undefined)
-      }
-      setStatus('on')
-    } catch (err) {
-      setStatus('failed')
-      setProblem(cameraProblem(err))
-    }
-  }
-
-  return (
-    <div className="camera-check">
-      <div className="camera-preview" data-on={status === 'on'}>
-        {status !== 'on' && (
-          <span className="tile-placeholder" aria-hidden="true">
-            {status === 'starting' ? 'Camera is starting' : 'Camera is off'}
-          </span>
-        )}
-        <video ref={videoRef} className="mirror" muted playsInline aria-label="Your camera" />
-      </div>
-      <div className="stack">
-        <div className="row">
-          {status === 'on' ? (
-            <button
-              type="button"
-              onClick={() => {
-                stop()
-                setStatus('off')
-              }}
-            >
-              Turn off the camera
-            </button>
-          ) : (
-            <button type="button" className="primary" onClick={() => void start()} disabled={status === 'starting'}>
-              {status === 'failed' ? 'Try again' : 'Check my camera'}
-            </button>
-          )}
-        </div>
-        <div role="status">
-          {problem && <p className="error">{problem}</p>}
-          {status === 'on' && <p>The camera is on. The picture is flipped, like a mirror.</p>}
-        </div>
-        <h3>Good framing</h3>
-        <ul>
-          <li>Your face, your shoulders and both hands fit in the picture.</li>
-          <li>Leave space above your head and at both sides for signs.</li>
-          <li>Light comes from in front of you, not from a window behind you.</li>
-          <li>A plain wall behind you helps.</li>
-          <li>Sit about an arm's length or more from the camera.</li>
-        </ul>
-      </div>
-    </div>
-  )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { AVATARS, type Settings } from '@shared/settings'
+import { FillButton } from '../common/FillButton'
 import { AccessCode } from './AccessCode'
 import { CameraPicker } from './Camera'
 import { HotkeyRecorder } from './HotkeyRecorder'
@@ -51,7 +52,7 @@ function Radios<T extends string>({
     <fieldset>
       <legend>{legend}</legend>
       {options.map((o) => (
-        <label className="choice" key={o.value}>
+        <label className={`choice choice-${o.value}`} key={o.value}>
           <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
           <span className="text">
             <span>{o.label}</span>
@@ -62,51 +63,41 @@ function Radios<T extends string>({
   )
 }
 
+/** Move the slider, and the Yes button below shows how long that is. */
 function WaitTime({ value, save }: { value: number; save: SaveFn }) {
-  const [text, setText] = useState(String(value))
-  const [problem, setProblem] = useState<string | null>(null)
+  const [seconds, setSeconds] = useState(value)
+  const [endsAt, setEndsAt] = useState<number | null>(null)
   const id = useId()
-  useEffect(() => setText(String(value)), [value])
+  useEffect(() => setSeconds(value), [value])
 
-  const commit = () => {
-    const clean = text.trim()
-    if (!/^\d+$/.test(clean) || Number(clean) > 30) {
-      setProblem('Use a whole number from 0 to 30.')
-      return
-    }
-    setProblem(null)
-    const n = Number(clean)
-    if (n !== value) void save({ autoRunSeconds: n })
-  }
+  // Save and show the timer once the slider rests.
+  useEffect(() => {
+    if (seconds === value) return
+    const t = setTimeout(() => {
+      void save({ autoRunSeconds: seconds })
+      setEndsAt(seconds ? Date.now() + seconds * 1000 : null)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [seconds])
 
+  const words = seconds === 0 ? 'Always wait for my Yes' : seconds === 1 ? '1 second' : `${seconds} seconds`
   return (
-    <div className="field">
-      <label htmlFor={`${id}-wait`}>Seconds before an ordinary action runs by itself</label>
-      <input
-        id={`${id}-wait`}
-        className="narrow"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={30}
-        step={1}
-        value={text}
-        aria-describedby={`${id}-hint${problem ? ` ${id}-problem` : ''}`}
-        aria-invalid={problem ? true : undefined}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit()
-        }}
+    <div className="field wait-time">
+      <label htmlFor={`${id}-wait`}>Wait before an ordinary action runs by itself</label>
+      <div className="slider">
+        <input id={`${id}-wait`} type="range" min={0} max={30} value={seconds} aria-valuetext={words} aria-describedby={`${id}-hint`} onChange={(e) => setSeconds(Number(e.target.value))} />
+        <output htmlFor={`${id}-wait`}>{words}</output>
+      </div>
+      <FillButton
+        kind="yes"
+        label="Yes"
+        name="Yes, show me the wait time"
+        held={0}
+        timer={endsAt === null ? null : { endsAt, seconds }}
+        onClick={() => setEndsAt(seconds ? Date.now() + seconds * 1000 : null)}
       />
-      {problem && (
-        <p id={`${id}-problem`} className="error">
-          {problem}
-        </p>
-      )}
       <p id={`${id}-hint`} className="hint">
-        From 0 to 30. Use 0 to always wait for your Yes. You can also stop the timer each time. Risky actions always wait
-        for Yes.
+        Press this Yes to see the wait. Risky actions never run by themselves.
       </p>
     </div>
   )
@@ -117,7 +108,7 @@ export function SettingsPage({ settings, save }: { settings: Settings; save: Sav
   const avatarId = useId()
 
   return (
-    <div className="page-sections">
+    <div className="page-sections settings">
       <section aria-labelledby="s-access">
         <h2 id="s-access">Access code</h2>
         <AccessCode />
@@ -134,7 +125,7 @@ export function SettingsPage({ settings, save }: { settings: Settings; save: Sav
             checked={settings.handsFree}
             onChange={(handsFree) => void save({ handsFree })}
             label="Hands-free"
-            hint="Sign-Speak notices when you start and stop signing. Turn this off to press Start sentence and End sentence yourself."
+            hint="SignOS sees when you start and stop signing. Turn this off to press Start sentence and End sentence yourself."
           />
           <WaitTime value={settings.autoRunSeconds} save={save} />
         </div>

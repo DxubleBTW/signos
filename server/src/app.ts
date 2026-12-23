@@ -201,7 +201,7 @@ export function createApp(deps: AppDeps) {
             // The app sends slr.start and slr.stop, so it can end a sentence that is not reported as finished.
             ...(handsFree && { sign_activity_detection: { enabled: true, autotrigger: false } })
           },
-          ...(avatar && { slg: { avatar, quality: 'fast' } })
+          ...(avatar && { slg: { avatar, quality: 'fast', background: 'solid', background_color: '#FFFFFF' } })
         }
       }
     })

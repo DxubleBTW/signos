@@ -7,7 +7,7 @@ export function TestClips({ compact = false }: { compact?: boolean }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    void window.signos.listSampleClips().then(setClips)
+    void window.signos.listSampleClips().then((all) => setClips(compact ? all.slice(0, 4) : all))
   }, [])
 
   const run = async (fn: () => Promise<Result | void>) => {
@@ -23,8 +23,7 @@ export function TestClips({ compact = false }: { compact?: boolean }) {
   return (
     <div className="stack">
       <p>
-        Sample clips are made by a computer. They are not a real person signing. While one plays, the SignOS window shows
-        the words "Synthetic test clip".
+        A generated avatar signs these clips, not a person. SignOS marks them "Synthetic test clip" while they play.
       </p>
       {clips === null ? (
         <p className="muted">Loading the sample clips.</p>

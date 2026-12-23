@@ -32,6 +32,7 @@ const api: SignosApi = {
   onSettings: (cb) => listen('settings', cb),
   getAccess: call('getAccess'),
   setAccessCode: call('setAccessCode'),
+  pauseHotkey: call('pauseHotkey'),
   listApps: call('listApps'),
   chooseTestClip: call('chooseTestClip'),
   listSampleClips: call('listSampleClips'),

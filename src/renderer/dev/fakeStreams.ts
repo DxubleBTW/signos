@@ -1,48 +1,43 @@
 /**
- * Drawn stand-ins for the camera and the avatar, so the gallery shows real <video> elements
- * fed through bindVideo. Dev only.
+ * Two generated clips stand in for the camera and the avatar, so the gallery shows moving pictures and
+ * real hand tracking without a call. Dev only.
  */
+import { showHands, watchHands } from '@realtime/hands'
 import { setStream } from '@realtime/streams'
 
-function drawPerson(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, tone: string, shirt: string, wave: boolean) {
-  ctx.fillStyle = '#d9dee2'
-  ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#c4cbd0'
-  ctx.fillRect(0, h * 0.72, w, h * 0.28)
-
-  const cx = w / 2
-  // Body
-  ctx.fillStyle = shirt
-  ctx.beginPath()
-  ctx.ellipse(cx, h * 0.98, w * 0.2, h * 0.36, 0, Math.PI, 2 * Math.PI)
-  ctx.fill()
-  // Head
-  ctx.fillStyle = tone
-  ctx.beginPath()
-  ctx.ellipse(cx, h * 0.36, w * 0.075, h * 0.15, 0, 0, 2 * Math.PI)
-  ctx.fill()
-  // Hands. The right hand moves a little, so it is clear the picture is live.
-  const lift = wave ? Math.sin(t / 300) * h * 0.05 : 0
-  ctx.beginPath()
-  ctx.ellipse(cx - w * 0.17, h * 0.6, w * 0.035, h * 0.07, -0.3, 0, 2 * Math.PI)
-  ctx.ellipse(cx + w * 0.16, h * 0.5 + lift, w * 0.035, h * 0.07, 0.3, 0, 2 * Math.PI)
-  ctx.fill()
-}
-
-function canvasStream(tone: string, shirt: string, wave: boolean): MediaStream {
+async function play(name: string, at: number, still: boolean): Promise<MediaStream> {
+  const video = document.createElement('video')
+  video.src = `/@fs/${__CLIPS__}/${name}.mp4`
+  video.muted = video.loop = true
   const canvas = document.createElement('canvas')
   canvas.width = 640
-  canvas.height = 360
+  canvas.height = 480
   const ctx = canvas.getContext('2d')!
-  const tick = () => {
-    drawPerson(ctx, canvas.width, canvas.height, performance.now(), tone, shirt, wave)
-  }
-  tick()
-  window.setInterval(tick, 100)
-  return canvas.captureStream(10)
+  await new Promise((done, fail) => {
+    video.onloadeddata = done
+    video.onerror = fail
+  })
+  video.currentTime = at
+  await new Promise((done) => (video.onseeked = done))
+  if (!still) await video.play()
+  const { videoWidth: w, videoHeight: h } = video
+  const k = Math.min(640 / w, 480 / h)
+  // A still frame is drawn again and again, so the tracker keeps answering.
+  setInterval(() => {
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, 640, 480)
+    ctx.drawImage(video, (640 - w * k) / 2, (480 - h * k) / 2, w * k, h * k)
+  }, 50)
+  return canvas.captureStream(20)
 }
 
-export function startFakeStreams(animate: boolean): void {
-  setStream('camera', canvasStream('#a8795a', '#3d5a6c', animate))
-  setStream('avatar', canvasStream('#e0b896', '#6b4c7a', animate))
+export async function startFakeStreams(animate: boolean): Promise<void> {
+  const [camera, avatar] = await Promise.all([play('open-notepad', 1.4, !animate), play('volume-up', 1.2, !animate)])
+  setStream('camera', camera)
+  setStream('avatar', avatar)
+  watchHands(camera, () => undefined)
 }
+
+declare const __CLIPS__: string
+/** So a test can hold up a hand of its own. */
+Object.assign(window, { showHands })

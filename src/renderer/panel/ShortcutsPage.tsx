@@ -74,6 +74,9 @@ function Editor({
     if (errors[key as FormField]) setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
+  const draft = validateShortcut(form, existing)
+  const ready = draft.ok ? draft.shortcut : null
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const result = validateShortcut(form, existing)
@@ -207,45 +210,40 @@ function Editor({
   return (
     <form ref={formRef} className="editor stack" onSubmit={(e) => void submit(e)} noValidate aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{isNew ? 'New shortcut' : 'Change this shortcut'}</h2>
-      <div className="field">
-        <label htmlFor={`${id}-phrase`}>Words you sign</label>
+      <div className="sentence">
+        <label htmlFor={`${id}-phrase`}>When I sign</label>
         <input
           {...fieldProps('phrase')}
           aria-describedby={[`${id}-phrase-hint`, errors.phrase ? `${id}-phrase-error` : null].filter(Boolean).join(' ')}
           type="text"
           autoComplete="off"
           maxLength={80}
+          placeholder="start work"
           value={form.phrase}
           onChange={(e) => set('phrase', e.target.value)}
         />
-        {errors.phrase && (
-          <p id={`${id}-phrase-error`} className="error">
-            {errors.phrase}
-          </p>
-        )}
-        <p id={`${id}-phrase-hint`} className="hint">
-          For example "start work". Capital letters and punctuation do not matter.
-        </p>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-type`}>What SignOS does</label>
-        <select
-          {...fieldProps('type')}
-          className="narrow"
-          value={form.type}
-          onChange={(e) => set('type', e.target.value as ActionType)}
-        >
+        <label htmlFor={`${id}-type`}>SignOS should</label>
+        <select {...fieldProps('type')} value={form.type} onChange={(e) => set('type', e.target.value as ActionType)}>
           {(Object.keys(ACTION_LABELS) as ActionType[]).map((t) => (
             <option key={t} value={t}>
-              {ACTION_LABELS[t]}
+              {ACTION_LABELS[t].toLowerCase()}
             </option>
           ))}
         </select>
-        {errors.type && <p className="error">{errors.type}</p>}
       </div>
+      {errors.phrase && (
+        <p id={`${id}-phrase-error`} className="error">
+          {errors.phrase}
+        </p>
+      )}
+      <p id={`${id}-phrase-hint`} className="muted">
+        Use words that you sign together. Capital letters and punctuation do not matter.
+      </p>
+      {errors.type && <p className="error">{errors.type}</p>}
       {FIELDS_FOR[form.type].map(renderField)}
-      {form.type === 'undo' && <p className="muted">This needs nothing else.</p>}
-      <p className="muted">If the action is risky, SignOS still asks for your Yes.</p>
+      <p className="preview" role="status">
+        {ready ? `You sign "${ready.phrase}". SignOS shows "${describeAction(ready.action)}", and asks first if it is risky.` : 'Fill in the empty parts to see what your shortcut will do.'}
+      </p>
       {saveProblem && (
         <p className="error" role="alert">
           {saveProblem}
@@ -290,6 +288,11 @@ export function ShortcutsPage({ settings, save }: { settings: Settings; save: Sa
     return null
   }
 
+  const tryOut = async (s: Shortcut) => {
+    await window.signos.submitText(s.phrase)
+    setNote(`SignOS is reading "${s.phrase}". Look at the SignOS window.`)
+  }
+
   const remove = async (s: Shortcut) => {
     const result = await save({ shortcuts: shortcuts.filter((x) => x.id !== s.id) })
     setDeleting(null)
@@ -300,10 +303,7 @@ export function ShortcutsPage({ settings, save }: { settings: Settings; save: Sa
   return (
     <div className="stack page-sections">
       <section className="stack">
-        <p>
-          A shortcut is your own words for one action. When you sign the words, SignOS shows the action, like any other
-          command.
-        </p>
+        <p>Pick your own words for something you do often.</p>
         {editing ? (
           <Editor
             initial={editing}
@@ -335,7 +335,7 @@ export function ShortcutsPage({ settings, save }: { settings: Settings; save: Sa
       <section aria-labelledby="sc-list" className="stack">
         <h2 id="sc-list">Your shortcuts</h2>
         {shortcuts.length === 0 ? (
-          <p className="muted">You have no shortcuts yet.</p>
+          <p>You have none yet. For example, "start work" could open Microsoft Teams.</p>
         ) : (
           <ul className="item-list">
             {shortcuts.map((s) => (
@@ -358,6 +358,9 @@ export function ShortcutsPage({ settings, save }: { settings: Settings; save: Sa
                   </div>
                 ) : (
                   <div className="row">
+                    <button type="button" onClick={() => void tryOut(s)}>
+                      Try it<span className="sr-only">: "{s.phrase}"</span>
+                    </button>
                     <button
                       type="button"
                       disabled={editing !== null}

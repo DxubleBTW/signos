@@ -18,7 +18,8 @@ export default defineConfig({
     }
   },
   plugins: [react()],
-  server: { port: 5199, strictPort: true },
+  define: { __CLIPS__: JSON.stringify(resolve('resources/clips').replaceAll('\\', '/')) },
+  server: { port: 5199, strictPort: true, fs: { allow: [resolve('.')] } },
   build: {
     outDir: resolve('out/gallery'),
     emptyOutDir: true,

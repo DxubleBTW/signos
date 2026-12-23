@@ -20,6 +20,7 @@ const size = q.get('size')
 
 const settings = {
   ...fixture.settings,
+  ...(q.get('compact') ? { compact: true } : {}),
   ...(theme === 'light' || theme === 'dark' || theme === 'system' ? { theme } : {}),
   ...(size === 'normal' || size === 'large' || size === 'largest' ? { textSize: size } : {})
 }
@@ -38,7 +39,7 @@ window.signos = createMock({
   }
 })
 
-startFakeStreams(q.get('still') !== '1')
+void startFakeStreams(q.get('still') !== '1')
 
 async function main() {
   const root = document.getElementById('root')!
