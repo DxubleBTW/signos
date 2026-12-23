@@ -1,50 +1,46 @@
-# Design plan
+# Design
 
 ## The idea
 
-One jelly hand lives on the page. It is the hand from the app icon, in real 3D. It moves from section to section, changes pose and answers the visitor. Around it are soft balls that have weight.
+A pretend Windows desktop goes through the whole page, and SignOS is a slim bar at the bottom of it. The bar listens, the words arrive, the bar grows into a card with one question, someone says yes, and a window closes. Visitors first watch that, then scroll through it, then do it themselves.
 
-**The one moment to remember:** press "Wave at your camera" and the jelly hand becomes your hand. Your fingers bend its fingers and push the balls around. Hold a thumb up for a second and the page takes it as Yes, with the same code the app uses. It runs in the browser and nothing is uploaded. The page says plainly that this is hand tracking and not sign reading. Without a camera, buttons pose the hand and the mouse pushes the balls.
+**The moment to remember:** press "Answer with your own thumb", hold a thumb up to your own camera for a second, and the pretend desktop takes it as Yes. This is the app's own hold rule. It runs in the browser and nothing is uploaded. The page says that it finds a hand and does not read signs.
 
-## Sections, in order, with the question each one answers
+## Sections, with the question each one answers
 
-| # | Section | Question | What moves | Ground |
-|---|---|---|---|---|
-| 1 | Hero: "Use your computer in your own language." | What is this? | Balls rain in, land on the headline, get pushed and thrown. The hand leans to the pointer and takes a high five. Letters squash under the pointer. | Plum |
-| 2 | What Windows takes today | Why does it exist? | One very large sentence fills with color as you read down | Plum, continued |
-| 3 | Try it | What does it feel like? | The hand hops into a working copy of the SignOS window. Words arrive, a question comes up, the pretend desktop reacts. | Berry |
-| 4 | One sentence, start to finish | How does it work, and how long does it take? | Scroll-told. Hands from a tracked test clip, words, action, answer, window. The time bar is to scale. | Peach (light) |
-| 5 | What you can sign | What can it do, and what asks first? | Sentences to press. Each one runs in the window of section 3. | Orange |
-| 6 | Wave at your camera | Can I play with it? | The memorable moment | Deep plum |
-| 7 | Ten sentences, five right | How often is it wrong? | Ten jellies: five whole, one that asked, four that ran nothing | Berry |
-| 8 | Where your video goes | Is it private? | Drops travel from the PC to who gets them | Peach (light) |
-| 9 | No Deaf person has tested this yet | Can I trust it? | Still on purpose | Plum |
-| 10 | Demo video | Can I watch it? | A slot, or a plain note until the video exists | Plum, continued |
-| 11 | Install | How do I get it? | A copy of the Windows warning, with the two clicks shown | Orange |
-| 12 | End | What next? | The hand waits for a high five over a last pit of balls | Deep plum |
+| # | Section | Question | What moves |
+|---|---|---|---|
+| 1 | Use your computer in your own language | What is this? | The bar plays one whole sentence by itself. On scroll the desktop slides over the headline and fills the window. |
+| 2 | One sentence, in five steps | How does it work? | Scroll drives it, both ways. The view moves in for the words and the thumb and out for the window. |
+| 3 | Now you drive | What does it feel like? | Everything the visitor does: chips, a typed command, Yes, No, Undo, the countdown, their own thumb |
+| 4 | What you can sign | What can it do, and what asks first? | A small desktop beside the list shows the question for the sentence you are at |
+| 5 | It still misreads half of our test sentences | How often is it wrong? | Ten results come in one by one |
+| 6 | No signer has tested SignOS | Can I trust it? | Nothing, on purpose |
+| 7 | Where your camera picture goes | Is it private? | Lines grow. A longer line means more stops. |
+| 8 | Demo video | Can I watch it? | A slot, with a plain note until the video exists |
+| 9 | Install it | How do I get past the Windows warning? | A practice copy of the warning |
+| 10 | One last question | What next? | The bar asks "Download SignOS?" in the evening |
+
+## Look
+
+- Every color, font size, corner, shadow and curve is in `src/styles/tokens.css`. A test fails if a color shows up anywhere else.
+- Near-white surfaces, near-black text, one blue for the main action. Orange is only for the line that follows the hand.
+- Buttons have 11 px corners, the card 18 px. No pills, no gloss.
+- Hanken Grotesk, bundled (OFL). In a side by side test it sat closest to Segoe UI Variable, the font in the app.
+- Left out: the plum Jelly look, pink, green, 3D hands, poster headlines, sound waves.
 
 ## Motion
 
-- Things arrive with a spring: past the mark, then back. Things leave with a plain ease.
-- Edges between sections are soft and slosh with the speed of the scroll.
-- Only one section is pinned (4). The scroll wheel is never taken over.
-- One switch in the header stops all motion. It starts off for people whose system asks for less motion. Off means: balls lie still, the hand holds its pose, the story becomes a plain list.
-- Nothing is told by motion or sound alone.
-
-## Color
-
-Taken from the app's `base.css`: plum ground `#703355` to `#96506e`, cream text `#fff6ea`, words in soft yellow `#ffe6ab`, jelly in yellow, pink and cream, plum ink `#4f1a38` on every jelly. The light ground is the app's own light theme (peach). Orange is the yellow and pink jelly grown to full width. No white pages, no teal, no blue.
-
-## Type
-
-- DynaPuff for the few big lines. Its width and weight axes are what lets letters squash.
-- Atkinson Hyperlegible Next for everything that is read. Body text is at least 18 px.
-- Text is set to the left. Nothing important is only in a picture.
+- Only one section is pinned. The scroll wheel is never taken over.
+- Things that come in overshoot a little. Things that leave are faster and plain.
+- The orange line is a real fingertip path from the app's hand tracker, read from the synthetic clips (`src/data/traces.json`).
+- The switch in the header stops all motion. It starts off for people whose system asks for less. The story is then a plain list with a still desktop per step. Low windows, 200% zoom and browsers without scripts get plain sections too.
+- Nothing is told by motion alone, and nothing by sound.
 
 ## How it is built
 
-- React with Astryx components on a custom SignOS theme. Plain CSS for the jelly.
-- One WebGL2 canvas for the whole page, written by hand, with no 3D library. The hand is ray marched inside its own small rectangle. If WebGL is missing, a drawn hand takes its place and everything still works.
-- The page is rendered to HTML at build time, so the text is there before any script runs.
-- The simulation runs the app's real rule code from `src/engine`. Hand tracking and its model load only after the camera button is pressed.
-- Self-hosted everything, so a strict content policy works.
+- React and Astryx (Button, Heading, Text, Link, TextInput, Switch) on a SignOS theme that is built to plain CSS. The bar and the desktop are plain HTML and CSS, because they copy the app and Windows, not a design system.
+- The page is turned into HTML at build time, so the text is there before any script.
+- The simulation runs the app's own rule code from `../src/engine`. It cannot drift from the app.
+- The hand tracker (22 MB) loads only after the camera button.
+- Everything comes from our own host, under a strict content policy (`public/_headers`).

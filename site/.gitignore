@@ -8,3 +8,4 @@ public/media/
 test-results/
 playwright-report/
 shots/
+tests/e2e/fake-camera.y4m

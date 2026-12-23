@@ -133,7 +133,7 @@ export function Mistakes() {
             <Text as="p">
               The clip signed “Open the calculator”. SignOS read “Open the notepad”. It showed “Open Notepad?” before it did anything, and that is the moment to say no.
             </Text>
-            <Text as="p">The other four wrong readings were not commands, so nothing ran.</Text>
+            <Text as="p">The other four wrong readings ran nothing.</Text>
           </div>
           <div className="misread-bar" aria-hidden="true">
             <Bar picture clip={null} view={{ kind: 'question', said: 'open the notepad', question: 'Open Notepad?', note: 'Runs in 5 seconds.', yes: 'Yes, open it' }} />
@@ -178,7 +178,7 @@ export function Privacy() {
     <section id="privacy" className="wrap privacy" aria-labelledby="privacy-title">
       <div className="intro">
         <Heading level={2} id="privacy-title">
-          Where your video goes
+          Where your camera picture goes
         </Heading>
         <Text as="p" type="large" color="secondary">
           Sign-Speak reads the signs, so it gets the live picture while SignOS listens. SignOS never sends screenshots, file lists or window lists.

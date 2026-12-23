@@ -148,7 +148,7 @@ export function Try({ asked, section }: { asked: Asked | null; section: RefObjec
                 ? 'The hand tracker did not load. Reload the page to try again.'
                 : camera.state === 'on'
                   ? 'Hold a thumb up for Yes, or down for No, for one second. This page finds your hand. It does not read signs.'
-                  : 'Turns your camera on and loads a 22 MB hand tracker. The picture stays in this browser. It finds your hand and does not read signs.'}
+                  : 'Turns your camera on and loads a 22\u00a0MB hand tracker. The picture stays in this browser. It finds your hand and does not read signs.'}
           </Text>
         </div>
       </div>

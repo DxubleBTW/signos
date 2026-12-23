@@ -16,7 +16,7 @@ const WORDS = ['close', 'notepad']
 const STEPS = [
   ['Sign to your webcam', 'The bar waits at the bottom of the screen. Your own window stays where it was. The orange line follows your hand, so you can see that SignOS sees you.'],
   ['Your words show up while you sign', 'Put your hands down and the sentence is done. The final words came 1.5 seconds later. That is the median of 6 synthetic clips on a home connection.'],
-  ['It asks before it closes anything', 'The bar grows into a card with one question. An avatar signs the question too, about 0.6 seconds after it shows.'],
+  ['It asks before it closes anything', 'The bar grows into a card with one question. An avatar starts to sign the question about 0.6 seconds later. That is a median too.'],
   ['Hold a thumb up for one second', 'You can also sign yes or no, press the button, or use the keyboard. A thumb down means no, and then nothing runs.'],
   ['The window closes', 'The bar tells you what it did and gets out of the way.']
 ] as const
@@ -39,7 +39,7 @@ function momentOf(step: number, part: number): Moment {
   if (step === 1) return listening(0)
   if (step === 2) return listening(part < 0.3 ? 1 : 2)
   if (step === 3) return asking(0)
-  if (step === 4) return asking(Math.min(1, Math.max(0, (part - 0.15) / 0.6)))
+  if (step === 4) return asking(Math.min(1, Math.max(0, (part - 0.1) / 0.45)))
   return CLOSED
 }
 const LOOP: [number, Moment][] = [
@@ -129,9 +129,10 @@ export function Story({ onTry }: { onTry: () => void }) {
   }
 
   return (
-    <section className="story" aria-labelledby="top" data-step={step}>
+    <section className="story" aria-labelledby="top" data-step={step} data-wide={(step === 4 && part > 0.6) || undefined}>
       <div ref={track} className="story-track">
-        <div className="hero-text">
+        {/* The headline is see-through during the story. Tabbing back to its buttons brings the first screen back. */}
+        <div className="hero-text" onFocus={() => step > 0 && scrollTo({ top: 0 })}>
           <Heading level={1} id="top">
             Use your computer in your own language
           </Heading>

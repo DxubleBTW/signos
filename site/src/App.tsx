@@ -31,7 +31,7 @@ export function App() {
         Skip to the page
       </a>
       <header className="header">
-        <a className="logo" href="#top">
+        <a className="logo" href="#top" translate="no">
           <span className="logo-tile">
             <Icon name="hand-waving" size={20} />
           </span>

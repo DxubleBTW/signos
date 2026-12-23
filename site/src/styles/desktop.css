@@ -316,7 +316,7 @@ button.window-x:hover {
   font-size: 1.25rem;
   font-weight: var(--weight-strong);
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .bar[data-kind='idle'] .slim-words,
 .bar[data-kind='result'] .slim-words {
@@ -487,6 +487,9 @@ button.window-x:hover {
   }
   .slim-words {
     font-size: 1.0625rem;
+  }
+  .wait {
+    font-size: var(--size-small);
   }
   .slim .clip {
     width: 72px;
