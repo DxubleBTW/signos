@@ -16,7 +16,8 @@
       "@shared/*": ["../src/shared/*"],
       "@engine/*": ["../src/engine/*"],
       "@realtime/*": ["../src/realtime/*"],
-      "zod": ["./node_modules/zod"]
+      "zod": ["./node_modules/zod"],
+      "@mediapipe/tasks-vision": ["./node_modules/@mediapipe/tasks-vision"]
     }
   },
   "include": ["src", "tests", "*.config.ts"]

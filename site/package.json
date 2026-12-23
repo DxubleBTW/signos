@@ -7,7 +7,18 @@
   "engines": {
     "node": ">=22"
   },
-  "scripts": {},
+  "scripts": {
+    "dev": "node scripts/hands.mjs && vite",
+    "build": "node scripts/hands.mjs && tsc && vite build && vite build --ssr src/entry-server.tsx --outDir dist-server && node scripts/prerender.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "vitest run && playwright test",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "theme": "astryx theme build src/theme/signosTheme.ts",
+    "media": "node scripts/media.mjs",
+    "track": "node scripts/track.mjs"
+  },
   "dependencies": {
     "@astryxdesign/core": "^0.7.33",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",

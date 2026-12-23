@@ -1,0 +1,88 @@
+/*
+ * The whole look of the site, in one file. Change the values here and nothing else.
+ * No other file may hold a color, corner, font or shadow. tests/unit/look.test.ts checks that.
+ *
+ * THESE VALUES ARE PLACEHOLDERS: plain ink on paper, until the look is chosen.
+ */
+@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+
+:root {
+  /* Fonts. A new display font needs its own @import above. */
+  --font-display: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-text: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
+  --weight-display: 750;
+  --weight-strong: 700;
+  --size-hero: clamp(3rem, 0.9rem + 8.6vw, 9rem);
+  --size-title: clamp(2.25rem, 1.3rem + 3.9vw, 5.25rem);
+  --size-heading: clamp(1.375rem, 1.15rem + 0.9vw, 2rem);
+  --size-lead: clamp(1.25rem, 1.05rem + 0.75vw, 1.625rem);
+  --size-text: 1.125rem;
+  --size-small: 1rem;
+
+  /* Corners */
+  --corner-control: 6px;
+  --corner-box: 10px;
+  --corner-window: 10px;
+  --corner-track: 6px;
+
+  /* Lines and shadows */
+  --line-width: 2px;
+  --shadow-box: none;
+  --shadow-window: 0 10px 28px rgb(28 27 26 / 0.18);
+  --shadow-control: none;
+
+  /* Motion */
+  --ease-in: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --ease-out: cubic-bezier(0.4, 0, 1, 1);
+  --time-in: 380ms;
+  --time-press: 120ms;
+
+  /* The hand */
+  --hand-skin: #fbfaf7;
+  --hand-edge: #1c1b1a;
+}
+
+/* Three grounds. Each section sets one with data-ground, and everything in it takes these names. */
+:root,
+[data-ground='paper'] {
+  color-scheme: light;
+  --ground: #f3f1ec;
+  --panel: #fbfaf7;
+  --ink: #1c1b1a;
+  --ink-soft: #55514b;
+  --line: #857f76;
+  --mark: #1c1b1a;
+  --on-mark: #fbfaf7;
+  --mark-hover: #3a3734;
+  --focus: #1c1b1a;
+  --good: #1c1b1a;
+  --stop: #7d2a1c;
+}
+[data-ground='shade'] {
+  color-scheme: light;
+  --ground: #dedad2;
+  --panel: #f3f1ec;
+  --ink: #1c1b1a;
+  --ink-soft: #4a4640;
+  --line: #746e65;
+  --mark: #1c1b1a;
+  --on-mark: #fbfaf7;
+  --mark-hover: #3a3734;
+  --focus: #1c1b1a;
+  --good: #1c1b1a;
+  --stop: #7d2a1c;
+}
+[data-ground='ink'] {
+  color-scheme: dark;
+  --ground: #1c1b1a;
+  --panel: #2a2826;
+  --ink: #f7f5f0;
+  --ink-soft: #cbc6bd;
+  --line: #8f8980;
+  --mark: #f7f5f0;
+  --on-mark: #1c1b1a;
+  --mark-hover: #dedad2;
+  --focus: #f7f5f0;
+  --good: #f7f5f0;
+  --stop: #ffb9aa;
+}

@@ -13,7 +13,8 @@ export default defineConfig({
       '@shared': resolve(app, 'shared'),
       '@engine': resolve(app, 'engine'),
       '@realtime': resolve(app, 'realtime'),
-      zod: resolve(import.meta.dirname, 'node_modules/zod')
+      zod: resolve(import.meta.dirname, 'node_modules/zod'),
+      '@mediapipe/tasks-vision': resolve(import.meta.dirname, 'node_modules/@mediapipe/tasks-vision')
     }
   },
   /** False when the git-ignored test clips were not copied. The page then shows the drawn hands alone. */
