@@ -19,8 +19,7 @@ const PARTS = {
   'React DOM': 'react-dom',
   Scheduler: 'scheduler',
   Zod: 'zod',
-  'Atkinson Hyperlegible Next (Braille Institute of America)': '@fontsource-variable/atkinson-hyperlegible-next',
-  'DynaPuff (The DynaPuff Project Authors)': '@fontsource-variable/dynapuff'
+  'Phosphor Icons (Phosphor Icons)': '@phosphor-icons/core'
 }
 const notices = Object.entries(PARTS).map(([title, name]) => {
   const dir = join(root, 'node_modules', name)

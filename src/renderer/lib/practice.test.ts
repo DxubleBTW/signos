@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Point } from '@realtime/motion'
 import { createPractice } from './practice'
-import { bend, OPEN, UP, type Hand } from './hand'
+import { bend, OPEN, UP, type Hand } from './hand.fixture'
 
 /** Puts a hand in a 4:3 picture, about a third of its height. */
 const at = (hand: Hand, x: number, y: number): Point[] => hand.map((p) => ({ x: x + (p.x * 0.12) / (4 / 3), y: y + p.y * 0.12 }))

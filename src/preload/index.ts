@@ -41,6 +41,7 @@ const api: SignosApi = {
   openCameraSettings: call('openCameraSettings'),
   openPanel: call('openPanel'),
   closePanel: call('closePanel'),
+  setCardHeight: call('setCardHeight'),
   hideOverlay: call('hideOverlay')
 }
 contextBridge.exposeInMainWorld('signos', api)

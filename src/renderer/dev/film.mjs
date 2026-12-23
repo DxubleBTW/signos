@@ -8,13 +8,15 @@ import { app, BrowserWindow } from 'electron'
 
 const out = resolve(process.argv[2] ?? 'out/film')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+// Several runs at once must not share a cache folder.
+app.setPath('userData', resolve('out/electron', String(process.pid)))
 app.disableHardwareAcceleration()
 app.on('window-all-closed', () => {})
 
 app.whenReady().then(async () => {
   mkdirSync(out, { recursive: true })
   const open = async (query) => {
-    const win = new BrowserWindow({ width: 400, height: 700, show: false, useContentSize: true, webPreferences: { offscreen: true } })
+    const win = new BrowserWindow({ width: 620, height: 720, show: false, useContentSize: true, webPreferences: { offscreen: true } })
     win.webContents.setFrameRate(60)
     win.webContents.on('console-message', (e) => e.level === 'error' && console.log('error', e.message))
     await win.loadURL(`http://localhost:5199/dev/frame.html?${query}`)
@@ -38,12 +40,7 @@ app.whenReady().then(async () => {
 
   let p = await open('view=overlay&fixture=idle&live=1')
   await wait(2500)
-  for (let x = 60; x < 260; x += 12) {
-    p.move(x, 120)
-    await wait(16)
-  }
-  await p.strip('a-mouse', 2, 80)
-  p.move(110, 570)
+  p.move(415, 652)
   await p.strip('b-hover', 2, 90)
   await p.press('Start listening')
   await p.strip('c-start', 4, 90)

@@ -275,7 +275,7 @@ export function createMock(opts: MockOptions = {}): SignosApi {
       if (!words) return { ok: false, message: 'That clip is missing.' }
       set({ source: 'clip', synthetic: true, listening: true })
       sign(words)
-      return ok('Playing the sample clip. Look at the SignOS window.')
+      return ok('Playing the sample clip. Look at the bar at the bottom of your screen.')
     },
     async useCamera() {
       set({ source: 'camera', synthetic: false })
@@ -287,6 +287,7 @@ export function createMock(opts: MockOptions = {}): SignosApi {
       opts.onOpenPanel?.(page)
       console.info('[mock] openPanel', page)
     },
+    async setCardHeight() {},
     async closePanel() {
       console.info('[mock] closePanel')
     },

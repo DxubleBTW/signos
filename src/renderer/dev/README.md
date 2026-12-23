@@ -24,9 +24,10 @@ npx electron src/renderer/dev/shoot.mjs out/screens
 npx electron src/renderer/dev/shoot.mjs out/screens confirm   # only names that contain "confirm"
 ```
 
-This writes PNGs for every fixture, plus dark, largest text, 360 x 480, 200% zoom and forced colors versions of a few.
+This writes PNGs for every fixture, plus dark, large picture, largest text, 200% zoom and forced colors versions of a few.
 
-Two more scripts use the same server:
+Three more scripts use the same server:
 
 - `npx electron src/renderer/dev/act.mjs` moves the mouse, holds up a thumb and records keys, with a picture after each step.
-- `AXE=path/to/axe.min.js npx electron src/renderer/dev/axe.mjs` checks every screen with axe-core.
+- `npx electron src/renderer/dev/film.mjs` takes a row of pictures during each animation.
+- `npx electron src/renderer/dev/axe.mjs light` checks every screen with axe-core, in the themes you name.

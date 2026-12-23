@@ -1,26 +1,43 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Icon } from '../common/Icon'
 import { suggest } from '../lib/suggest'
 
-export function TypeCommand() {
+/** Takes the place of the words in the bar. Esc puts them back. */
+export function TypeCommand({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const field = useRef<HTMLInputElement>(null)
   const id = useId()
+  useEffect(() => field.current?.focus(), [])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const clean = text.replace(/\s+/g, ' ').trim()
     if (clean === '') return setProblem('Type a command first.')
-    setProblem(null)
-    setText('')
+    onClose()
     void window.signos.submitText(clean)
   }
 
   return (
-    <form className="type-command" onSubmit={submit}>
-      <label htmlFor={`${id}-typed`}>Type a command instead</label>
+    <form
+      className="type-command"
+      onSubmit={submit}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <label htmlFor={`${id}-typed`}>Type a command</label>
       <div className="type-row">
-        <input id={`${id}-typed`} type="text" value={text} maxLength={500} autoComplete="off" aria-describedby={problem ? `${id}-problem` : undefined} aria-invalid={problem ? true : undefined} onChange={(e) => setText(e.target.value)} />
-        <button type="submit">Submit</button>
+        <input ref={field} id={`${id}-typed`} type="text" value={text} maxLength={500} autoComplete="off" placeholder="open Notepad" aria-describedby={problem ? `${id}-problem` : undefined} aria-invalid={problem ? true : undefined} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="primary">
+          Submit
+        </button>
+        <button type="button" className="square" title="Close" onClick={onClose}>
+          <Icon name="close" />
+          <span className="sr-only">Close</span>
+        </button>
       </div>
       {problem && (
         <p id={`${id}-problem`} className="error">
@@ -33,45 +50,54 @@ export function TypeCommand() {
 
 const TRY = ['Open Notepad', 'Search for the weather in Boston', 'Turn the volume down']
 
-/** Ways to see SignOS work before signing to it. */
-export function TryOne({ canPlayClips }: { canPlayClips: boolean }) {
-  const [clips, setClips] = useState<{ id: string; title: string }[]>([])
-  const [showClips, setShowClips] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+function Commands({ list, icon, onPick }: { list: { id: string; title: string }[]; icon: 'hand' | 'play'; onPick: (id: string) => void }) {
+  return (
+    <ul className="commands">
+      {list.map((c) => (
+        <li key={c.id}>
+          <button type="button" className="command" onClick={() => onPick(c.id)}>
+            <Icon name={icon} />
+            {c.title}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+const lines = (list: readonly string[]) => list.map((s) => ({ id: s, title: s }))
 
-  const show = async () => {
-    // The first ones are the ones that read well.
-    setClips((await window.signos.listSampleClips()).slice(0, 4))
-    setShowClips(true)
-  }
+/** Ways to see SignOS work before signing to it. */
+export function TryOne({ canPlayClips, onPick }: { canPlayClips: boolean; onPick: () => void }) {
+  const [clips, setClips] = useState<{ id: string; title: string }[] | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const heading = useId()
+
+  // The first ones are the ones that read well.
+  const show = async () => setClips((await window.signos.listSampleClips()).slice(0, 4))
   const play = async (id: string) => {
     const result = await window.signos.playSampleClip(id)
-    setProblem(result.ok ? null : result.message)
+    if (result.ok) onPick()
+    else setProblem(result.message)
   }
 
   return (
-    <section className="try" aria-label="Try it without signing">
-      <h3>{showClips ? 'Pick a clip. A generated avatar signs it to SignOS.' : 'Try one without signing'}</h3>
-      <ul className="commands">
-        {showClips
-          ? clips.map((c) => (
-              <li key={c.id}>
-                <button type="button" className="command" onClick={() => void play(c.id)}>
-                  {c.title}
-                </button>
-              </li>
-            ))
-          : TRY.map((s) => (
-              <li key={s}>
-                <button type="button" className="command" onClick={() => void window.signos.submitText(s)}>
-                  {s}
-                </button>
-              </li>
-            ))}
-      </ul>
+    <section className="try" aria-labelledby={heading}>
+      <h2 id={heading}>{clips ? 'Pick a clip. A generated avatar signs it to SignOS.' : 'Try one without signing'}</h2>
+      {clips ? (
+        <Commands icon="play" list={clips} onPick={(id) => void play(id)} />
+      ) : (
+        <Commands
+          icon="hand"
+          list={lines(TRY)}
+          onPick={(text) => {
+            onPick()
+            void window.signos.submitText(text)
+          }}
+        />
+      )}
       {canPlayClips && (
-        <button type="button" className="link" onClick={() => (showClips ? setShowClips(false) : void show())}>
-          {showClips ? 'Back to commands' : 'Play a signed test clip'}
+        <button type="button" className="link" onClick={() => (clips ? setClips(null) : void show())}>
+          {clips ? 'Back to commands' : 'Play a signed test clip'}
         </button>
       )}
       <div role="status">{problem && <p className="error">{problem}</p>}</div>
@@ -82,6 +108,7 @@ export function TryOne({ canPlayClips }: { canPlayClips: boolean }) {
 /** Sentences close to the one SignOS could not use. */
 export function DidYouMean({ text, phrases, past }: { text: string; phrases: string[]; past: string[] }) {
   const [apps, setApps] = useState<string[] | null>(null)
+  const heading = useId()
   useEffect(() => {
     let alive = true
     void window.signos.listApps().then((list) => alive && setApps(list))
@@ -89,20 +116,11 @@ export function DidYouMean({ text, phrases, past }: { text: string; phrases: str
   }, [])
   if (!apps) return null
   const close = suggest(text, { apps, phrases, past })
-  const list = close.length ? close : TRY
 
   return (
-    <section className="try" aria-label="Other sentences">
-      <h3>{close.length ? 'Did you mean' : 'SignOS understands sentences like these'}</h3>
-      <ul className="commands">
-        {list.map((s) => (
-          <li key={s}>
-            <button type="button" className="command" onClick={() => void window.signos.editTranscript(s)}>
-              {s}
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section className="try" aria-labelledby={heading}>
+      <h3 id={heading}>{close.length ? 'Did you mean' : 'SignOS understands sentences like these'}</h3>
+      <Commands icon="hand" list={lines(close.length ? close : TRY)} onPick={(s) => void window.signos.editTranscript(s)} />
     </section>
   )
 }

@@ -44,46 +44,49 @@ function deepen(color: string, on: string, least: number): string {
   return '#000000'
 }
 
+const deepenIfNeeded = (color: string, on: readonly string[], least: number) => (on.every((o) => contrast(color, o) >= least) ? color : on.reduce((c, o) => (contrast(c, o) >= least ? c : deepen(c, o, least)), color))
+
 export function lookVars(look: Look) {
   const dark = light(look.back) < 0.2
-  const [far, near] = dark ? ['#ffffff', '#000000'] : ['#000000', '#ffffff']
-  const top = look.back
-  const low = mix(look.back, look.second, look.id === 'jelly' ? 0.26 : dark ? 0.12 : 0.2)
-  // Slabs and wells move the ground a little toward black, or toward white in light themes.
-  const on = [top, low].flatMap((g) => [g, mix(g, near, 0.2), mix(g, near, 0.5)])
+  const far = dark ? '#ffffff' : '#000000'
+  // Cards have the theme's own background. The window behind them is a little darker.
+  const card = look.back
+  const bg = dark ? mix(card, '#000000', 0.22) : mix(card, '#1c2b4a', 0.045)
+  const raised = mix(card, look.text, dark ? 0.1 : 0.07)
+  const raisedHover = mix(card, look.text, dark ? 0.17 : 0.13)
+  const on = [bg, card, raised, raisedHover]
   const fg = readable(look.text, far, on, 5.2)
-  const ink = dark ? mix(look.back, '#000000', 0.45) : mix(fg, '#000000', 0.5)
-  const fade = (color: string): [string, string] => {
-    const low = readable(color, '#ffffff', [ink], 5.5)
-    return [mix(low, '#ffffff', 0.55), low]
-  }
-  const [sun, berry] = [fade(look.main), fade(look.second)]
-  const milk = [mix(look.main, '#ffffff', 0.97), mix(look.main, '#ffffff', 0.8)]
-  const strong = deepen(look.second, low, 3.4)
-  const hand = dark ? [milk[0]!, mix(look.main, '#ffffff', 0.62)] : [mix(strong, '#ffffff', 0.18), strong]
+
+  // The main button keeps its hue. The word on it is white where that can be read, or else near black.
+  const shown = dark ? readable(look.main, '#ffffff', [bg, card], 3.1) : deepenIfNeeded(look.main, [bg, card], 3.1)
+  const ink = mix(dark ? card : fg, '#000000', 0.88)
+  const onMain = contrast('#ffffff', shown) >= 4.5 ? '#ffffff' : ink
+  const main = readable(shown, onMain === ink ? '#ffffff' : '#000000', [onMain], 4.6)
+  // The fill moves away from the word's color. A button that is already almost white goes the other way.
+  const away = onMain === ink ? '#ffffff' : '#000000'
+  const steps = [0.2, 0.3, 0.4, 0.5, 0.6]
+  const fill = [...steps.map((t) => mix(main, away, t)), ...steps.map((t) => mix(main, onMain, t))].find((c) => contrast(c, main) >= 1.5 && contrast(c, onMain) >= 4.6) ?? away
+
   return {
     '--dark': dark ? '1' : '0',
-    '--ground-top': top,
-    '--ground-low': low,
-    '--bg': mix(top, low, 0.5),
+    '--bg': bg,
+    '--card': card,
+    '--raised': raised,
+    '--raised-hover': raisedHover,
     '--fg': fg,
-    '--gray': readable(mix(fg, low, 0.35), fg, on, 4.6),
-    '--words': dark ? readable(look.main, fg, on, 4.6) : deepen(look.second, low, 5),
-    '--danger': readable(dark ? '#ff8a80' : '#b00020', fg, on, 4.6),
-    '--line': readable(mix(fg, low, 0.6), fg, on, 3.1),
-    '--well': dark ? 'rgb(0 0 0 / 0.26)' : 'rgb(255 255 255 / 0.6)',
-    '--slab': dark ? 'rgb(0 0 0 / 0.16)' : 'rgb(255 255 255 / 0.45)',
-    '--lift': dark ? 'rgb(0 0 0 / 0.42)' : `${mix(fg, look.second, 0.4)}55`,
-    '--ink': ink,
-    '--sun-top': sun[0],
-    '--sun-low': sun[1],
-    '--berry-top': berry[0],
-    '--berry-low': berry[1],
-    '--milk-top': milk[0]!,
-    '--milk-low': milk[1]!,
-    '--hand-top': hand[0]!,
-    '--hand-low': hand[1]!,
-    '--pointer': dark ? deepen(look.second, hand[1]!, 3.4) : '#ffffff'
+    '--gray': readable(mix(fg, card, 0.35), fg, on, 4.6),
+    '--words': readable(look.main, far, on, 4.6),
+    '--danger': readable(dark ? '#ff8a80' : '#b00020', far, on, 4.6),
+    /** Around fields. --hair is for lines that only tidy up. */
+    '--line': readable(mix(fg, card, 0.6), fg, [bg, card], 3.1),
+    '--hair': mix(card, fg, dark ? 0.2 : 0.12),
+    '--main': main,
+    '--main-hover': mix(main, away, 0.12),
+    '--main-fill': fill,
+    '--on-main': onMain,
+    '--no-fill': [0.26, 0.22, 0.18, 0.14, 0.1].map((t) => mix(card, fg, t)).find((c) => contrast(fg, c) >= 4.6) ?? card,
+    /** The line that follows the hands. */
+    '--trace': dark ? readable(look.second, '#ffffff', [bg, card], 3.1) : deepenIfNeeded(look.second, [bg, card], 3.1)
   }
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PanelPage, Result } from '@shared/api'
 import type { Settings } from '@shared/settings'
 import { useAppState, useAppearance, useSettings } from '../common/hooks'
-import { useInk } from '../common/ink'
+import { Icon, type IconName } from '../common/Icon'
 import { HistoryPage } from './HistoryPage'
 import { OnboardingPage } from './OnboardingPage'
 import { SettingsPage } from './SettingsPage'
@@ -10,11 +10,11 @@ import { ShortcutsPage } from './ShortcutsPage'
 
 export type SaveFn = (patch: Partial<Settings>) => Promise<Result>
 
-const PAGES: { id: PanelPage; label: string }[] = [
-  { id: 'settings', label: 'Settings' },
-  { id: 'shortcuts', label: 'Shortcuts' },
-  { id: 'history', label: 'History' },
-  { id: 'onboarding', label: 'Getting started' }
+const PAGES: { id: PanelPage; label: string; icon: IconName }[] = [
+  { id: 'settings', icon: 'settings', label: 'Settings' },
+  { id: 'shortcuts', icon: 'shortcut', label: 'Shortcuts' },
+  { id: 'history', icon: 'history', label: 'History' },
+  { id: 'onboarding', icon: 'start', label: 'Getting started' }
 ]
 
 export function pageFromHash(hash: string): PanelPage {
@@ -41,7 +41,6 @@ export function PanelApp() {
   const firstRender = useRef(true)
   const [saveNote, setSaveNote] = useState<Result | null>(null)
   useAppearance(settings)
-  useInk()
 
   const label = PAGES.find((p) => p.id === page)?.label ?? 'Settings'
 
@@ -71,6 +70,7 @@ export function PanelApp() {
             {PAGES.map((p) => (
               <li key={p.id}>
                 <a href={`#/${p.id}`} aria-current={p.id === page ? 'page' : undefined}>
+                  <Icon name={p.icon} />
                   {p.label}
                 </a>
               </li>

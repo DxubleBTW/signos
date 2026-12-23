@@ -290,7 +290,7 @@ export function ShortcutsPage({ settings, save }: { settings: Settings; save: Sa
 
   const tryOut = async (s: Shortcut) => {
     await window.signos.submitText(s.phrase)
-    setNote(`SignOS is reading "${s.phrase}". Look at the SignOS window.`)
+    setNote(`SignOS is reading "${s.phrase}". Look at the bar at the bottom of your screen.`)
   }
 
   const remove = async (s: Shortcut) => {

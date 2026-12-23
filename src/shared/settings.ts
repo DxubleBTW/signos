@@ -29,9 +29,9 @@ export const SettingsSchema = z.object({
   searchEngine: z.enum(['google', 'bing', 'duckduckgo']).default('google'),
   textSize: z.enum(['normal', 'large', 'largest']).default('normal'),
   /** The color theme. */
-  theme: z.enum(LOOK_IDS).default('jelly'),
-  /** The small window, for when SignOS should stay out of the way. */
-  compact: z.boolean().default(false),
+  theme: z.enum(LOOK_IDS).default('light'),
+  /** A large camera picture above the bar, to check that the hands stay in it. */
+  bigPicture: z.boolean().default(false),
   startWithWindows: z.boolean().default(false),
   onboardingDone: z.boolean().default(false),
   shortcuts: z.array(ShortcutSchema).max(50).default([])

@@ -11,8 +11,8 @@ type Size = 'normal' | 'large' | 'largest'
 
 const SIZES = {
   overlay: [
-    { label: '400 x 700', w: 400, h: 700 },
-    { label: '300 x 400 (small)', w: 300, h: 400 }
+    { label: '620 x 720', w: 620, h: 720 },
+    { label: '500 x 480 (small screen)', w: 500, h: 480 }
   ],
   panel: [
     { label: '900 x 680', w: 900, h: 680 },
@@ -27,7 +27,7 @@ function frameUrl(view: 'overlay' | 'panel', fixture: string, theme: Theme, size
 }
 
 function Gallery() {
-  const [theme, setTheme] = useState<Theme>('jelly')
+  const [theme, setTheme] = useState<Theme>('light')
   const [size, setSize] = useState<Size>('normal')
   const [overlaySize, setOverlaySize] = useState(0)
   const [panelSize, setPanelSize] = useState(0)

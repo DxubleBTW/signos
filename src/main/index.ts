@@ -10,10 +10,10 @@ import { MediaEventSchema, OfferId } from './checks'
 import { createController, type TargetWindow } from './controller'
 import { createExecutor } from './executor'
 import { clipProblem, serveClip, servePage } from './pages'
+import { cardShape, overlayBounds, pullBack } from './place'
 import { createServerClient } from './serverClient'
 import { ServerError } from './serverError'
 import { createStore } from './store'
-import type { Settings } from '@shared/settings'
 import { createDesktop } from './windows'
 import { isOpen, windowInUse } from './windows/user32'
 
@@ -24,12 +24,6 @@ const PAGES = join(here, '..', 'renderer')
 const RESOURCES = app.isPackaged ? process.resourcesPath : join(here, '..', '..', 'resources')
 const CLIPS = join(RESOURCES, 'clips')
 const ORIGIN = 'signos://app'
-/** Larger text gets a larger window, as far as the screen allows. */
-const overlaySize = ({ compact, textSize }: Settings, room: number) => {
-  const k = { normal: 1, large: 1.15, largest: 1.3 }[textSize]
-  const [width, height] = compact ? [300, 400] : [400, 700]
-  return { width: Math.round(width * k), height: Math.min(Math.round(height * k), room - 32) }
-}
 const CODE = z.string().trim().min(8).max(100)
 
 protocol.registerSchemesAsPrivileged([
@@ -111,17 +105,13 @@ function main(): void {
   const webPreferences = { preload: join(here, '..', 'preload', 'index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, devTools: !app.isPackaged }
 
   function createOverlay(): void {
-    const { workArea } = screen.getPrimaryDisplay()
-    const { width, height } = overlaySize(store.settings(), workArea.height)
     overlay = new BrowserWindow({
       title: 'SignOS',
-      width,
-      height,
-      x: workArea.x + workArea.width - width - 16,
-      y: workArea.y + workArea.height - height - 16,
-      minWidth: 280,
-      minHeight: 300,
+      ...overlayBounds(store.settings().textSize, screen.getPrimaryDisplay().workArea),
       frame: false,
+      transparent: true,
+      hasShadow: false,
+      resizable: false,
       alwaysOnTop: true,
       skipTaskbar: true,
       maximizable: false,
@@ -137,21 +127,25 @@ function main(): void {
       e.preventDefault()
       hideOverlay()
     })
+    // A bar at the edge of the screen would cut off the next question.
+    overlay.on('moved', () => overlay.setBounds(pullBack(overlay.getBounds(), workArea())))
     overlay.webContents.on('render-process-gone', () => {
       controller.stopListening()
       void overlay.loadURL(`${ORIGIN}/overlay.html`)
     })
     overlay.once('ready-to-show', () => overlay.showInactive())
+    shapeOverlay()
     void overlay.loadURL(`${ORIGIN}/overlay.html`)
   }
-  /** Keeps the corner that is nearest to the screen's bottom right in place. */
-  function resizeOverlay(settings: Settings): void {
-    const old = overlay.getBounds()
-    const { workArea } = screen.getDisplayMatching(old)
-    const { width, height } = overlaySize(settings, workArea.height)
-    const x = Math.max(workArea.x, Math.min(old.x + old.width, workArea.x + workArea.width) - width)
-    const y = Math.max(workArea.y, Math.min(old.y + old.height, workArea.y + workArea.height) - height)
-    overlay.setBounds({ x, y, width, height })
+  const workArea = () => screen.getDisplayMatching(overlay.getBounds()).workArea
+  let cardHeight = 90
+  function shapeOverlay(): void {
+    overlay.setShape([cardShape(cardHeight, overlay.getBounds())])
+  }
+  /** After a change of text size or screen. */
+  function placeOverlay(): void {
+    overlay.setBounds(overlayBounds(store.settings().textSize, workArea(), overlay.getBounds()))
+    shapeOverlay()
   }
   function showOverlay(): void {
     if (overlay.isMinimized()) overlay.restore()
@@ -248,7 +242,7 @@ function main(): void {
     if (typeof wanted === 'string' && wanted !== before.hotkey) controller.hotkeyTaken(false)
     const now = store.settings()
     if (app.isPackaged && now.startWithWindows !== before.startWithWindows) app.setLoginItemSettings({ openAtLogin: now.startWithWindows })
-    if (now.compact !== before.compact || now.textSize !== before.textSize) resizeOverlay(now)
+    if (now.textSize !== before.textSize) placeOverlay()
     send('settings', now)
     return { ok: true, message: 'Saved.' }
   }
@@ -329,6 +323,10 @@ function main(): void {
     openCameraSettings: () => shell.openExternal('ms-settings:privacy-webcam'),
     openPanel: (page) => openPanel(z.enum(['settings', 'shortcuts', 'history', 'onboarding']).parse(page)),
     closePanel: () => panel?.close(),
+    setCardHeight(height) {
+      cardHeight = z.number().min(0).max(10_000).parse(height)
+      shapeOverlay()
+    },
     hideOverlay
   }
 
@@ -360,6 +358,7 @@ function main(): void {
   ses.setPermissionCheckHandler((_, permission, origin, details) => permission === 'media' && origin.replace(/\/$/, '') === ORIGIN && details.mediaType !== 'audio')
 
   createOverlay()
+  for (const change of ['display-metrics-changed', 'display-removed'] as const) screen.on(change as 'display-removed', placeOverlay)
   tray = new Tray(nativeImage.createFromPath(join(RESOURCES, 'tray.png')))
   tray.on('click', () => (overlay.isVisible() ? hideOverlay() : showOverlay()))
   updateTray(false)

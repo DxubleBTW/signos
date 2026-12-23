@@ -1,3 +1,4 @@
+import type { Action, ActionType, KeyCommand } from '@shared/actions'
 import type { AppState, Phase } from '@shared/state'
 import { formatAccelerator } from './hotkey'
 
@@ -26,8 +27,7 @@ export interface DecisionView {
   kind: 'review' | 'confirm'
   title: string
   question: string
-  yesLabel: string
-  noLabel: string
+  yes: string
   warnings: string[]
   /** The whole text, when the question only shows the start of it. */
   details: { label: string; text: string }[]
@@ -82,17 +82,25 @@ const STARTING: Phase[] = ['connecting', 'waiting']
 const WORD_PHASES: Phase[] = ['signing', 'finishing', 'thinking', 'review', 'confirm', 'running', 'done', 'unclear', 'failed']
 const EDITABLE: Phase[] = ['review', 'confirm', 'unclear']
 
-/** "Open Chrome" becomes "open Chrome". Leaves "TV" alone. */
-export function lowerFirst(s: string): string {
-  const isUpper = (c: string) => c !== c.toLowerCase()
-  const a = s.charAt(0)
-  const b = s.charAt(1)
-  if (!isUpper(a) || isUpper(b)) return s
-  return a.toLowerCase() + s.slice(1)
+const VERBS: Record<ActionType, string> = {
+  open_app: 'open it',
+  open_website: 'open it',
+  web_search: 'search',
+  type_text: 'type it',
+  switch_window: 'switch',
+  close_window: 'close it',
+  volume: 'change it',
+  set_volume: 'change it',
+  open_file: 'open it',
+  draft_email: 'write the draft',
+  press_key: 'press it',
+  undo: 'undo it'
 }
+const KEY_VERBS: Partial<Record<KeyCommand, string>> = { copy: 'copy', paste: 'paste', select_all: 'select all', save: 'save' }
 
-export function yesLabel(title: string): string {
-  return `Yes, ${lowerFirst(title)}`
+/** What the Yes button says. The question next to it has the details. */
+export function yesWords(action: Action): string {
+  return `Yes, ${(action.type === 'press_key' && KEY_VERBS[action.key]) || VERBS[action.type]}`
 }
 
 function endWithStop(s: string): string {
@@ -132,8 +140,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
       kind: phase,
       title: action.title,
       question: action.question,
-      yesLabel: yesLabel(action.title),
-      noLabel: 'No, cancel',
+      yes: yesWords(action.action),
       warnings: action.warnings,
       details: action.details,
       note:

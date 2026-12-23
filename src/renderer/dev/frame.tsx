@@ -21,7 +21,7 @@ const size = q.get('size')
 
 const settings = {
   ...fixture.settings,
-  ...(q.get('compact') ? { compact: true } : {}),
+  ...(q.get('big') ? { bigPicture: true } : {}),
   ...(theme ? { theme } : {}),
   ...(size === 'normal' || size === 'large' || size === 'largest' ? { textSize: size } : {})
 }
@@ -53,6 +53,8 @@ async function main() {
       </StrictMode>
     )
   } else {
+    // The real window is clear. This stands in for the desktop behind it.
+    document.documentElement.style.background = 'linear-gradient(160deg, #8fb2d6, #e9c4a0)'
     await import('../overlay/overlay.css')
     const { OverlayApp } = await import('../overlay/Overlay')
     createRoot(root).render(

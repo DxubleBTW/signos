@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { LOOKS, type LookId } from '@shared/looks'
 import { AVATARS, type Settings } from '@shared/settings'
 import { FillButton } from '../common/FillButton'
@@ -65,27 +65,24 @@ function Radios<T extends string>({
   )
 }
 
-const WINDOWS = LOOKS.map((look) => {
-  const v = lookVars(look)
-  const fade = (name: 'sun' | 'berry' | 'milk') => `linear-gradient(${v[`--${name}-top`]}, ${v[`--${name}-low`]})`
-  return { id: look.id, name: look.name, back: `linear-gradient(${v['--ground-top']}, ${v['--ground-low']})`, jelly: [fade('berry'), fade('sun'), fade('milk')] }
-})
+const PICTURES = LOOKS.map((look) => ({ id: look.id, name: look.name, vars: lookVars(look) as CSSProperties }))
 
-/** Pick a color theme from small pictures of it. The whole app changes at once. */
+/** Pick a color theme from small pictures of it: a bar with its Yes button. The whole app changes at once. */
 function Looks({ value, onChange }: { value: LookId; onChange: (id: LookId) => void }) {
   return (
     <fieldset>
       <legend>Colors</legend>
       <div className="looks">
-        {WINDOWS.map((w) => (
-          <label key={w.id} className="look">
-            <input type="radio" name="look" value={w.id} checked={value === w.id} onChange={() => onChange(w.id)} />
-            <span className="look-window" style={{ background: w.back }} aria-hidden="true">
-              {w.jelly.map((background, i) => (
-                <i key={i} style={{ background }} />
-              ))}
+        {PICTURES.map((p) => (
+          <label key={p.id} className="look">
+            <input type="radio" name="look" value={p.id} checked={value === p.id} onChange={() => onChange(p.id)} />
+            <span className="look-window" style={p.vars} aria-hidden="true">
+              <span>
+                <b>Aa</b>
+                <i />
+              </span>
             </span>
-            <span className="look-name">{w.name}</span>
+            <span className="look-name">{p.name}</span>
           </label>
         ))}
       </div>
@@ -120,14 +117,14 @@ function WaitTime({ value, save }: { value: number; save: SaveFn }) {
       </div>
       <FillButton
         kind="yes"
-        label="Yes"
-        name="Yes, show me the wait time"
+        icon="check"
+        label="Yes, show me"
         held={0}
         timer={endsAt === null ? null : { endsAt, seconds }}
         onClick={() => setEndsAt(seconds ? Date.now() + seconds * 1000 : null)}
       />
       <p id={`${id}-hint`} className="hint">
-        Press this Yes to see the wait. Risky actions never run by themselves.
+        Press Yes to see how long that is. Risky actions never run by themselves.
       </p>
     </div>
   )
@@ -243,6 +240,12 @@ export function SettingsPage({ settings, hotkeyTaken, save }: { settings: Settin
               { value: 'large', label: 'Large' },
               { value: 'largest', label: 'Largest' }
             ]}
+          />
+          <Check
+            checked={settings.bigPicture}
+            onChange={(bigPicture) => void save({ bigPicture })}
+            label="Large camera picture"
+            hint="Shows a large picture above the bar, so you can check that your hands stay in it."
           />
           <Looks value={settings.theme} onChange={(theme) => void save({ theme })} />
         </div>

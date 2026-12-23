@@ -4,6 +4,9 @@ import { LOOKS } from '@shared/looks'
 import type { Settings } from '@shared/settings'
 import { lookVars } from '../lib/look'
 
+/** The user asked Windows for less motion. */
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** The latest AppState from the main process. Null until the first answer. */
 export function useAppState(): AppState | null {
   const [state, setState] = useState<AppState | null>(null)

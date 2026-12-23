@@ -6,18 +6,18 @@
 export interface Look {
   id: string
   name: string
-  /** The window. */
+  /** Cards. The window behind them is a little darker. */
   back: string
   text: string
   /** Yes, and the main button. */
   main: string
-  /** Commands to try, and half of the soft shapes. */
+  /** The line that follows the hands. */
   second: string
 }
 
 export const LOOKS = [
-  { id: 'jelly', name: 'Jelly', back: '#703355', text: '#fff6ea', main: '#ffc988', second: '#ffb0bd' },
-  { id: 'peach', name: 'Peach', back: '#fff4e2', text: '#4f1a38', main: '#ffb95e', second: '#ff8fab' },
+  { id: 'light', name: 'SignOS Light', back: '#ffffff', text: '#15171c', main: '#1557e0', second: '#e8590c' },
+  { id: 'dark', name: 'SignOS Dark', back: '#212328', text: '#f4f5f7', main: '#6ea0ff', second: '#ff8a3d' },
   { id: 'github-light', name: 'GitHub Light', back: '#ffffff', text: '#1f2328', main: '#1a7f37', second: '#218bff' },
   { id: 'github-dark', name: 'GitHub Dark', back: '#0d1117', text: '#f0f6fc', main: '#56d364', second: '#79c0ff' },
   { id: 'one-dark', name: 'One Dark', back: '#282c34', text: '#abb2bf', main: '#61afef', second: '#e06c75' },

@@ -23,7 +23,7 @@ export function HistoryPage({ state }: { state: AppState }) {
 
   const again = async (e: HistoryEntry) => {
     await window.signos.submitText(e.sentence)
-    setNote({ ok: true, text: `SignOS is reading "${e.sentence}" again. Look at the SignOS window.` })
+    setNote({ ok: true, text: `SignOS is reading "${e.sentence}" again. Look at the bar at the bottom of your screen.` })
   }
 
   const clear = async () => {
@@ -34,39 +34,9 @@ export function HistoryPage({ state }: { state: AppState }) {
 
   return (
     <div className="stack page-sections">
-      <section className="stack">
-        {entries.length > 0 &&
-          (confirmClear ? (
-            <div className="item-confirm">
-              <p>Clear all history? You cannot get it back.</p>
-              <div className="row">
-                <button type="button" className="danger" onClick={() => void clear()}>
-                  Clear history
-                </button>
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={() => {
-                    setConfirmClear(false)
-                    requestAnimationFrame(() => clearRef.current?.focus())
-                  }}
-                >
-                  Keep it
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="row">
-              <button ref={clearRef} type="button" onClick={() => setConfirmClear(true)}>
-                Clear history
-              </button>
-            </div>
-          ))}
-        <div role="status">{note && <p className={note.ok ? undefined : 'error'}>{note.text}</p>}</div>
-      </section>
-
       <section aria-labelledby="h-list" className="stack">
         <h2 id="h-list">{entries.length === 0 ? 'Nothing here yet' : 'What SignOS did, newest first'}</h2>
+        <div role="status">{note && <p className={note.ok ? undefined : 'error'}>{note.text}</p>}</div>
         {entries.length === 0 ? (
           <p>
             Sign or type a command, and it shows here. <a href="#/onboarding">Try one now</a>
@@ -103,6 +73,37 @@ export function HistoryPage({ state }: { state: AppState }) {
           </ol>
         )}
       </section>
+
+      {entries.length > 0 && (
+        <section className="stack">
+          {confirmClear ? (
+            <div className="item-confirm">
+              <p>Clear all history? You cannot get it back.</p>
+              <div className="row">
+                <button type="button" className="danger" onClick={() => void clear()}>
+                  Clear history
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    setConfirmClear(false)
+                    requestAnimationFrame(() => clearRef.current?.focus())
+                  }}
+                >
+                  Keep it
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="row">
+              <button ref={clearRef} type="button" onClick={() => setConfirmClear(true)}>
+                Clear history
+              </button>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

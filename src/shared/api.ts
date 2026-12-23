@@ -67,6 +67,8 @@ export interface SignosApi {
 
   openPanel(page: PanelPage): Promise<void>
   closePanel(): Promise<void>
+  /** How tall the overlay's card is now, in CSS pixels. Clicks outside the card go to the app behind it. */
+  setCardHeight(height: number): Promise<void>
   hideOverlay(): Promise<void>
 }
 

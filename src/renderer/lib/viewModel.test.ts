@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialState, type ActionView, type AppState, type Phase } from '@shared/state'
-import { countdown, lowerFirst, overlayView, yesLabel, type ViewOptions } from './viewModel'
+import { countdown, overlayView, yesWords, type ViewOptions } from './viewModel'
 
 const opts: ViewOptions = { handsFree: true, avatarOn: true, hotkey: 'Control+Alt+S', autoRunSeconds: 5 }
 const st = (patch: Partial<AppState>): AppState => ({ ...initialState, ...patch })
@@ -66,7 +66,7 @@ describe('overlayView', () => {
 
   it('builds a confirm view with warnings, a named Yes and editable words', () => {
     const v = overlayView(st({ phase: 'confirm', listening: true, action: closeNotepad, transcript: final }), opts)
-    expect(v.decision).toMatchObject({ kind: 'confirm', yesLabel: 'Yes, close Notepad', noLabel: 'No, cancel', warnings: ['Unsaved work may be lost.'] })
+    expect(v.decision).toMatchObject({ kind: 'confirm', yes: 'Yes, close it', warnings: ['Unsaved work may be lost.'] })
     expect(v.heading).toBe('Close Notepad?')
     expect(v.words?.editable).toBe(true)
     expect(v.announce).toContain('Warning: Unsaved work may be lost.')
@@ -146,10 +146,13 @@ describe('overlayView', () => {
   })
 })
 
-describe('yesLabel', () => {
-  it('says what Yes does', () => {
-    expect(yesLabel('Close Notepad')).toBe('Yes, close Notepad')
-    expect(lowerFirst('TV on')).toBe('TV on')
+describe('yesWords', () => {
+  it('says what Yes does in a few words', () => {
+    expect(yesWords({ type: 'close_window', target: 'Notepad' })).toBe('Yes, close it')
+    expect(yesWords({ type: 'type_text', text: 'hello' })).toBe('Yes, type it')
+    expect(yesWords({ type: 'web_search', query: 'pizza' })).toBe('Yes, search')
+    expect(yesWords({ type: 'press_key', key: 'paste' })).toBe('Yes, paste')
+    expect(yesWords({ type: 'press_key', key: 'enter' })).toBe('Yes, press it')
   })
 })
 
