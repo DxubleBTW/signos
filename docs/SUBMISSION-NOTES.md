@@ -39,3 +39,16 @@ Facts to use in the form. Every number here came from a run we can repeat.
 - axe-core on 47 screens in the light theme: 0 problems, WCAG 2.2 AA rules.
 - Looked at by hand: Windows high contrast colors, 200% zoom, three text sizes, reduced motion.
 - Not done: a real screen reader, and any test with a Deaf person.
+
+## Why it matters: evidence from Deaf participants
+Tran, DeVries, Seita, Kushalnagar, Glasser and Vogler (Gallaudet University), "Assessment of Sign Language-Based versus Touch-Based Input for Deaf Users Interacting with Intelligent Personal Assistants", CHI 2024, https://doi.org/10.1145/3613904.3642094. 23 deaf participants, a home assistant, and a hidden interpreter in place of recognition.
+- All but one participant chose ASL as an input method they would want. Fewer than 10% would choose voice.
+- Usability scores: ASL 71.6, Tap to Alexa 61.4, phone apps 56.3. The differences between pairs were not statistically significant, and the authors say the study "did not confirm that ASL is preferred over touch-based input methods". Say so if we quote the scores.
+- Participants rated backup input methods and visual feedback as important. SignOS has typing, buttons, a thumb and the words on screen.
+- The authors conclude that ASL "needs to be considered as an option". They studied a home assistant, not a PC, and not SignOS.
+
+## Related work, so we never claim to be first
+- FastASL (https://devpost.com/software/fastasl): a hackathon app that runs a Mac in ASL, with an agent choosing the actions. We only saw a search summary, because the page refuses automated reading. Read it by hand before writing the "Which parts are new?" answer.
+- SignPC (https://github.com/eric-vo/signpc): webcam mouse control and fingerspelled typing.
+- A UC Berkeley report from 2022 (EECS-2022-131): ASL gestures as shortcuts for common computer commands.
+- What to stress in place of "first": the avatar signs every question back, nothing risky runs without a Yes, a fixed list of actions, words you can fix before anything runs, undo, and live Sign-Speak recognition with no model of our own.

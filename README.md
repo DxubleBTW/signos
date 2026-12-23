@@ -12,6 +12,10 @@ SignOS is a Windows app that lets a person who signs ASL run their PC by signing
 
 This is an entry for the Sign-Speak IRIS 5 Hackathon.
 
+## Why
+
+Windows can be run by voice. That does not help someone who signs. In a [CHI 2024 study at Gallaudet University](https://doi.org/10.1145/3613904.3642094), all but one of 23 deaf participants said they would want ASL as a way to talk to a home assistant, and fewer than 10% would choose voice. They also asked for a backup way to give commands and for visual feedback. SignOS has typing, buttons and a thumb for the first, and shows the words and the action for the second. That study was not about SignOS.
+
 ## How one command works
 
 1. The user presses Control+Alt+S. The SignOS server asks Sign-Speak for a client secret that works for one call, and the app opens a WebRTC call to Sign-Speak with the webcam.
