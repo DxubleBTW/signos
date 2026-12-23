@@ -82,56 +82,57 @@
 @layer astryx-theme {
 @scope ([data-astryx-theme="signos"]) to ([data-astryx-theme]) {
   :scope {
-    --color-accent: var(--mark);
-    --color-on-accent: var(--on-mark);
+    --color-accent: var(--blue);
+    --color-on-accent: var(--on-blue);
     --color-text-primary: var(--ink);
     --color-text-secondary: var(--ink-soft);
-    --color-text-accent: var(--ink);
-    --color-text-error: var(--stop);
+    --color-text-accent: var(--blue);
+    --color-text-error: var(--bad);
     --color-icon-primary: var(--ink);
     --color-icon-secondary: var(--ink-soft);
-    --color-icon-accent: var(--ink);
+    --color-icon-accent: var(--blue);
     --color-background-body: var(--ground);
     --color-background-surface: var(--panel);
     --color-background-card: var(--panel);
-    --color-background-muted: var(--panel);
+    --color-background-muted: var(--ground-2);
     --color-background-popover: var(--panel);
-    --color-neutral: var(--panel);
+    --color-neutral: var(--quiet);
     --color-overlay-hover: transparent;
     --color-overlay-pressed: transparent;
     --color-border: var(--line);
-    --color-border-emphasized: var(--line);
-    --color-border-control: var(--line);
-    --color-track: var(--line);
+    --color-border-emphasized: var(--line-control);
+    --color-border-control: var(--line-control);
+    --color-track: var(--line-control);
     --focus-outline-width: 3px;
-    --focus-outline-offset: 3px;
+    --focus-outline-offset: 2px;
     --focus-outline-color: var(--focus);
     --font-family-body: var(--font-text);
     --font-family-heading: var(--font-display);
     --size-element-sm: 44px;
-    --size-element-md: 48px;
-    --size-element-lg: 60px;
-    --radius-inner: var(--corner-control);
-    --radius-element: var(--corner-control);
-    --radius-container: var(--corner-box);
-    --radius-page: var(--corner-window);
+    --size-element-md: 46px;
+    --size-element-lg: 52px;
+    --radius-inner: var(--corner-button);
+    --radius-element: var(--corner-button);
+    --radius-container: var(--corner-card);
+    --radius-page: var(--corner-stage);
     --text-body-size: var(--size-text);
-    --text-body-leading: 1.5;
+    --text-body-weight: var(--weight-text);
+    --text-body-leading: 1.55;
     --text-large-size: var(--size-lead);
-    --text-large-weight: 400;
-    --text-large-leading: 1.45;
+    --text-large-weight: var(--weight-text);
+    --text-large-leading: 1.5;
     --text-label-size: var(--size-text);
     --text-supporting-size: var(--size-small);
     --text-supporting-leading: 1.5;
     --text-heading-1-size: var(--size-hero);
     --text-heading-1-weight: var(--weight-display);
-    --text-heading-1-leading: 0.98;
+    --text-heading-1-leading: 1.06;
     --text-heading-2-size: var(--size-title);
     --text-heading-2-weight: var(--weight-display);
-    --text-heading-2-leading: 1.04;
+    --text-heading-2-leading: 1.12;
     --text-heading-3-size: var(--size-heading);
     --text-heading-3-weight: var(--weight-display);
-    --text-heading-3-leading: 1.2;
+    --text-heading-3-leading: 1.25;
     --color-icon-error: var(--color-text-error);
     --color-border-error: var(--color-text-error);
     --radius-chat: var(--radius-container);
@@ -142,28 +143,24 @@
   }
 
   .astryx-button {
-    font-family: var(--font-display);
+    font-family: var(--font-text);
     font-weight: var(--weight-strong);
     font-size: var(--size-text);
-    padding-inline: 1.25rem;
-    box-shadow: var(--shadow-control);
-    border: var(--line-width) solid var(--mark);
-    background-color: transparent;
+    padding-inline: 1.125rem;
+    background-color: var(--quiet);
     color: var(--ink);
   }
 
   .astryx-button[data-variant="primary"] {
-    background-color: var(--mark);
-    color: var(--on-mark);
+    background-color: var(--blue);
+    color: var(--on-blue);
   }
 
   .astryx-button[data-size="lg"] {
-    font-size: var(--size-lead);
-    padding-inline: 1.75rem;
+    padding-inline: 1.375rem;
   }
 
   .astryx-text-input {
-    border-width: var(--line-width);
     font-size: var(--size-text);
   }
 }

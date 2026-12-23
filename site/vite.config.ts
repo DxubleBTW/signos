@@ -20,7 +20,6 @@ export default defineConfig({
   /** False when the git-ignored test clips were not copied. The page then shows the drawn hands alone. */
   define: { __HAS_CLIPS__: JSON.stringify(existsSync(resolve(import.meta.dirname, 'public/media/open-notepad.mp4'))) },
   server: { port: 5310, strictPort: true, fs: { allow: ['..'] } },
-  preview: { port: 5310, strictPort: true },
   worker: { format: 'es' },
   build: { target: 'es2023', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   ssr: { noExternal: [/^@astryxdesign\//] },

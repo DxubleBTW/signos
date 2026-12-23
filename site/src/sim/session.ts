@@ -32,7 +32,10 @@ export type Event =
   | { type: 'word' }
   | { type: 'second' }
   | { type: 'answer'; yes: boolean }
-  | { type: 'hold' }
+  | { type: 'stop' }
+  | { type: 'undo' }
+  /** The visitor pressed the X of a window. */
+  | { type: 'close'; window: string }
   | { type: 'alwaysAsk'; on: boolean }
   | { type: 'reset' }
 
@@ -78,8 +81,14 @@ export function step(s: Session, e: Event): Session {
       return s.offer.left <= 1 ? finish(s) : { ...s, offer: { ...s.offer, left: s.offer.left - 1 } }
     case 'answer':
       return s.offer ? (e.yes ? finish(s) : drop(s)) : s
-    case 'hold':
-      return s.offer ? { ...s, offer: { ...s.offer, left: null } } : s
+    case 'stop':
+      return reading(s) ? { ...s, result: { ok: true, message: 'Stopped. Nothing ran.' } } : s
+    case 'undo': {
+      const { ok, message, desktop } = run(s.desktop, { type: 'undo' })
+      return { ...s, desktop, offer: null, result: { ok, message } }
+    }
+    case 'close':
+      return { ...s, desktop: { ...s.desktop, windows: s.desktop.windows.filter((w) => w.title !== e.window), before: null } }
     case 'alwaysAsk':
       return { ...s, alwaysAsk: e.on, offer: s.offer && e.on ? { ...s.offer, left: null } : s.offer }
     case 'reset':

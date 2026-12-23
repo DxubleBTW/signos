@@ -1,88 +1,104 @@
 /*
- * The whole look of the site, in one file. Change the values here and nothing else.
+ * The whole look of the site, in one file: the Bar, with blue.
  * No other file may hold a color, corner, font or shadow. tests/unit/look.test.ts checks that.
- *
- * THESE VALUES ARE PLACEHOLDERS: plain ink on paper, until the look is chosen.
  */
-@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+@import '@fontsource-variable/hanken-grotesk/index.css';
 
 :root {
-  /* Fonts. A new display font needs its own @import above. */
-  --font-display: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-text: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
-  --weight-display: 750;
-  --weight-strong: 700;
-  --size-hero: clamp(3rem, 0.9rem + 8.6vw, 9rem);
-  --size-title: clamp(2.25rem, 1.3rem + 3.9vw, 5.25rem);
-  --size-heading: clamp(1.375rem, 1.15rem + 0.9vw, 2rem);
-  --size-lead: clamp(1.25rem, 1.05rem + 0.75vw, 1.625rem);
-  --size-text: 1.125rem;
-  --size-small: 1rem;
+  color-scheme: light;
+
+  /* Fonts. Hanken Grotesk stands in for Segoe UI Variable, which only Windows has. */
+  --font-text: 'Hanken Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Hanken Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-note: Consolas, 'Cascadia Mono', 'Liberation Mono', ui-monospace, monospace;
+  --weight-text: 420;
+  --weight-strong: 650;
+  --weight-display: 650;
+  --size-hero: clamp(2.375rem, 1.6rem + 2.7vw, 4rem);
+  --size-title: clamp(1.875rem, 1.45rem + 1.6vw, 2.875rem);
+  --size-heading: clamp(1.25rem, 1.15rem + 0.35vw, 1.5rem);
+  --size-lead: clamp(1.125rem, 1.05rem + 0.3vw, 1.3125rem);
+  --size-text: 1.0625rem;
+  --size-small: 0.9375rem;
+
+  /* Page */
+  --ground: #fafafa;
+  --ground-2: #f0f2f5;
+  --panel: #ffffff;
+  --ink: #14161c;
+  --ink-soft: #4b5260;
+  --line: #dadde3;
+  --line-control: #7d8490;
+
+  /* The one strong blue, for the main action */
+  --blue: #1557e0;
+  --blue-deep: #0f46b8;
+  --blue-pale: #e6eefd;
+  --on-blue: #ffffff;
+  --focus: #1557e0;
+  --bad: #a3261b;
+
+  /* Only for the line that follows the hand */
+  --trace: #f26a1b;
+
+  /* The bar */
+  --bar: #fffefb;
+  --quiet: #efeeea;
+  --quiet-deep: #e2e0da;
+  --tile: #f3f8f4;
+  --stop: #14161c;
+  --on-stop: #ffffff;
 
   /* Corners */
-  --corner-control: 6px;
-  --corner-box: 10px;
-  --corner-window: 10px;
-  --corner-track: 6px;
+  --corner-button: 11px;
+  --corner-card: 18px;
+  --corner-tile: 12px;
+  --corner-window: 8px;
+  --corner-icon: 24%;
+  --corner-stage: 22px;
 
-  /* Lines and shadows */
-  --line-width: 2px;
-  --shadow-box: none;
-  --shadow-window: 0 10px 28px rgb(28 27 26 / 0.18);
-  --shadow-control: none;
+  /* Shadows */
+  --shadow-bar: 0 1px 2px rgb(20 28 48 / 0.12), 0 18px 48px rgb(20 28 48 / 0.26);
+  --shadow-window: 0 1px 2px rgb(20 28 48 / 0.1), 0 14px 40px rgb(20 28 48 / 0.2);
+  --shadow-header: 0 1px 0 rgb(20 28 48 / 0.08);
 
-  /* Motion */
-  --ease-in: cubic-bezier(0.2, 1.3, 0.4, 1);
-  --ease-out: cubic-bezier(0.4, 0, 1, 1);
-  --time-in: 380ms;
-  --time-press: 120ms;
+  /* The pretend desktop */
+  --title-bar: #eef2f8;
+  --task-bar: rgb(243 245 249 / 0.92);
+  --icon-start: #1f6fd6;
+  --icon-search: #5a6472;
+  --icon-files: #d9930f;
+  --icon-web: #4a63c9;
+  --icon-note: #2f7de1;
+  --icon-mail: #8a5a3c;
+  --icon-other: #5a6472;
+  --blank: #e4e7ec;
 
-  /* The hand */
-  --hand-skin: #fbfaf7;
-  --hand-edge: #1c1b1a;
+  /* Movement */
+  --spring: cubic-bezier(0.22, 1.24, 0.36, 1);
+  --leave: cubic-bezier(0.4, 0, 0.8, 0.4);
+  --glide: cubic-bezier(0.3, 0, 0.1, 1);
+
+  /* The wallpaper, from the sky down */
+  --sky-1: #b9d2ec;
+  --sky-2: #e6e3ea;
+  --sky-3: #fbdcc0;
+  --sun: #fff3df;
+  --hill-1: #a9b9d8;
+  --hill-2: #7f9fcd;
+  --hill-3: #5a86c2;
+  --hill-4: #3d6bad;
+  --on-sky: #14161c;
 }
-
-/* Three grounds. Each section sets one with data-ground, and everything in it takes these names. */
-:root,
-[data-ground='paper'] {
-  color-scheme: light;
-  --ground: #f3f1ec;
-  --panel: #fbfaf7;
-  --ink: #1c1b1a;
-  --ink-soft: #55514b;
-  --line: #857f76;
-  --mark: #1c1b1a;
-  --on-mark: #fbfaf7;
-  --mark-hover: #3a3734;
-  --focus: #1c1b1a;
-  --good: #1c1b1a;
-  --stop: #7d2a1c;
-}
-[data-ground='shade'] {
-  color-scheme: light;
-  --ground: #dedad2;
-  --panel: #f3f1ec;
-  --ink: #1c1b1a;
-  --ink-soft: #4a4640;
-  --line: #746e65;
-  --mark: #1c1b1a;
-  --on-mark: #fbfaf7;
-  --mark-hover: #3a3734;
-  --focus: #1c1b1a;
-  --good: #1c1b1a;
-  --stop: #7d2a1c;
-}
-[data-ground='ink'] {
-  color-scheme: dark;
-  --ground: #1c1b1a;
-  --panel: #2a2826;
-  --ink: #f7f5f0;
-  --ink-soft: #cbc6bd;
-  --line: #8f8980;
-  --mark: #f7f5f0;
-  --on-mark: #1c1b1a;
-  --mark-hover: #dedad2;
-  --focus: #f7f5f0;
-  --good: #f7f5f0;
-  --stop: #ffb9aa;
+/* The same place in the evening, for the end of the page */
+[data-sky='evening'] {
+  --sky-1: #2b3a68;
+  --sky-2: #6a6d9c;
+  --sky-3: #e9a987;
+  --sun: #ffe0bd;
+  --hill-1: #59689a;
+  --hill-2: #3f5088;
+  --hill-3: #2b3b70;
+  --hill-4: #1b2850;
+  --on-sky: #ffffff;
 }

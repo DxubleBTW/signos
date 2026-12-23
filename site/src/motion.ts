@@ -14,7 +14,7 @@ const saved = (): string | null => {
   }
 }
 
-/** Reads the visitor's choice. Runs before the page is made interactive, so nothing moves first and stops later. */
+/** Takes over from public/motion.js, which already set the first value. */
 export function startMotion(): void {
   const less = matchMedia('(prefers-reduced-motion: reduce)')
   const read = () => apply(saved() ? saved() === 'on' : !less.matches)

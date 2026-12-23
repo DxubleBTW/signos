@@ -38,7 +38,9 @@ const APPS: Record<string, AppName> = {
   'file explorer': 'File Explorer',
   files: 'File Explorer'
 }
-export const START: Desktop = { windows: [], volume: 40, muted: false, bare: false, copied: '', before: null }
+/** A shopping list is open, so there is something to close. */
+export const LIST: Win = { app: 'Notepad', title: 'Shopping list - Notepad', text: '' }
+export const START: Desktop = { windows: [LIST], volume: 40, muted: false, bare: false, copied: '', before: null }
 
 export const front = (d: Desktop): Win | null => (d.bare ? null : (d.windows.at(-1) ?? null))
 const appOf = (name: string) => APPS[name.trim().toLowerCase().replace(/^(?:the|my) /, '')]
@@ -81,7 +83,9 @@ export function run(d: Desktop, action: Action): Ran {
     case 'close_window': {
       const w = action.target ? find(d, action.target) : top
       if (!w) return no(action.target ? `No open window is called ${action.target}.` : 'No window is open.')
-      return ok(`Closed ${w.title}.`, { windows: d.windows.filter((x) => x !== w) })
+      // A closed window cannot be undone, in the app either.
+      const closed = ok(`Closed ${w.title}.`, { windows: d.windows.filter((x) => x !== w) })
+      return { ...closed, desktop: { ...closed.desktop, before: null } }
     }
     case 'volume': {
       if (action.change === 'mute') return ok('The sound is off.', { muted: true })

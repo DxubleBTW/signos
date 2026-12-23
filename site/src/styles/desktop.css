@@ -1,0 +1,518 @@
+/* The pretend desktop and the bar. Sizes follow the desktop, not the window, so it looks right at any size. */
+
+.stage {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--corner-stage);
+  background: linear-gradient(var(--sky-1), var(--sky-2) 48%, var(--sky-3) 72%);
+  color: var(--ink);
+}
+.stage-in {
+  position: absolute;
+  inset: 0;
+}
+.wallpaper {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+}
+.sun {
+  fill: var(--sun);
+  translate: calc(var(--px, 0) * -6px) calc(var(--py, 0) * -4px);
+}
+.hill {
+  transition: translate 0.5s var(--glide);
+}
+.hill-1 {
+  fill: var(--hill-1);
+  translate: calc(var(--px, 0) * -10px) 0;
+}
+.hill-2 {
+  fill: var(--hill-2);
+  translate: calc(var(--px, 0) * -22px) calc(var(--py, 0) * -6px);
+}
+.hill-3 {
+  fill: var(--hill-3);
+  translate: calc(var(--px, 0) * -38px) calc(var(--py, 0) * -10px);
+}
+.hill-4 {
+  fill: var(--hill-4);
+  translate: calc(var(--px, 0) * -60px) calc(var(--py, 0) * -16px);
+}
+
+/* Task bar */
+.taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 40;
+  height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  background: var(--task-bar);
+}
+.task {
+  position: relative;
+  display: grid;
+}
+.task::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  translate: -50% 0;
+  scale: 0 1;
+  transition: scale 0.3s var(--glide);
+}
+.task[data-open]::after {
+  scale: 1 1;
+}
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--corner-icon);
+  color: var(--on-blue);
+  background: var(--icon-other);
+}
+.tile[data-size='18'] {
+  width: 18px;
+  height: 18px;
+}
+.tile-start {
+  background: var(--icon-start);
+}
+.tile-search {
+  background: var(--icon-search);
+}
+.tile-files {
+  background: var(--icon-files);
+}
+.tile-web {
+  background: var(--icon-web);
+}
+.tile-note {
+  background: var(--icon-note);
+}
+.tile-mail {
+  background: var(--icon-mail);
+}
+
+/* Windows */
+.window {
+  position: absolute;
+  left: 5cqw;
+  top: max(9cqh, 52px);
+  width: clamp(250px, 62cqw, 560px);
+  height: clamp(200px, 47cqh, 370px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: var(--corner-window);
+  box-shadow: var(--shadow-window);
+  transform-origin: 50% 100%;
+  animation: window-in 0.36s var(--spring);
+  transition:
+    scale 0.22s var(--leave),
+    opacity 0.22s var(--leave),
+    transform 0.22s var(--leave);
+}
+.window[data-app='Chrome'] {
+  left: 26cqw;
+  top: 14cqh;
+}
+.window[data-app='Mail'] {
+  left: 18cqw;
+  top: 12cqh;
+}
+.window[data-app='Calculator'] {
+  left: 48cqw;
+  top: 8cqh;
+  width: 250px;
+  height: 300px;
+}
+.window[data-leaving] {
+  opacity: 0;
+  scale: 0.88;
+  transform: translateY(18px);
+  pointer-events: none;
+}
+@keyframes window-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+@container (min-width: 760px) {
+  .window {
+    width: min(47cqw, 560px);
+  }
+  .window[data-app='Calculator'] {
+    width: 250px;
+  }
+}
+.window-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-left: 11px;
+  background: var(--title-bar);
+  font-size: 0.8125rem;
+  touch-action: pan-y;
+}
+.window-title[data-drag] {
+  cursor: grab;
+}
+.window-title[data-drag]:active {
+  cursor: grabbing;
+}
+.window-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.window-min {
+  margin-left: auto;
+}
+.window-min,
+.window-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+}
+button.window-x {
+  cursor: pointer;
+}
+button.window-x:hover {
+  background: var(--bad);
+  color: var(--on-blue);
+}
+.note,
+.mail {
+  padding: 14px 18px;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.62;
+}
+.note {
+  font-family: var(--font-note);
+}
+.note p {
+  font-family: inherit;
+}
+.caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.2em;
+  background: var(--ink);
+  animation: blink 1.1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.mail p {
+  min-height: 2.4em;
+  padding: 0.35em 0;
+  border-bottom: 1px solid var(--line);
+}
+.web {
+  display: grid;
+  gap: 14px;
+  padding: 14px 18px;
+}
+.web-address {
+  padding: 5px 12px;
+  border-radius: var(--corner-window);
+  background: var(--ground-2);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.blank {
+  height: 14px;
+  width: 78%;
+  border-radius: 4px;
+  background: var(--blank);
+}
+.blank-wide {
+  width: 100%;
+  height: 84px;
+  border-radius: var(--corner-window);
+}
+.blank-short {
+  width: 46%;
+}
+.calc {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 10px;
+  flex: 1;
+  text-align: center;
+}
+.calc p {
+  grid-column: 1 / -1;
+  text-align: right;
+  font-size: 2rem;
+}
+.calc span {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--ground-2);
+}
+
+/* The bar */
+.bar {
+  position: relative;
+  width: min(560px, 100%);
+  overflow: hidden;
+  background: var(--bar);
+  border: 1px solid transparent;
+  border-radius: var(--corner-card);
+  box-shadow: var(--shadow-bar);
+  box-sizing: content-box;
+  transition: height 0.44s var(--spring);
+}
+.stage-in > .bar {
+  position: absolute;
+  z-index: 50;
+  bottom: 58px;
+  left: 50%;
+  width: min(560px, 100cqw - 24px);
+  translate: -50% 0;
+}
+.slim {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  padding: 8px;
+}
+.slim-words {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.bar[data-kind='idle'] .slim-words,
+.bar[data-kind='result'] .slim-words {
+  font-size: 1.0625rem;
+}
+.wait {
+  color: var(--ink-soft);
+  font-weight: var(--weight-text);
+  font-size: 1.0625rem;
+}
+.word {
+  display: inline-block;
+  white-space: pre;
+  animation: word-in 0.34s var(--spring);
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+.slim > * {
+  animation: part-in 0.3s var(--glide);
+}
+.card > * {
+  animation: card-in 0.44s var(--glide);
+}
+@keyframes part-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.trace {
+  flex: none;
+  overflow: visible;
+}
+.trace path {
+  fill: none;
+  stroke: var(--trace);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stop > * {
+  background-color: var(--stop);
+  color: var(--on-stop);
+}
+.clip {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 96px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: var(--corner-tile);
+  background: var(--tile);
+}
+/* The clip has its label burned in at the bottom. It would be too small to read here, so it is cut off and written out beside the desktop. */
+.clip video {
+  display: block;
+  width: 100%;
+  height: 114%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.clip-none,
+.done {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+.done {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  margin-left: 6px;
+  border-radius: var(--corner-button);
+  background: var(--blue-pale);
+  color: var(--blue);
+}
+.done-no {
+  background: var(--quiet);
+  color: var(--ink);
+}
+.mirror video {
+  height: 100%;
+  scale: -1 1;
+}
+.mirror .trace {
+  position: absolute;
+  inset: 12%;
+  width: 76%;
+  height: 76%;
+}
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.card-top .clip {
+  width: 148px;
+  height: 111px;
+}
+.card-text {
+  min-width: 0;
+}
+.card-question {
+  font-size: 1.625rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.bar-small {
+  color: var(--ink-soft);
+  font-size: var(--size-small);
+  line-height: 1.4;
+}
+.card-answers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.yes {
+  flex: 1;
+  display: grid;
+}
+.yes > * {
+  width: 100%;
+  background-image: linear-gradient(var(--blue-deep), var(--blue-deep));
+  background-repeat: no-repeat;
+  background-size: calc(var(--held, 0) * 100%) 100%;
+  transition: background-size 0.15s linear;
+}
+.story[data-step='0'] .yes > * {
+  transition: background-size 1s linear;
+}
+.card-camera .clip {
+  width: 69px;
+  height: 52px;
+}
+.clip-thumb {
+  background: var(--blue-pale);
+  color: var(--blue);
+}
+.clip-thumb .icon {
+  animation: thumb-in 0.34s var(--spring);
+}
+@keyframes thumb-in {
+  from {
+    transform: translateY(24px);
+  }
+}
+@container (max-width: 480px) {
+  .slim {
+    gap: 10px;
+    min-height: 74px;
+  }
+  .slim-words {
+    font-size: 1.0625rem;
+  }
+  .slim .clip {
+    width: 72px;
+    height: 56px;
+  }
+  .slim .trace {
+    width: 46px;
+    height: 27px;
+  }
+  .card-top {
+    gap: 12px;
+  }
+  .card-top .clip {
+    width: 100px;
+    height: 78px;
+  }
+  .card-question {
+    font-size: 1.3125rem;
+  }
+  .card-camera {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  .card-top .clip,
+  .slim .trace {
+    display: none;
+  }
+}

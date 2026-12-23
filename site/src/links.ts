@@ -10,6 +10,3 @@ export const DOWNLOAD_URL = 'https://github.com/DxubleBTW/signos/releases/latest
  */
 export const DEMO_VIDEO_URL = ''
 export const DEMO_CAPTIONS_URL = ''
-
-/** Where Deaf signers can say what fails. Empty hides the link. See TODO.md. */
-export const FEEDBACK_URL = ''
