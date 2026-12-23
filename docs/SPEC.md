@@ -111,7 +111,7 @@ Sign-Speak and Anthropic keep what they receive under their own terms. SignOS ca
 - Claude stops when the server reaches its budget. The rules still work.
 - Hands-free uses Sign Activity Detection, a Sign-Speak preview feature.
 
-Measured on December 23, 2026 with synthetic clips on a home connection: 1.5 seconds from the end of signing to the final words (median of 6 sentences), and 6 ms from there to the action when the built-in rules know the sentence.
+Measured on December 23, 2026 with synthetic clips on a home connection: 2.0 seconds from the end of signing to the final words (median of 15 sentences), and 6 ms from there to the action when the built-in rules know the sentence.
 
 ## Acceptance checks
 

@@ -6,13 +6,17 @@ Facts to use in the form. Every number here came from a run we can repeat.
 - The call setup refuses more than 64 ICE candidates in one PATCH (`invalid_sdpfrag`). The guide does not mention it, and its sample code sends all candidates at once. A PC with five network adapters found about 70, so every call failed until we sent them in batches.
 - Sign Activity Detection reported the start of signing up to 1.8 s late, so the first sign was lost ("Open Notepad" became "Notepad"). `preroll_frames` fixed it once we worked out the number of frames from our own hand tracking. A longer preroll by default would help people who do not track hands.
 - It did not always report `idle` after signing stopped. In one run on a still picture with a raised hand it stayed on `signing` for over 45 seconds, and the interim model kept writing new sentences. Part of this was our test clip, which froze with the hand up.
+- The video pipeline sometimes ran far behind the camera on Dec 23: `signing` events came 5 to 29 seconds late, while the data channel answered in 0.1 to 0.4 s and no packets were lost. Nothing in the events says so. A timestamp or a frame number on each event would let an app notice it. SignOS now works it out from its own hand tracking and waits that much longer before it ends a sentence.
+- After a still picture, Chromium's bandwidth estimate fell from 1,600 to 130 kbps in the first second of signing, so the first signs were sent blurred. A minimum bitrate in the remote description (`x-google-min-bitrate`) fixed it. That line would help in the WebRTC guide.
+- `slr.fps: 30` against the default 15, one run of 10 clips each after those fixes: 5 right against 6, and answers took about twice as long. We stayed at 15.
+- The `hint` on `POST /sign/translations` changed nothing on 10 clips.
 - Billing keeps running while a sentence is stuck open. A maximum sentence length on the server would protect small apps.
 - Good: the event contract matched the docs, `item_id` made partial and final text easy to join, and one call carried recognition and the avatar.
 
 ## Measured so far (synthetic clips, Dec 23, 2026, home connection)
-- Signing stopped to final words: median 1.5 s over 6 sentences.
+- Signing stopped to final words: median 2.0 s over 15 sentences (1.4 to 5.1 s). An earlier run gave 1.5 s over 6.
 - Final words to action shown: 6 ms when the rules know the sentence.
-- Action shown to avatar signing: median 0.6 s.
+- Action shown to avatar signing: median 2.5 s over 6 questions. An earlier run gave 0.6 s.
 - Claude fallback: 10 of 10 test sentences right, $0.0008 for all ten.
 
 ## Hand tracking on the PC (MediaPipe Hand Landmarker, runs locally, no video leaves for it)
@@ -22,11 +26,16 @@ Facts to use in the form. Every number here came from a run we can repeat.
 - No false thumb answer in any of the 19 clips. The longest accidental thumb was 0.2 s of the 1 s needed.
 
 ## Live checks (synthetic clips, they test the plumbing only)
-- Dec 23, last run: 10 clips. All 10 sentences ended by themselves. 5 were read right: open Notepad, turn the volume up, close Notepad, don't close Notepad, write thank you. "Open the calculator" was read as "Open the notepad", and SignOS asked "Open Notepad?" first. The other 4 misreadings ran nothing.
+- Dec 23, the final version, the same 10 clips twice (once with a local server, once with the hosted one): 10 of 20 right.
+  - Right both times: open Notepad, turn the volume up, close Notepad, "my sister is visiting next week" (not a command, nothing ran).
+  - Right once: search for the weather in Boston, don't close Notepad.
+  - Wrong both times: open the calculator, type see you at noon, close the window, write thank you for your help (the word "write" was lost).
+  - One wrong reading offered an action: "Look for snow in Boston" in place of the weather. SignOS showed it and asked first. The other nine ran nothing. One of those nine was never noticed as signing.
+- Dec 23, one person who does not sign, with a real webcam: opened and closed Notepad with typed commands and answered with a held thumb. It worked.
 - This is why the words and the action always show before anything runs.
 - Avatar clips are not real signers. We do not know how well this works for a real person signing.
 
 ## Accessibility checks
-- axe-core on 82 screens (every state, light and dark): 0 problems, WCAG 2.2 AA rules.
+- axe-core on 47 screens in the light theme: 0 problems, WCAG 2.2 AA rules.
 - Looked at by hand: Windows high contrast colors, 200% zoom, three text sizes, reduced motion.
 - Not done: a real screen reader, and any test with a Deaf person.
