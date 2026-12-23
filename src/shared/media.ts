@@ -16,6 +16,8 @@ export type MediaCommand =
       cameraId: string | null
       clipUrl: string | null
       handsFree: boolean
+      /** Frames a second that Sign-Speak reads in this call. */
+      fps: number
     }
   /** Swaps the test clip without opening a new call. */
   | { type: 'play_clip'; clipUrl: string }

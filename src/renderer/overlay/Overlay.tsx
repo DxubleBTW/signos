@@ -108,7 +108,8 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
   const clip = state.source === 'clip'
   const picture = (size: 'bar' | 'big' | 'corner') =>
     view.video !== 'none' && <Picture size={size} clip={clip} mirrored={view.mirrorCamera} label={size === 'corner' ? null : view.videoLabel} reading={phase === 'signing'} />
-  const big = settings.bigPicture && !decision && view.video !== 'none'
+  // A small clip goes by too fast to follow.
+  const big = (settings.bigPicture || clip) && !decision && view.video !== 'none'
 
   const target = decision?.goesTo ?? (phase === 'running' ? view.goesTo : null)
   const goesTo = target && (
@@ -249,6 +250,11 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
       {view.showStart && !view.fix && (
         <button type="button" className="primary" onClick={() => void window.signos.startListening()}>
           Start listening
+        </button>
+      )}
+      {clip && view.listening && !busy && (
+        <button type="button" onClick={() => void window.signos.useCamera()}>
+          Use my camera
         </button>
       )}
       {view.sentenceButton && (

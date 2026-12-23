@@ -89,6 +89,7 @@ describe('POST /v1/session', () => {
     expect(body.session.modalities).toEqual(['slr', 'slg'])
     expect(body.session.slr.model).toBe('iris.5.glance')
     expect(body.session.slr.interim.model).toBe('iris.5.glimpse')
+    expect(body.session.slr.fps).toBe(JSON.parse(text).fps)
     expect(body.session.slr.sign_activity_detection).toEqual({ enabled: true, autotrigger: false })
     expect(body.session.slg).toMatchObject({ avatar: 'default-female', background: 'solid', background_color: '#FFFFFF' })
   })
@@ -113,14 +114,18 @@ describe('POST /v1/session', () => {
     expect(upstream.mock.calls.every((c) => String(c[0]).includes('/usage'))).toBe(true)
   })
   it('counts sessions that are still open, even when they start at the same moment', async () => {
-    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(40)] }) : json(minted, 201)))
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(54)] }) : json(minted, 201)))
     const both = await Promise.all([post('/v1/session', { handsFree: false, avatar: null }), post('/v1/session', { handsFree: false, avatar: null })])
     expect(both.map((r) => r.status).sort()).toEqual([200, 429])
   })
+  it('lets ten judges in at once, even if none of their sessions was closed', async () => {
+    const all = await Promise.all(Array.from({ length: 10 }, () => post('/v1/session', { handsFree: true, avatar: null })))
+    expect(all.map((r) => r.status)).toEqual(Array(10).fill(200))
+  })
   it('gives the credit back when Sign-Speak refuses the session', async () => {
-    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(40)] }) : json({}, 500)))
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(54)] }) : json({}, 500)))
     await post('/v1/session', { handsFree: false, avatar: null })
-    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(40)] }) : json(minted, 201)))
+    upstream.mockImplementation(async (url: string) => (url.includes('/usage') ? json({ data: [today(54)] }) : json(minted, 201)))
     expect((await post('/v1/session', { handsFree: false, avatar: null })).status).toBe(200)
   })
   it('stops for good at the total for the whole demo, not only for today', async () => {
@@ -136,7 +141,7 @@ describe('POST /v1/session', () => {
     expect((await post('/v1/session', { handsFree: false, avatar: null })).status).toBe(502)
   })
   it('stops at the daily session limit', async () => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 100; i++) {
       expect((await post('/v1/session', { handsFree: false, avatar: null })).status).toBe(200)
       await post('/v1/calls', { callId: `call_${i}` })
       expect((await post('/v1/calls/end', { callId: `call_${i}` })).status).toBe(200)

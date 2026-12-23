@@ -2,6 +2,7 @@
  * Decides when a sentence starts and stops, for hands-free use.
  * Sign-Speak's activity events lead. The hand tracking on this PC ends a sentence that Sign-Speak does not end,
  * because recognition is billed until it stops. Without hand tracking the events and the time limit still work.
+ * Sign-Speak can run seconds behind the camera. Then the hands count that much later, or the end would be cut off.
  */
 
 export interface Hands {
@@ -31,6 +32,11 @@ const RESTING_MS = 350
 /** Movement with a shorter rest than this in it is one stretch of signing. */
 const SHORT_REST_MS = 700
 const LONGEST_MS = 25_000
+/** Sign-Speak normally notices signing within this time. Later than this, its video runs late. */
+const PROMPT_MS = 2000
+/** What noticing takes when the video is on time. */
+const NOTICE_MS = 1000
+const MOST_LATE_MS = 10_000
 
 export function createTurns(on: { start(missedMs: number | null): void; stop(): void }): Turns {
   let reported = false
@@ -42,6 +48,14 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
   let movingFrom: number | null = null
   let signingFrom: number | null = null
   let idleSince: number | null = null
+  /** How far Sign-Speak is behind the camera. */
+  let late = 0
+  /** The frames of the last seconds, and the first one that Sign-Speak has not reached yet. */
+  let frames: { hands: Hands; at: number }[] = []
+  let next = 0
+  /** The last stretch of movement in front of the camera, whether Sign-Speak has reached it or not. */
+  let movedFrom: number | null = null
+  let movedAt = 0
 
   function start(now: number): void {
     since = now
@@ -59,10 +73,37 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
     on.stop()
   }
 
+  function see({ seen, motion }: Hands, now: number): void {
+    const moving = seen > 0 && motion > STILL
+    if (now - lastMoved > SHORT_REST_MS) signingFrom = null
+    if (seen > 0) {
+      lastSeen = now
+      tracked = true
+    }
+    if (moving) {
+      lastMoved = now
+      movingFrom ??= now
+      signingFrom ??= now
+    } else movingFrom = null
+    // Sign-Speak reports "signing" once. If it never reported the end, the next sentence starts here.
+    if (since === null && reported && movingFrom !== null && now - movingFrom >= MOVING_AGAIN_MS) start(now)
+  }
+  /** Shows every frame that Sign-Speak should have reached by now. */
+  function catchUp(now: number): void {
+    for (; next < frames.length && frames[next]!.at + late <= now; next++) see(frames[next]!.hands, frames[next]!.at + late)
+  }
+  function measure(now: number): void {
+    const waited = movedFrom === null ? 0 : now - movedFrom
+    late = waited > PROMPT_MS ? Math.min(waited - NOTICE_MS, MOST_LATE_MS) : 0
+    next = frames.findIndex((f) => f.at + late > now)
+    if (next < 0) next = frames.length
+  }
+
   return {
     activity(signing, now) {
       if (signing === reported) return
       reported = signing
+      if (signing && since === null) measure(now)
       if (signing && since === null) start(now)
       if (signing) idleSince = null
       else if (since !== null) {
@@ -70,25 +111,25 @@ export function createTurns(on: { start(missedMs: number | null): void; stop(): 
         else stop()
       }
     },
-    hands({ seen, motion }, now) {
-      const moving = seen > 0 && motion > STILL
-      if (now - lastMoved > SHORT_REST_MS) signingFrom = null
-      if (seen > 0) {
-        lastSeen = now
-        tracked = true
+    hands(hands, now) {
+      if (hands.seen > 0 && hands.motion > STILL) {
+        if (movedFrom === null || now - movedAt > SHORT_REST_MS) movedFrom = now
+        movedAt = now
       }
-      if (moving) {
-        lastMoved = now
-        movingFrom ??= now
-        signingFrom ??= now
-      } else movingFrom = null
-      // Sign-Speak reports "signing" once. If it never reported the end, the next sentence starts here.
-      if (since === null && reported && movingFrom !== null && now - movingFrom >= MOVING_AGAIN_MS) start(now)
+      const old = frames.findIndex((f) => now - f.at <= MOST_LATE_MS)
+      if (old > 0) {
+        frames = frames.slice(old)
+        next = Math.max(0, next - old)
+      }
+      frames.push({ hands, at: now })
+      catchUp(now)
     },
     end() {
-      if (since !== null) stop()
+      // Sign-Speak still has to see the end of it. The hands show when.
+      if (since !== null && late === 0) stop()
     },
     tick(now) {
+      catchUp(now)
       if (since === null) return
       const handsDone = tracked && (now - lastSeen >= HANDS_DOWN_MS || now - lastMoved >= HANDS_HELD_MS)
       const reallyIdle = idleSince !== null && (now - lastMoved >= RESTING_MS || now - idleSince >= IDLE_DOUBT_MS)

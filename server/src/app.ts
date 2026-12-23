@@ -40,16 +40,21 @@ export interface AppDeps {
 
 export const API = 'https://api.sign-speak.com/v1'
 export const MAX_SESSION_SECONDS = 600
+/** Frames a second that Sign-Speak reads. On our clips, 30 took longer and read no better. */
+export const READ_FPS = 15
 /** 60 credits is $15 at 4 credits to the dollar. Covers every code together. */
 const DAILY_CREDITS = 60
-/** Held for each open session. More than ten minutes of ordinary use. */
-const SESSION_CREDITS = 15
+/**
+ * Held for each open session: about ten minutes of ordinary use. Holding the worst case, 15, let two or three open
+ * sessions lock everyone else out. Sign-Speak runs two at a time and each ends after ten minutes, which limits what can go over.
+ */
+const SESSION_CREDITS = 4
 /** A recording is at most 30 seconds. */
 const RECORDING_CREDITS = 1
 const MAX_VIDEO_BYTES = 12 * 1024 * 1024
 
 const LIMITS = {
-  session: { perCode: 40, total: 120 },
+  session: { perCode: 100, total: 160 },
   interpret: { perCode: 300, total: 1000 },
   feedback: { perCode: 60, total: 200 },
   translation: { perCode: 60, total: 150 },
@@ -60,7 +65,7 @@ const MESSAGES: Record<ServerErrorCode, [401 | 429 | 400 | 413 | 502 | 503 | 404
   bad_code: [401, 'That access code is not right.'],
   too_many_tries: [429, 'Too many wrong codes. Wait 15 minutes, then try again.'],
   daily_limit: [429, 'This access code has reached its limit for today.'],
-  budget_reached: [429, 'The shared budget for this demo is used up for now.'],
+  budget_reached: [429, 'The shared budget for this demo is used up for now. You can still type commands.'],
   bad_request: [400, 'The request was not valid.'],
   too_large: [413, 'The recording is too large.'],
   upstream_error: [502, 'The service did not answer correctly. Try again.'],
@@ -221,6 +226,7 @@ export function createApp(deps: AppDeps) {
           modalities: avatar ? ['slr', 'slg'] : ['slr'],
           slr: {
             model: 'iris.5.glance',
+            fps: READ_FPS,
             interim: { model: 'iris.5.glimpse', rate_hz: 3 },
             // The app sends slr.start and slr.stop, so it can end a sentence that is not reported as finished.
             ...(handsFree && { sign_activity_detection: { enabled: true, autotrigger: false } })
@@ -238,6 +244,7 @@ export function createApp(deps: AppDeps) {
       expiresAt: minted.client_secret.expires_at,
       iceServers: minted.ice_servers,
       maxSeconds: MAX_SESSION_SECONDS,
+      fps: READ_FPS,
       sessionsLeftToday
     })
   })

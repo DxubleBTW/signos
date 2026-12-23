@@ -133,7 +133,8 @@ function main(): void {
       controller.stopListening()
       void overlay.loadURL(`${ORIGIN}/overlay.html`)
     })
-    overlay.once('ready-to-show', () => overlay.showInactive())
+    // A check run can stay out of the way of someone who is using the PC.
+    if (app.isPackaged || !process.env.SIGNOS_HIDDEN) overlay.once('ready-to-show', () => overlay.showInactive())
     shapeOverlay()
     void overlay.loadURL(`${ORIGIN}/overlay.html`)
   }

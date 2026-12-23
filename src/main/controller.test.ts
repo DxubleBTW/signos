@@ -15,7 +15,7 @@ let c: ReturnType<typeof createController>
 
 const state = (): AppState => c.getState()
 const settle = () => vi.advanceTimersByTimeAsync(0)
-const session = { clientSecret: 's8k_cs_x', expiresAt: 1, iceServers: [], maxSeconds: 600, sessionsLeftToday: 5 }
+const session = { clientSecret: 's8k_cs_x', expiresAt: 1, iceServers: [], maxSeconds: 600, sessionsLeftToday: 5, fps: 30 }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -71,7 +71,7 @@ describe('listening', () => {
     const p = c.startListening()
     expect(state()).toMatchObject({ phase: 'connecting', listening: true })
     await p
-    expect(sent[0]).toMatchObject({ type: 'connect', clientSecret: 's8k_cs_x', handsFree: true })
+    expect(sent[0]).toMatchObject({ type: 'connect', clientSecret: 's8k_cs_x', handsFree: true, fps: 30 })
     c.onMedia({ type: 'waiting', position: 2 })
     expect(state()).toMatchObject({ phase: 'waiting', queuePosition: 2 })
     c.onMedia({ type: 'admitted' })
@@ -382,6 +382,28 @@ describe('test clips', () => {
     expect(state().listening).toBe(true)
     c.useCamera()
     expect(state()).toMatchObject({ source: 'camera', synthetic: false })
+  })
+  it('goes back to the camera after Stop', async () => {
+    c.useClip({ url: 'signos-clip://sample/1', synthetic: true })
+    await listen()
+    c.stopListening()
+    expect(state()).toMatchObject({ source: 'camera', synthetic: false, listening: false })
+    await listen()
+    expect(sent.findLast((m) => m.type === 'connect')).toMatchObject({ clipUrl: null })
+  })
+  it('keeps listening, now to the camera, when the user leaves a clip', async () => {
+    c.useClip({ url: 'signos-clip://sample/1', synthetic: true })
+    await listen()
+    c.useCamera()
+    await settle()
+    expect(state()).toMatchObject({ source: 'camera', synthetic: false, listening: true })
+    expect(sent.findLast((m) => m.type === 'connect')).toMatchObject({ clipUrl: null })
+  })
+  it('does not turn the camera on for someone who was not listening', async () => {
+    c.useClip({ url: 'signos-clip://sample/1', synthetic: true })
+    c.useCamera()
+    await settle()
+    expect(state().listening).toBe(false)
   })
 })
 
