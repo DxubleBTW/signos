@@ -263,7 +263,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   if (phase === 'failed' && state.fix) {
     fix = {
       kind: state.fix,
-      label: { open_settings: 'Open settings', retry: 'Try again', camera_permission: 'Check camera settings' }[state.fix]
+      label: { open_settings: 'Open settings', retry: 'Try again', camera_permission: 'Open camera settings' }[state.fix]
     }
   }
 

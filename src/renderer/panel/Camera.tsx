@@ -53,7 +53,7 @@ export function CameraPicker({ value, onChange }: { value: string | null; onChan
         {!known && value && <option value={value}>A camera that is not plugged in</option>}
       </select>
       <p id={`${id}-hint`} className="hint">
-        The change is used the next time you start listening.
+        SignOS uses this camera the next time you start listening.
       </p>
     </div>
   )

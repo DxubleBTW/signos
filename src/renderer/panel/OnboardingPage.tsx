@@ -62,7 +62,7 @@ function TryCommand({ state, settings }: { state: AppState; settings: Settings }
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
           />
-          <button type="submit">Submit</button>
+          <button type="submit">Try it</button>
         </div>
       </form>
       {tried && (

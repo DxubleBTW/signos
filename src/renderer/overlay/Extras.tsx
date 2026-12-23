@@ -32,7 +32,7 @@ export function TypeCommand({ onClose }: { onClose: () => void }) {
       <div className="type-row">
         <input ref={field} id={`${id}-typed`} type="text" value={text} maxLength={500} autoComplete="off" placeholder="open Notepad" aria-describedby={problem ? `${id}-problem` : undefined} aria-invalid={problem ? true : undefined} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="primary">
-          Submit
+          Go
         </button>
         <button type="button" className="square" title="Close" onClick={onClose}>
           <Icon name="close" />

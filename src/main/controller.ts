@@ -74,8 +74,8 @@ const PROBLEMS: Record<string, { message: string; fix: AppState['fix'] }> = {
   camera_busy: { message: 'Another app is using the camera. Close it, then try again.', fix: 'retry' },
   clip_failed: { message: 'That video file could not be played. Pick another one.', fix: 'open_settings' },
   connection_lost: { message: 'The connection was lost. Check your internet, then start listening again.', fix: 'retry' },
-  quota_exceeded: { message: 'The Sign-Speak credit for this demo is used up.', fix: null },
-  insufficient_credits: { message: 'The Sign-Speak credit for this demo is used up.', fix: null },
+  quota_exceeded: { message: 'The Sign-Speak credit for this demo is used up. You can still type commands.', fix: null },
+  insufficient_credits: { message: 'The Sign-Speak credit for this demo is used up. You can still type commands.', fix: null },
   session_expired: { message: 'This listening session reached its time limit. Start listening again.', fix: 'retry' }
 }
 const NOT_RECORDED = 'That sentence could not be recorded. Sign it again.'
