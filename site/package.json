@@ -1,0 +1,45 @@
+{
+  "name": "signos-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The public website for SignOS.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/hands.mjs && vite",
+    "build": "node scripts/hands.mjs && tsc && vite build && vite build --ssr src/entry-server.tsx --outDir dist-server && node scripts/prerender.mjs",
+    "preview": "node scripts/serve.mjs",
+    "typecheck": "tsc",
+    "test": "vitest run && playwright test",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "theme": "astryx theme build src/theme/signosTheme.ts",
+    "media": "node scripts/media.mjs",
+    "fake-camera": "ffmpeg -y -i public/media/close-notepad.mp4 -vf scale=640:480 -r 20 -pix_fmt yuv420p tests/e2e/fake-camera.y4m",
+    "share": "node scripts/share.mjs",
+    "track": "node scripts/track.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.33",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "@stylexjs/stylex": "^0.19.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "^0.7.33",
+    "@playwright/test": "1.62.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

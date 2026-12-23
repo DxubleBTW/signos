@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-server/
+# Copied by scripts/hands.mjs from node_modules and ../resources/models
+public/hands/
+# Copied by scripts/media.mjs. Test clips never go in the repo.
+public/media/
+test-results/
+playwright-report/
+shots/
+tests/e2e/fake-camera.y4m

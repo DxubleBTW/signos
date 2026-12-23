@@ -1,0 +1,67 @@
+import { defineTheme } from '@astryxdesign/core/theme'
+
+/** Points Astryx at src/styles/tokens.css. No value of the look lives here. After a change: npm run theme. */
+export const signosTheme = defineTheme({
+  name: 'signos',
+  tokens: {
+    '--color-accent': 'var(--blue)',
+    '--color-on-accent': 'var(--on-blue)',
+    '--color-text-primary': 'var(--ink)',
+    '--color-text-secondary': 'var(--ink-soft)',
+    '--color-text-accent': 'var(--blue)',
+    '--color-text-error': 'var(--bad)',
+    '--color-icon-primary': 'var(--ink)',
+    '--color-icon-secondary': 'var(--ink-soft)',
+    '--color-icon-accent': 'var(--blue)',
+    '--color-background-body': 'var(--ground)',
+    '--color-background-surface': 'var(--panel)',
+    '--color-background-card': 'var(--panel)',
+    '--color-background-muted': 'var(--ground-2)',
+    '--color-background-popover': 'var(--panel)',
+    '--color-neutral': 'var(--quiet)',
+    '--color-overlay-hover': 'transparent',
+    '--color-overlay-pressed': 'transparent',
+    '--color-border': 'var(--line)',
+    '--color-border-emphasized': 'var(--line-control)',
+    '--color-border-control': 'var(--line-control)',
+    '--color-track': 'var(--line-control)',
+    '--focus-outline-width': '3px',
+    '--focus-outline-offset': '2px',
+    '--focus-outline-color': 'var(--focus)',
+    '--font-family-body': 'var(--font-text)',
+    '--font-family-heading': 'var(--font-display)',
+    '--size-element-sm': '44px',
+    '--size-element-md': '46px',
+    '--size-element-lg': '52px',
+    '--radius-inner': 'var(--corner-button)',
+    '--radius-element': 'var(--corner-button)',
+    '--radius-container': 'var(--corner-card)',
+    '--radius-page': 'var(--corner-stage)',
+    '--text-body-size': 'var(--size-text)',
+    '--text-body-weight': 'var(--weight-text)',
+    '--text-body-leading': '1.55',
+    '--text-large-size': 'var(--size-lead)',
+    '--text-large-weight': 'var(--weight-text)',
+    '--text-large-leading': '1.5',
+    '--text-label-size': 'var(--size-text)',
+    '--text-supporting-size': 'var(--size-small)',
+    '--text-supporting-leading': '1.5',
+    '--text-heading-1-size': 'var(--size-hero)',
+    '--text-heading-1-weight': 'var(--weight-display)',
+    '--text-heading-1-leading': '1.06',
+    '--text-heading-2-size': 'var(--size-title)',
+    '--text-heading-2-weight': 'var(--weight-display)',
+    '--text-heading-2-leading': '1.12',
+    '--text-heading-3-size': 'var(--size-heading)',
+    '--text-heading-3-weight': 'var(--weight-display)',
+    '--text-heading-3-leading': '1.25'
+  },
+  components: {
+    button: {
+      base: { fontFamily: 'var(--font-text)', fontWeight: 'var(--weight-strong)', fontSize: 'var(--size-text)', paddingInline: '1.125rem', backgroundColor: 'var(--quiet)', color: 'var(--ink)' },
+      'variant:primary': { backgroundColor: 'var(--blue)', color: 'var(--on-blue)' },
+      'size:lg': { paddingInline: '1.375rem' }
+    },
+    'text-input': { base: { fontSize: 'var(--size-text)' } }
+  }
+})
