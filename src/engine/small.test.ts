@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Action } from '@shared/actions'
+import { readAnswer } from './answers'
+import { describeAction } from './describe'
+import { interpret } from './interpret'
+import { bestMatch } from './match'
+import { matchShortcut } from './shortcuts'
+import { siteUrl } from './sites'
+
+describe('readAnswer', () => {
+  it.each(['Yes.', 'yes please', 'Yeah', 'OK', 'Do it.', 'Yes, do it', 'Correct'])('yes: %s', (s) => expect(readAnswer(s)).toBe(true))
+  it.each(['No.', 'no thanks', 'Cancel', 'Nope', 'Stop', "Don't do it", 'Wrong'])('no: %s', (s) => expect(readAnswer(s)).toBe(false))
+  it.each(['yes but not that one', 'no problem', 'I know', 'yesterday', 'Open Chrome', '', 'okay open Word'])('neither: %s', (s) =>
+    expect(readAnswer(s)).toBeNull()
+  )
+})
+
+describe('matchShortcut', () => {
+  const shortcuts = [{ id: '1', phrase: 'Good morning', action: { type: 'open_app', app: 'Outlook' } as Action }]
+  it('ignores case and punctuation', () => expect(matchShortcut('good MORNING!', shortcuts)).toEqual(shortcuts[0]!.action))
+  it('needs the whole sentence', () => expect(matchShortcut('Good morning everyone', shortcuts)).toBeNull())
+})
+
+describe('siteUrl', () => {
+  it.each([
+    ['YouTube', 'https://www.youtube.com/'],
+    ['gmail', 'https://mail.google.com/'],
+    ['wikipedia.org', 'https://wikipedia.org/'],
+    ['https://example.com', 'https://example.com/']
+  ])('%s', (site, url) => expect(siteUrl(site)).toBe(url))
+  it.each([
+    'javascript:alert(1)',
+    'file:///c:/x',
+    'http://a:b@example.com',
+    'user@example.com',
+    '127.0.0.1',
+    'localhost',
+    'example.com:8080',
+    'printer.local',
+    'аpple.com',
+    'xn--pple-43d.com',
+    'example.com/../../x',
+    'something unknown',
+    ''
+  ])('refuses %s', (site) => expect(siteUrl(site)).toBeNull())
+})
+
+describe('bestMatch', () => {
+  const id = (s: string) => s
+  const apps = ['Google Chrome', 'Word', 'WordPad', 'Excel', 'Visual Studio Code', 'Visual Studio 2026', 'Notepad', 'Calculator']
+  it.each([
+    ['chrome', 'Google Chrome'],
+    ['Word', 'Word'],
+    ['note pad', 'Notepad'],
+    ['calculater', 'Calculator'],
+    ['visual studio code', 'Visual Studio Code']
+  ])('%s', (name, expected) => expect(bestMatch(name, apps, id)).toBe(expected))
+  it.each(['visual studio', 'photoshop', 'o', '', 'the'])('does not guess for "%s"', (name) => expect(bestMatch(name, apps, id)).toBeNull())
+  it('treats the same name twice as one match', () => expect(bestMatch('word', ['Word', 'Word'], id)).toBe('Word'))
+})
+
+describe('describeAction', () => {
+  it('names the thing it acts on', () => {
+    expect(describeAction({ type: 'close_window', target: 'Notepad' }, null)).toEqual({ title: 'Close Notepad', question: 'Close Notepad?' })
+    expect(describeAction({ type: 'close_window' }, 'Untitled - Notepad').title).toBe('Close Untitled - Notepad')
+    expect(describeAction({ type: 'draft_email', to: 'Sam' }, null).title).toBe('Start an email to Sam')
+  })
+})
+
+describe('interpret', () => {
+  const open = (app: string): Action => ({ type: 'open_app', app })
+  const base = { shortcuts: [], questionOpen: false, askClaude: null }
+
+  it('does not ask Claude when a rule matches', async () => {
+    const askClaude = vi.fn(async () => open('x'))
+    expect(await interpret('Open Chrome', { ...base, askClaude })).toEqual({ kind: 'action', action: open('Chrome'), by: 'rules' })
+    expect(askClaude).not.toHaveBeenCalled()
+  })
+  it('does not ask Claude about a negated command', async () => {
+    const askClaude = vi.fn(async () => open('x'))
+    expect((await interpret("Don't open Chrome", { ...base, askClaude })).kind).toBe('unclear')
+    expect(askClaude).not.toHaveBeenCalled()
+  })
+  it('reads yes as an answer only while a question is open', async () => {
+    expect(await interpret('Yes', { ...base, questionOpen: true })).toEqual({ kind: 'answer', yes: true })
+    expect((await interpret('Yes', base)).kind).toBe('unclear')
+  })
+  it('a shortcut wins over a rule', async () => {
+    const shortcuts = [{ id: '1', phrase: 'open chrome', action: open('Edge') }]
+    expect(await interpret('Open Chrome.', { ...base, shortcuts })).toEqual({ kind: 'action', action: open('Edge'), by: 'shortcut' })
+  })
+  it('uses Claude for a loose sentence', async () => {
+    const r = await interpret('I feel like hearing some music', { ...base, askClaude: async () => open('Spotify') })
+    expect(r).toEqual({ kind: 'action', action: open('Spotify'), by: 'claude' })
+  })
+  it('drops an answer from Claude that is not on the list', async () => {
+    const askClaude = async () => ({ type: 'run_command', command: 'del *' }) as unknown as Action
+    expect(await interpret('clean my computer', { ...base, askClaude })).toEqual({ kind: 'unclear', reason: 'not_a_command' })
+  })
+  it('says so when Claude cannot be reached', async () => {
+    const askClaude = async () => Promise.reject(new Error('offline'))
+    expect(await interpret('I feel like music', { ...base, askClaude })).toEqual({ kind: 'unclear', reason: 'helper_unavailable' })
+    expect(await interpret('I feel like music', base)).toEqual({ kind: 'unclear', reason: 'helper_unavailable' })
+  })
+})
