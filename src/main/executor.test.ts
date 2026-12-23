@@ -11,24 +11,27 @@ let log: string[]
 let open: OpenWindow[]
 let sound: { level: number; muted: boolean }
 let desktop: Desktop
-let options: { focusWorks: boolean; blocked: bigint[]; typed: number | null; launchOpens: OpenWindow | null; closeWorks: boolean }
+let options: { focusWorks: boolean; blocked: bigint[]; typed: number | null; launchOpens: OpenWindow | null; closeWorks: boolean; keysHeld: boolean; pressWorks: boolean; during: (what: string) => void }
+let stop: AbortController
 
 beforeEach(() => {
   log = []
   open = [notepad, chrome]
   sound = { level: 40, muted: false }
-  options = { focusWorks: true, blocked: [], typed: null, launchOpens: null, closeWorks: true }
+  options = { focusWorks: true, blocked: [], typed: null, launchOpens: null, closeWorks: true, keysHeld: false, pressWorks: true, during: () => undefined }
+  stop = new AbortController()
   desktop = {
     windows: () => [...open],
     isOpen: (id) => open.some((w) => w.id === id),
     canControl: (id) => !options.blocked.includes(id),
-    focus: async (id) => (log.push(`focus ${id}`), options.focusWorks),
+    keysUp: async () => (options.during('keys'), !options.keysHeld),
+    focus: async (id) => (log.push(`focus ${id}`), options.during('focus'), options.focusWorks),
     close: (id) => {
       log.push(`close ${id}`)
       if (options.closeWorks) open = open.filter((w) => w.id !== id)
     },
     type: async (id, text) => (log.push(`type ${id} ${text}`), options.typed ?? text.length),
-    press: async (k) => void log.push(`press ${k}`),
+    press: async (k, id) => (log.push(`press ${k} in ${id}`), options.pressWorks),
     volume: () => ({ ...sound }),
     setVolume: (level) => void (sound.level = level),
     setMuted: (m) => void (sound.muted = m),
@@ -59,7 +62,7 @@ const prep = (action: Action, t: typeof target | null = target) =>
 async function run(action: Action, t: typeof target | null = target) {
   const p = await prep(action, t)
   if (!p.ok) throw new Error(p.message)
-  return { p, r: await p.run() }
+  return { p, r: await p.run(stop.signal) }
 }
 
 describe('apps', () => {
@@ -72,12 +75,24 @@ describe('apps', () => {
     options.launchOpens = { id: 9n, title: 'Document1 - Word', program: 'WINWORD' }
     const { r } = await run({ type: 'open_app', app: 'word' })
     expect(r).toMatchObject({ ok: true, message: 'Opened Word.', undo: { needsYes: true } })
-    await r.undo!.run()
+    await r.undo!.run(stop.signal)
     expect(log).toEqual(['launch Word', 'close 9'])
   })
   it('offers no undo when no new window shows up', async () => {
     const { r } = await run({ type: 'open_app', app: 'word' })
     expect(r.undo).toBeUndefined()
+  })
+  it('offers no undo for a window that belongs to something else', async () => {
+    options.launchOpens = { id: 9n, title: 'Update available', program: 'updater' }
+    const { r } = await run({ type: 'open_app', app: 'word' })
+    expect(r.undo).toBeUndefined()
+  })
+  it('undo leaves the window alone when it shows something else by then', async () => {
+    options.launchOpens = { id: 9n, title: 'Document1 - Word', program: 'WINWORD' }
+    const { r } = await run({ type: 'open_app', app: 'word' })
+    open = open.map((w) => (w.id === 9n ? { ...w, title: 'Thesis - Word' } : w))
+    expect(await r.undo!.run(stop.signal)).toMatchObject({ ok: false })
+    expect(log).toEqual(['launch Word'])
   })
   it('knows common short names', async () => {
     expect(await prep({ type: 'open_app', app: 'VS Code' })).toMatchObject({ title: 'Open Visual Studio Code' })
@@ -139,13 +154,91 @@ describe('typing and keys', () => {
   it('refuses to type if the window became something else after it was shown', async () => {
     const p = await prep({ type: 'type_text', text: 'x' })
     open = [{ ...notepad, title: 'Command Prompt' }]
-    expect(p.ok && (await p.run())).toMatchObject({ ok: false })
+    expect(p.ok && (await p.run(stop.signal))).toMatchObject({ ok: false })
     expect(log).toEqual([])
+  })
+  it('refuses to type if the window became something else while it came to the front', async () => {
+    options.during = (what) => what === 'focus' && (open = [{ ...notepad, title: 'Command Prompt' }])
+    const { r } = await run({ type: 'type_text', text: 'x' })
+    expect(r.ok).toBe(false)
+    expect(log).toEqual(['focus 1'])
   })
   it('presses keys in the window, and Win+D without one', async () => {
     await run({ type: 'press_key', key: 'copy' })
     await run({ type: 'press_key', key: 'show_desktop' }, null)
-    expect(log).toEqual(['focus 1', 'press copy', 'press show_desktop'])
+    expect(log).toEqual(['focus 1', 'press copy in 1', 'press show_desktop in null'])
+  })
+  it('says so when the key did not go in', async () => {
+    options.pressWorks = false
+    for (const key of ['copy', 'paste', 'show_desktop'] as const) {
+      const { r } = await run({ type: 'press_key', key })
+      expect(r).toMatchObject({ ok: false })
+      expect(r.undo).toBeUndefined()
+    }
+  })
+  it('does nothing and says why while a modifier key is held', async () => {
+    options.keysHeld = true
+    for (const action of [{ type: 'type_text', text: 'x' }, { type: 'press_key', key: 'copy' }, { type: 'press_key', key: 'show_desktop' }] as const) {
+      const { r } = await run(action)
+      expect(r.ok).toBe(false)
+      expect(r.message).toMatch(/held down/)
+    }
+    expect(log).toEqual([])
+  })
+  it('offers no Ctrl+Z when nothing was typed', async () => {
+    options.typed = 0
+    const { r } = await run({ type: 'type_text', text: 'hello' })
+    expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/nothing was typed/) })
+    expect(r.undo).toBeUndefined()
+  })
+  it('tells the program of the window, for the safety check', async () => {
+    expect(await prep({ type: 'type_text', text: 'x' })).toMatchObject({ program: 'Notepad' })
+  })
+})
+
+describe('stopping', () => {
+  const actions: Action[] = [
+    { type: 'open_app', app: 'word' },
+    { type: 'open_website', site: 'YouTube' },
+    { type: 'web_search', query: 'cats' },
+    { type: 'type_text', text: 'hello' },
+    { type: 'press_key', key: 'copy' },
+    { type: 'press_key', key: 'show_desktop' },
+    { type: 'switch_window', target: 'chrome' },
+    { type: 'close_window' },
+    { type: 'volume', change: 'up' },
+    { type: 'set_volume', level: 5 },
+    { type: 'open_file', name: 'budget' },
+    { type: 'draft_email', to: 'Sam' }
+  ]
+  it.each(actions)('%o does nothing after a stop', async (action) => {
+    stop.abort()
+    const { r } = await run(action)
+    expect(r).toEqual({ ok: false, message: 'Stopped, so nothing was done.' })
+    expect(log).toEqual([])
+    expect(sound.level).toBe(40)
+  })
+  it.each(['keys', 'focus'])('a stop during the wait for %s keeps the text and the key out', async (when) => {
+    options.during = (what) => what === when && stop.abort()
+    for (const action of [{ type: 'type_text', text: 'x' }, { type: 'press_key', key: 'enter' }] as const) {
+      stop = new AbortController()
+      const { r } = await run(action)
+      expect(r).toMatchObject({ ok: false, message: 'Stopped, so nothing was done.' })
+    }
+    expect(log.filter((l) => !l.startsWith('focus'))).toEqual([])
+  })
+  it('a stop between chunks of typing says that only part went in', async () => {
+    desktop.type = async () => (stop.abort(), 2)
+    const { r } = await run({ type: 'type_text', text: 'hello' })
+    expect(r).toMatchObject({ ok: false, message: 'Stopped, so only part of the text was typed.' })
+    expect(r.undo).toBeDefined()
+  })
+  it('undo can be stopped too', async () => {
+    const { r } = await run({ type: 'type_text', text: 'hello' })
+    log = []
+    options.during = (what) => what === 'focus' && stop.abort()
+    expect((await r.undo!.run(stop.signal)).ok).toBe(false)
+    expect(log).toEqual(['focus 1'])
   })
 })
 
@@ -155,11 +248,33 @@ describe('windows', () => {
     expect(p).toMatchObject({ title: 'Close Untitled - Notepad', targetWindow: 'Untitled - Notepad' })
     expect(log).toEqual(['close 1'])
   })
-  it('switches to the most recent of several, and undo goes back', async () => {
-    open = [notepad, chrome2, chrome]
+  it('switches, and undo goes back', async () => {
     const { r } = await run({ type: 'switch_window', target: 'chrome' })
-    await r.undo!.run()
-    expect(log).toEqual(['focus 3', 'focus 1'])
+    await r.undo!.run(stop.signal)
+    expect(log).toEqual(['focus 2', 'focus 1'])
+  })
+  it('will not guess which window to switch to, and names them', async () => {
+    open = [notepad, chrome2, chrome]
+    const p = await prep({ type: 'switch_window', target: 'chrome' })
+    expect(p).toMatchObject({ ok: false })
+    expect(!p.ok && p.message).toContain('YouTube - Google Chrome, Notepad tips - Google Chrome')
+  })
+  it('switches to the only other one when the window in use fits too', async () => {
+    open = [chrome2, chrome, notepad]
+    expect(await prep({ type: 'switch_window', target: 'chrome' }, { id: 3n, title: 'x' })).toMatchObject({ title: 'Switch to Notepad tips - Google Chrome' })
+    open = [chrome2, chrome, { ...chrome, id: 4n, title: 'Maps - Google Chrome' }]
+    expect(await prep({ type: 'switch_window', target: 'chrome' }, { id: 3n, title: 'x' })).toMatchObject({ ok: false })
+  })
+  it.each([{ title: 'Letter - Notepad' }, { program: 'other' }])('does not close a window that became %o after it was shown', async (change) => {
+    const p = await prep({ type: 'close_window' })
+    open = [{ ...notepad, ...change }, chrome]
+    expect(p.ok && (await p.run(stop.signal))).toMatchObject({ ok: false })
+    expect(log).toEqual([])
+  })
+  it('still closes a window that only got its unsaved mark', async () => {
+    const p = await prep({ type: 'close_window' })
+    open = [{ ...notepad, title: '*Untitled - Notepad' }, chrome]
+    expect(p.ok && (await p.run(stop.signal))).toMatchObject({ ok: true })
   })
   it('will not guess which window to close', async () => {
     open = [notepad, chrome, chrome2]
@@ -187,7 +302,7 @@ describe('sound', () => {
     const { r } = await run({ type: 'volume', change: 'up' })
     expect(sound.level).toBe(50)
     expect(r.message).toBe('Volume is 50 percent.')
-    await r.undo!.run()
+    await r.undo!.run(stop.signal)
     expect(sound).toEqual({ level: 40, muted: false })
   })
   it('turning it up also turns off mute', async () => {

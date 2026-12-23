@@ -20,8 +20,8 @@ export function useCoach(on: boolean, mirrored: boolean): Tip | null {
 
 const NOTHING: Held = { answer: null, progress: 0, done: false }
 
-/** A thumb held up or down for a second. `question` starts the count again, so an old thumb cannot answer a new question. */
-export function useThumb(on: boolean, question: string, onAnswer: (answer: 'up' | 'down') => void): Held {
+/** A thumb held up or down for a second. Each offer starts the count again, so an old thumb cannot answer a new question. */
+export function useThumb(on: boolean, offerId: number, onAnswer: (answer: 'up' | 'down', offerId: number) => void): Held {
   const [held, setHeld] = useState(NOTHING)
   const answer = useRef(onAnswer)
   answer.current = onAnswer
@@ -34,8 +34,8 @@ export function useThumb(on: boolean, question: string, onAnswer: (answer: 'up' 
       // Two thumbs that disagree answer nothing.
       const now = hold(seen.every((a) => a === seen[0]) ? (seen[0] ?? null) : null, performance.now())
       setHeld((old) => (old.answer === now.answer && old.progress === now.progress ? old : now))
-      if (now.done) answer.current(now.answer!)
+      if (now.done) answer.current(now.answer!, offerId)
     })
-  }, [on, question])
+  }, [on, offerId])
   return held
 }

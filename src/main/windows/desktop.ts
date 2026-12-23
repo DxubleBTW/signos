@@ -23,13 +23,16 @@ export interface Desktop {
   isOpen(id: bigint): boolean
   /** False if Windows blocks input into this window because it runs as administrator. */
   canControl(id: bigint): boolean
+  /** Waits for held Ctrl, Alt, Shift and Windows keys. False if one stays down. */
+  keysUp(signal: AbortSignal): Promise<boolean>
   /** True only if the window really is in front afterwards. */
-  focus(id: bigint): Promise<boolean>
+  focus(id: bigint, signal: AbortSignal): Promise<boolean>
   /** Asks the window to close, the same as its X button. */
   close(id: bigint): void
-  /** Types into `id` and stops if another window comes to the front. Returns how many characters went in. */
-  type(id: bigint, text: string): Promise<number>
-  press(key: KeyCommand | 'undo'): Promise<void>
+  /** Types into `id` and stops at `signal` or if another window comes to the front. Returns how many characters went in. */
+  type(id: bigint, text: string, signal: AbortSignal): Promise<number>
+  /** Presses the key only if `id` is in front. Null is for keys that go to Windows itself. False if it was not pressed. */
+  press(key: KeyCommand | 'undo', id: bigint | null, signal: AbortSignal): Promise<boolean>
   volume(): { level: number; muted: boolean }
   setVolume(level: number): void
   setMuted(muted: boolean): void

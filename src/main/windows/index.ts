@@ -18,6 +18,7 @@ export function createDesktop(): Desktop {
     windows: user32.listWindows,
     isOpen: user32.isOpen,
     canControl: user32.canControl,
+    keysUp: user32.keysUp,
     focus: user32.focus,
     close: user32.close,
     type: user32.type,

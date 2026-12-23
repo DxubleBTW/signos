@@ -137,8 +137,8 @@ function send(keys: { vk?: number; unit?: number; up?: boolean }[]): number {
   return SendInput(keys.length, buf, 40)
 }
 
-export async function focus(h: Handle): Promise<boolean> {
-  if (!isOpen(h)) return false
+export async function focus(h: Handle, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted || !isOpen(h)) return false
   const inFront = () => big(GetForeground()) === h
   if (IsIconic(h)) ShowWindow(h, 9)
   if (inFront()) return true
@@ -159,6 +159,7 @@ export async function focus(h: Handle): Promise<boolean> {
     }
   ]
   for (const attempt of attempts) {
+    if (signal?.aborted) return false
     attempt()
     for (let i = 0; i < 6; i++) {
       if (inFront()) {
@@ -175,21 +176,31 @@ export async function focus(h: Handle): Promise<boolean> {
 export const close = (h: Handle): void => void PostMessage(h, 0x10, 0, 0)
 
 /** Held Ctrl, Alt, Shift or Windows keys would turn typing into shortcuts. */
-async function modifiersUp(): Promise<void> {
-  for (let i = 0; i < 40; i++) {
-    if (![0x10, 0x11, 0x12, 0x5b, 0x5c].some((k) => KeyState(k) & 0x8000)) return
-    await wait(50)
-  }
+const modifierHeld = () => [0x10, 0x11, 0x12, 0x5b, 0x5c].some((k) => KeyState(k) & 0x8000)
+
+/** Waits up to two seconds for the user to let go of them. False if one is still down. */
+export async function keysUp(signal: AbortSignal): Promise<boolean> {
+  for (let i = 0; i < 40 && modifierHeld() && !signal.aborted; i++) await wait(50)
+  return !modifierHeld()
 }
 
-export async function type(h: Handle, text: string): Promise<number> {
-  await modifiersUp()
+/** Everything that has to be true at the very moment keys are sent. */
+const maySend = (h: Handle | null, signal: AbortSignal) => !signal.aborted && !modifierHeld() && (h === null || big(GetForeground()) === h)
+
+export async function type(h: Handle, text: string, signal: AbortSignal): Promise<number> {
+  await keysUp(signal)
   let done = 0
   for (const piece of text.match(/[\s\S]{1,16}/gu) ?? []) {
-    if (big(GetForeground()) !== h) break
+    if (!maySend(h, signal)) break
     const units = Array.from({ length: piece.length }, (_, i) => piece.charCodeAt(i))
-    send(units.flatMap((unit) => [{ unit }, { unit, up: true }]))
-    done += piece.length
+    const keys = units.flatMap((unit) => [{ unit }, { unit, up: true }])
+    const taken = send(keys)
+    done += Math.ceil(taken / 2)
+    if (taken < keys.length) {
+      // Windows took only some of them. Do not leave the last one down.
+      if (taken % 2) send([keys[taken]!])
+      break
+    }
     await wait(15)
   }
   return done
@@ -210,9 +221,15 @@ const COMBOS: Record<KeyCommand | 'undo', number[]> = {
   new_tab: [CTRL, 0x54],
   show_desktop: [0x5b, 0x44]
 }
-export async function press(key: KeyCommand | 'undo'): Promise<void> {
-  await modifiersUp()
+/** `h` is the window that has to be in front. Null is only for keys that go to Windows itself. False if nothing was pressed. */
+export async function press(key: KeyCommand | 'undo', h: Handle | null, signal: AbortSignal): Promise<boolean> {
+  await keysUp(signal)
+  if (!maySend(h, signal)) return false
   const combo = COMBOS[key]
-  send([...combo.map((vk) => ({ vk })), ...combo.toReversed().map((vk) => ({ vk, up: true }))])
+  const up = combo.toReversed().map((vk) => ({ vk, up: true }))
+  const all = send([...combo.map((vk) => ({ vk })), ...up]) === combo.length * 2
+  // A key that went down without coming up would change everything the user types next.
+  if (!all) for (const k of up) send([k])
   await wait(50)
+  return all
 }

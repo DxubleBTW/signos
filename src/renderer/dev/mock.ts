@@ -43,8 +43,9 @@ const CLIP_WORDS: Record<string, string> = {
   'volume-down': 'volume down'
 }
 
+let views = 0
 function view(action: Action, title: string, question: string, warnings: string[] = [], by: ActionView['by'] = 'rules'): ActionView {
-  return { action, title, question, warnings, needsYes: warnings.length > 0 || by === 'claude', by }
+  return { id: ++views, action, title, question, warnings, details: [], needsYes: warnings.length > 0 || by === 'claude', by }
 }
 
 /** A tiny stand-in for the engine, enough to click through the gallery. */
@@ -113,7 +114,7 @@ export function createMock(opts: MockOptions = {}): SignosApi {
   window.setInterval(() => {
     if (state.phase !== 'review' || state.autoRunAt === null || Date.now() < state.autoRunAt) return
     if (opts.frozen) set({ autoRunAt: Date.now() + settings.autoRunSeconds * 1000 })
-    else void api.confirm()
+    else if (state.action) void api.confirm(state.action.id)
   }, 200)
 
   const work = (sentence: string, edited: boolean) => {
@@ -192,9 +193,9 @@ export function createMock(opts: MockOptions = {}): SignosApi {
       set({ phase: 'finishing' })
       later(500, () => work(text, false))
     },
-    async confirm() {
+    async confirm(offerId) {
       const a = state.action
-      if (!a) return
+      if (!a || a.id !== offerId) return
       clearTimers()
       set({ phase: 'running', autoRunAt: null, message: null })
       later(700, () => {

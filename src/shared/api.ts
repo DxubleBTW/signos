@@ -27,8 +27,8 @@ export interface SignosApi {
   startSentence(): Promise<void>
   endSentence(): Promise<void>
 
-  /** Yes. Runs the action that is shown. */
-  confirm(): Promise<void>
+  /** Yes. Runs the action that is shown, if its `id` still is `offerId`. */
+  confirm(offerId: number): Promise<void>
   /** No. Drops the action that is shown. */
   cancel(): Promise<void>
   /** Stops the countdown, for example when the user starts to edit the words. */

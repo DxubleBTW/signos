@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { BrowserWindow, Menu, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, protocol, safeStorage, screen, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import type { PanelPage, Result, SignosApi } from '@shared/api'
-import type { MediaCommand, MediaEvent } from '@shared/media'
+import type { MediaCommand } from '@shared/media'
+import { MediaEventSchema, OfferId } from './checks'
 import { createController, type TargetWindow } from './controller'
 import { createExecutor } from './executor'
-import { serveClip, servePage } from './pages'
+import { clipProblem, serveClip, servePage } from './pages'
 import { createServerClient } from './serverClient'
 import { ServerError } from './serverError'
 import { createStore } from './store'
@@ -156,9 +157,9 @@ function main(): void {
     if (overlay.isMinimized()) overlay.restore()
     if (!overlay.isVisible()) overlay.showInactive()
   }
-  /** The camera is never on while the overlay is hidden. */
+  /** The camera is never on while the overlay is hidden, and nothing runs that the user cannot see. */
   function hideOverlay(): void {
-    if (controller.getState().listening) controller.stopListening()
+    controller.stopListening()
     overlay.hide()
   }
 
@@ -220,9 +221,14 @@ function main(): void {
     }
   }
 
+  /** Says so on screen if another app has the keys. */
+  function useHotkey(): void {
+    controller.hotkeyTaken(!setHotkey(store.settings().hotkey))
+  }
+
   function pauseHotkey(paused: boolean): void {
     globalShortcut.unregister(store.settings().hotkey)
-    if (!paused) setHotkey(store.settings().hotkey)
+    if (!paused) useHotkey()
   }
 
   function updateSettings(patch: unknown): Result {
@@ -235,10 +241,11 @@ function main(): void {
     if (!store.update(patch)) {
       if (typeof wanted === 'string' && wanted !== before.hotkey) {
         globalShortcut.unregister(wanted)
-        setHotkey(before.hotkey)
+        useHotkey()
       }
       return { ok: false, message: 'That setting could not be saved.' }
     }
+    if (typeof wanted === 'string' && wanted !== before.hotkey) controller.hotkeyTaken(false)
     const now = store.settings()
     if (app.isPackaged && now.startWithWindows !== before.startWithWindows) app.setLoginItemSettings({ openAtLogin: now.startWithWindows })
     if (now.compact !== before.compact || now.textSize !== before.textSize) resizeOverlay(now)
@@ -263,12 +270,20 @@ function main(): void {
     stopListening: controller.stopListening,
     startSentence: controller.startSentence,
     endSentence: controller.endSentence,
-    confirm: controller.confirm,
+    confirm: (id) => controller.confirm(OfferId.parse(id)),
     cancel: controller.cancel,
     holdAutoRun: controller.holdAutoRun,
     editTranscript: (t) => controller.editTranscript(text.parse(t)),
-    submitText: (t) => controller.submitText(text.parse(t)),
-    undo: controller.undo,
+    // These also come from the settings window. The question and the countdown are in the overlay.
+    submitText(t) {
+      const words = text.parse(t)
+      showOverlay()
+      return controller.submitText(words)
+    },
+    undo() {
+      showOverlay()
+      return controller.undo()
+    },
     clearHistory: controller.clearHistory,
     sendFeedback: (t) => controller.sendFeedback(text.parse(t)),
     getSettings: store.settings,
@@ -295,6 +310,8 @@ function main(): void {
       const picked = await dialog.showOpenDialog({ title: 'Pick a video to play in place of the camera', properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov'] }] })
       const path = picked.filePaths[0]
       if (picked.canceled || !path) return { ok: false, message: 'No video was picked.' }
+      const problem = await clipProblem(path)
+      if (problem) return { ok: false, message: problem }
       chosenClip = path
       controller.useClip({ url: `signos-clip://chosen/${Date.now()}`, synthetic: /^synthetic-/i.test(basename(path)) })
       return { ok: true, message: `${basename(path)} will play in place of the camera.` }
@@ -320,8 +337,10 @@ function main(): void {
     if (!fromUs(e) || typeof name !== 'string' || !Object.hasOwn(api, name)) throw new Error('not allowed')
     return api[name as keyof typeof api](...args)
   })
-  ipcMain.on('media-event', (e, event: MediaEvent) => {
-    if (fromUs(e) && e.sender === overlay.webContents) controller.onMedia(event)
+  ipcMain.on('media-event', (e, event: unknown) => {
+    if (!fromUs(e) || e.sender !== overlay.webContents) return
+    const checked = MediaEventSchema.safeParse(event)
+    if (checked.success) controller.onMedia(checked.data)
   })
 
   protocol.handle('signos', (req) => servePage(PAGES, req.url))
@@ -344,7 +363,7 @@ function main(): void {
   tray = new Tray(nativeImage.createFromPath(join(RESOURCES, 'tray.png')))
   tray.on('click', () => (overlay.isVisible() ? hideOverlay() : showOverlay()))
   updateTray(false)
-  setHotkey(store.settings().hotkey)
+  useHotkey()
   if (!store.settings().onboardingDone) openPanel('onboarding')
   void desktop.apps()
 
@@ -354,6 +373,6 @@ function main(): void {
     controller.stopListening()
   })
   app.on('will-quit', () => globalShortcut.unregisterAll())
-  powerMonitor.on('lock-screen', () => controller.getState().listening && controller.stopListening())
-  powerMonitor.on('suspend', () => controller.getState().listening && controller.stopListening())
+  powerMonitor.on('lock-screen', controller.stopListening)
+  powerMonitor.on('suspend', controller.stopListening)
 }

@@ -21,6 +21,8 @@ export interface WordsView {
 }
 
 export interface DecisionView {
+  /** Goes back with a Yes, so it can only answer this question. */
+  id: number
   kind: 'review' | 'confirm'
   title: string
   question: string
@@ -124,6 +126,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   let decision: DecisionView | null = null
   if ((phase === 'review' || phase === 'confirm') && action) {
     decision = {
+      id: action.id,
       kind: phase,
       title: action.title,
       question: action.question,
