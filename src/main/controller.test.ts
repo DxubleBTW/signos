@@ -267,6 +267,20 @@ describe('a sentence', () => {
     await sign('Open Photoshop')
     expect(state()).toMatchObject({ phase: 'unclear', message: 'I could not find an app called Photoshop.', action: null })
   })
+  it('words that were still being read when the user pressed a button are dropped', async () => {
+    await listen()
+    await sign('Close Notepad.')
+    c.onMedia({ type: 'signing_started' })
+    await c.confirm()
+    const after = state().phase
+    c.onMedia({ type: 'signing_stopped' })
+    c.onMedia({ type: 'final', itemId: 'j', text: 'Yes.', segments: [], confidence: 0.6, delayMs: 900 })
+    await settle()
+    expect(state().phase).toBe(after)
+    expect(ran).toEqual(['close_window'])
+    await sign('Open Chrome.')
+    expect(state().action?.action.type).toBe('open_app')
+  })
   it('two quick yeses run it once', async () => {
     await listen()
     await sign('Close Notepad')

@@ -9,6 +9,8 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'signos-'))
   await mkdir(join(dir, 'pages'))
   await writeFile(join(dir, 'pages', 'overlay.html'), 'hi')
+  await writeFile(join(dir, 'pages', 'hands.wasm'), 'w')
+  await writeFile(join(dir, 'pages', 'hands.task'), 'm')
   await writeFile(join(dir, 'secret.html'), 'no')
   await writeFile(join(dir, 'a.mp4'), 'v')
 })
@@ -26,4 +28,14 @@ it('serves only video as a clip', async () => {
   expect((await serveClip(join(dir, 'a.mp4'))).status).toBe(200)
   expect((await serveClip(join(dir, 'secret.html'))).status).toBe(404)
   expect((await serveClip(null)).status).toBe(404)
+})
+it('serves the hand tracking files, which the policy lets run', async () => {
+  const wasm = await servePage(join(dir, 'pages'), 'signos://app/hands.wasm')
+  expect(wasm.headers.get('content-type')).toBe('application/wasm')
+  expect((await servePage(join(dir, 'pages'), 'signos://app/hands.task')).status).toBe(200)
+  const policy = wasm.headers.get('content-security-policy')!
+  expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval';")
+  // Also keeps the tracker's usage reports from leaving the PC.
+  expect(policy).toContain("connect-src 'self' https://api.sign-speak.com signos-clip:;")
+  expect(policy).not.toContain("'unsafe-eval'")
 })

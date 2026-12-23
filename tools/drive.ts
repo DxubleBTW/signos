@@ -19,7 +19,7 @@ export class Page {
       const msg = JSON.parse(String(m.data))
       if (msg.id) this.waiting.get(msg.id)?.(msg.result ?? msg)
       if (msg.method === 'Runtime.exceptionThrown') this.errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text)
-      if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') this.errors.push(msg.params.entry.text)
+      if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error' && !msg.params.entry.text.startsWith('INFO:')) this.errors.push(msg.params.entry.text)
     }
   }
   async ready(): Promise<void> {

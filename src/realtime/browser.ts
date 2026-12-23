@@ -1,3 +1,4 @@
+import { watchHands } from './hands'
 import { setStream } from './streams'
 import type { MediaEnv, VideoSource } from './session'
 
@@ -94,5 +95,6 @@ export const browserEnv = (): MediaEnv => ({
   openClip,
   record,
   show: setStream,
+  watchHands,
   now: () => performance.now()
 })

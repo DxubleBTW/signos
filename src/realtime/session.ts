@@ -1,3 +1,5 @@
+import type { HandFrame } from './hands'
+import { createTurns } from './turns'
 import type { MediaBridge, MediaCommand, MediaEvent, Segment } from '@shared/media'
 
 /**
@@ -12,6 +14,16 @@ const DROP_TIMEOUT_MS = 6_000
 const MAX_CANDIDATES = 50
 const START_KBPS = 1500
 const MAX_BITRATE = 2_500_000
+/** Sign-Speak reads 15 frames a second unless the session says otherwise. */
+const READ_FPS = 15
+/** Signing is noticed after it starts, so earlier frames are read too. Used when the hands did not show how many. */
+const USUAL_MISSED_MS = 1200
+const LEAD_IN_MS = 300
+const MOST_MISSED_MS = 5000
+/** Video takes longer to arrive than events. Without this wait the last sign of a clip would be cut off. */
+const VIDEO_LAG_MS = 300
+const BY_HAND_LIMIT_MS = 60_000
+const TICK_MS = 100
 
 export interface VideoSource {
   stream: MediaStream
@@ -31,6 +43,8 @@ export interface MediaEnv {
   openClip(clipUrl: string): Promise<VideoSource>
   record(stream: MediaStream): Recording
   show(name: 'camera' | 'avatar', stream: MediaStream | null): void
+  /** Follows the hands on this PC. Returns a function that stops it. */
+  watchHands(stream: MediaStream, cb: (frame: HandFrame) => void): () => void
   now(): number
 }
 
@@ -90,14 +104,14 @@ export function sharpFromTheStart(answer: string): string {
 }
 
 /** Sentences marked by hand, or by the clip itself, share this with the recorder. */
-function clipPlayer(source: VideoSource, isClip: boolean, active: () => boolean, emit: (e: MediaEvent) => void, marks: { start(): void; end(): void } | null) {
+function clipPlayer(source: VideoSource, isClip: boolean, active: () => boolean, emit: (e: MediaEvent) => void, marks: { start(): void; end(): void }) {
   return () => {
     if (!isClip) return
     source.play({
-      onStart: () => active() && marks?.start(),
+      onStart: () => active() && marks.start(),
       onEnd: () => {
         if (!active()) return
-        marks?.end()
+        marks.end()
         emit({ type: 'source', source: 'clip', ended: true })
       }
     })
@@ -116,16 +130,41 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   let stoppedAt: number | null = null
   let avatarBusy = false
   let dropped: ReturnType<typeof setTimeout> | undefined
+  let byHandLimit: ReturnType<typeof setTimeout> | undefined
+  let unwatch = (): void => undefined
   const found: (RTCIceCandidate | null)[] = []
   let trickling = false
   const auth = { authorization: `Bearer ${c.clientSecret}` }
 
+  function startSentence(missedMs = 0): void {
+    send('slr.start', { preroll_frames: Math.round((missedMs / 1000) * READ_FPS) })
+    clearTimeout(byHandLimit)
+    if (!c.handsFree) byHandLimit = setTimeout(endSentence, BY_HAND_LIMIT_MS)
+  }
+  function endSentence(): void {
+    clearTimeout(byHandLimit)
+    send('slr.stop')
+  }
+  const turns = createTurns({
+    start(missed) {
+      startSentence(Math.min((missed ?? USUAL_MISSED_MS) + LEAD_IN_MS, MOST_MISSED_MS))
+      setSigning(true)
+    },
+    stop() {
+      endSentence()
+      setSigning(false)
+    }
+  })
+  const ticker = setInterval(() => turns.tick(env.now()), TICK_MS)
   const answerTimer = setTimeout(() => fail('connect_failed'), ANSWER_TIMEOUT_MS)
 
   function release(): void {
     open = false
     clearTimeout(answerTimer)
     clearTimeout(dropped)
+    clearTimeout(byHandLimit)
+    clearInterval(ticker)
+    unwatch()
     source?.stop()
     env.show('camera', null)
     env.show('avatar', null)
@@ -190,17 +229,20 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
         emit({ type: 'admitted' })
         return play()
       case 'sign_activity_detection.activity':
-        return setSigning(e.state === 'signing')
+        if (c.handsFree) turns.activity(e.state === 'signing', env.now())
+        return
       case 'slr.started':
-        return setSigning(true)
+        if (!c.handsFree) setSigning(true)
+        return
       case 'slr.stopped':
-        return setSigning(false)
+        if (!c.handsFree) setSigning(false)
+        return
       case 'slr.transcript.delta':
         if (typeof e.text === 'string') emit({ type: 'partial', itemId: String(e.item_id), text: e.text })
         return
       case 'slr.transcript.done':
         if (typeof e.text !== 'string') return
-        setSigning(false)
+        if (!c.handsFree) setSigning(false)
         emit({
           type: 'final',
           itemId: String(e.item_id),
@@ -244,8 +286,9 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       return fail(c.clipUrl ? 'clip_failed' : cameraProblem(e))
     }
     env.show('camera', source.stream)
-    const byHand = { start: () => send('slr.start'), end: () => send('slr.stop') }
-    play = clipPlayer(source, c.clipUrl !== null, () => open, emit, c.handsFree ? null : byHand)
+    unwatch = env.watchHands(source.stream, (hands) => c.handsFree && live && turns.hands(hands, env.now()))
+    const marks = c.handsFree ? { start: () => undefined, end: () => void setTimeout(() => open && turns.end(), VIDEO_LAG_MS) } : { start: () => startSentence(), end: endSentence }
+    play = clipPlayer(source, c.clipUrl !== null, () => open, emit, marks)
 
     try {
       pc = new env.Peer({ iceServers: c.iceServers })
@@ -296,8 +339,8 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   void start()
 
   return {
-    startSentence: () => send('slr.start'),
-    endSentence: () => send('slr.stop'),
+    startSentence: () => startSentence(),
+    endSentence,
     playClip(url) {
       void source?.swap(url).then(
         () => open && live && play(),

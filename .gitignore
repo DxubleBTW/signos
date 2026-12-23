@@ -14,6 +14,9 @@ coverage/
 *.pem
 *.pfx
 
+# copied from node_modules and resources by tools/copy-hands.mjs
+src/renderer/public/hands/
+
 # recordings and generated clips never go in the repo
 recordings/
 clips/

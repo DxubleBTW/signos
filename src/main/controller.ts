@@ -78,6 +78,9 @@ export function createController(deps: ControllerDeps) {
   let sessionNo = 0
   /** Goes up with every new sentence, answer or edit. A late answer for old words is ignored. */
   let turn = 0
+  /** Sentences that are still being read, and how many of those the user already answered in another way. */
+  let reading = 0
+  let dropped = 0
   let autoRun: NodeJS.Timeout | undefined
   let quiet: NodeJS.Timeout | undefined
   let sessionEnd: NodeJS.Timeout | undefined
@@ -116,6 +119,7 @@ export function createController(deps: ControllerDeps) {
   function endSession(): void {
     sessionNo++
     turn++
+    reading = dropped = 0
     clearTimers()
     clearTimeout(quiet)
     clearTimeout(sessionEnd)
@@ -180,6 +184,7 @@ export function createController(deps: ControllerDeps) {
 
   function signingStarted(): void {
     touch()
+    reading++
     clearTimeout(backToReady)
     deps.onEvent('signing_started')
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
@@ -300,6 +305,11 @@ export function createController(deps: ControllerDeps) {
   async function finalWords(raw: string, segs: Segment[]): Promise<void> {
     touch()
     deps.onEvent('final')
+    reading = Math.max(0, reading - 1)
+    if (dropped > 0) {
+      dropped--
+      return
+    }
     const text = raw.replace(/\s+/g, ' ').trim()
     if (!text) {
       if (questionOpen()) set({ message: 'No words came through. Sign yes or no, or use the buttons.' })
@@ -316,6 +326,7 @@ export function createController(deps: ControllerDeps) {
     const view = state.action
     if (!prepared || !view || !questionOpen()) return
     clearTimers()
+    dropped = reading
     shown = null
     const mine = ++turn
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
@@ -347,6 +358,7 @@ export function createController(deps: ControllerDeps) {
       return
     }
     clearTimers()
+    dropped = reading
     turn++
     shown = null
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })

@@ -36,7 +36,7 @@ const CLIPS = [
 
 /** The label sits on its own strip, so it never covers the hands. A short still goes on each end. */
 export const LABEL_FILTER = [
-  'tpad=start_mode=clone:start_duration=0.5:stop_mode=clone:stop_duration=1',
+  'tpad=start_mode=clone:start_duration=0.5:stop_mode=clone:stop_duration=0.5',
   'pad=iw:ih+64:0:0:color=white',
   "drawtext=fontfile='C\\:/Windows/Fonts/segoeui.ttf':text='Synthetic test clip, made with an avatar':fontsize=30:fontcolor=0x14181B:x=(w-text_w)/2:y=h-46",
   'scale=trunc(iw/2)*2:trunc(ih/2)*2'

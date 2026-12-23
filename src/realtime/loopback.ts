@@ -9,6 +9,7 @@ export function loopbackFetch(): MediaEnv['fetch'] {
   let pc: RTCPeerConnection | null = null
   let channel: RTCDataChannel | null = null
   let item = 0
+  let stopped: () => void = () => undefined
   const send = (e: Record<string, unknown>) => channel?.readyState === 'open' && channel.send(JSON.stringify({ event_id: crypto.randomUUID(), client_event_id: null, ...e }))
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -30,15 +31,15 @@ export function loopbackFetch(): MediaEnv['fetch'] {
   async function sentence(text: string): Promise<void> {
     const item_id = `item_${++item}`
     send({ type: 'sign_activity_detection.activity', state: 'signing' })
-    send({ type: 'slr.started' })
     const words = text.split(' ')
     for (let i = 1; i <= words.length; i++) {
       await wait(250)
       send({ type: 'slr.transcript.delta', item_id, text: words.slice(0, i).join(' ') })
     }
     await wait(200)
-    send({ type: 'sign_activity_detection.activity', state: 'idle' })
-    send({ type: 'slr.stopped' })
+    // The app answers this with slr.stop. The final words wait for it, as they do in a real call.
+    setTimeout(() => send({ type: 'sign_activity_detection.activity', state: 'idle' }))
+    await new Promise<void>((r) => (stopped = r))
     await wait(600)
     send({ type: 'slr.transcript.done', item_id, model: 'mock', text, segments: [{ id: `seg_${item}`, start: 0, end: 1, text }], confidence: 0.6 })
   }
@@ -56,7 +57,10 @@ export function loopbackFetch(): MediaEnv['fetch'] {
     }
     if (e.type === 'slg.cancel') send({ type: 'slg.canceled' })
     if (e.type === 'slr.start') send({ type: 'slr.started' })
-    if (e.type === 'slr.stop') send({ type: 'slr.stopped' })
+    if (e.type === 'slr.stop') {
+      send({ type: 'slr.stopped' })
+      stopped()
+    }
   }
 
   return async (_url, init) => {

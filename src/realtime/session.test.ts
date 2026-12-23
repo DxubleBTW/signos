@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { MediaCommand, MediaEvent } from '@shared/media'
+import type { HandFrame } from './hands'
 import { sharpFromTheStart, startMedia, type MediaEnv, type VideoSource } from './session'
 
 const API = 'https://api.sign-speak.com/v1/realtime/calls'
-type Sent = { type: string; event_id: string; text?: string }
+type Sent = { type: string; event_id: string; text?: string; preroll_frames?: number }
 
 class FakeChannel {
   readyState = 'connecting'
@@ -69,6 +70,7 @@ let env: MediaEnv
 let calls: { url: string; method: string; body: string | undefined; headers: Record<string, string> }[]
 let respond: (method: string) => Response
 let shown: Record<string, unknown>
+let hands: ((h: HandFrame) => void) | null
 const settle = () => vi.advanceTimersByTimeAsync(0)
 const connect: MediaCommand = { type: 'connect', clientSecret: 's8k_cs_1', iceServers: [{ urls: 'stun:x' }], cameraId: null, clipUrl: null, handsFree: true }
 const server = (e: Record<string, unknown>) => FakePeer.last.channel.onmessage!({ data: JSON.stringify(e) })
@@ -79,6 +81,7 @@ beforeEach(() => {
   events = []
   calls = []
   shown = {}
+  hands = null
   source = { stream: { getVideoTracks: () => [{ kind: 'video' }] } as never, play: vi.fn<VideoSource['play']>(), stop: vi.fn<VideoSource['stop']>(), swap: vi.fn(async () => undefined) }
   respond = (method) => (method === 'POST' ? new Response('answer-sdp', { status: 201, headers: { location: '/v1/realtime/calls/call_7' } }) : new Response(null, { status: 204 }))
   env = {
@@ -91,6 +94,7 @@ beforeEach(() => {
     openClip: vi.fn(async () => source),
     record: vi.fn(),
     show: (name, stream) => void (shown[name] = stream),
+    watchHands: (_stream, cb) => ((hands = cb), () => void (hands = null)),
     now: () => Date.now()
   }
   startMedia({ onCommand: (cb) => ((command = cb), () => undefined), emit: (e) => events.push(e) }, env)
@@ -201,8 +205,8 @@ describe('during a call', () => {
     server({ type: 'slr.started' })
     server({ type: 'slr.transcript.delta', item_id: 'i1', text: 'Open' })
     server({ type: 'sign_activity_detection.activity', state: 'idle' })
-    await vi.advanceTimersByTimeAsync(700)
     server({ type: 'slr.stopped' })
+    await vi.advanceTimersByTimeAsync(700)
     server({ type: 'slr.transcript.done', item_id: 'i1', text: 'Open Chrome.', confidence: 0.6, segments: [{ id: 's', start: 0, end: 1, text: 'Open Chrome.' }] })
     expect(events).toEqual([
       { type: 'signing_started' },
@@ -210,7 +214,59 @@ describe('during a call', () => {
       { type: 'signing_stopped' },
       { type: 'final', itemId: 'i1', text: 'Open Chrome.', segments: [{ id: 's', start: 0, end: 1, text: 'Open Chrome.' }], confidence: 0.6, delayMs: 700 }
     ])
-    expect(FakePeer.last.channel.sent).toEqual([])
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop'])
+    expect(FakePeer.last.channel.sent[0]!.preroll_frames).toBeGreaterThan(0)
+  })
+  it('hands-free: ends the sentence itself when the hands go down and Sign-Speak keeps reading', async () => {
+    await live()
+    const move = async (h: Partial<HandFrame>, ms: number) => {
+      for (let t = 0; t < ms; t += 50) {
+        hands!({ seen: 2, motion: 1, hands: [], ...h })
+        await vi.advanceTimersByTimeAsync(50)
+      }
+    }
+    server({ type: 'sign_activity_detection.activity', state: 'signing' })
+    await move({}, 2000)
+    await move({ seen: 0, motion: 0 }, 3000)
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop'])
+    expect(types().slice(-2)).toEqual(['signing_started', 'signing_stopped'])
+    server({ type: 'slr.transcript.delta', item_id: 'i1', text: 'late' })
+    await move({}, 1000)
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop', 'slr.start'])
+  })
+  it('hands-free: asks for the video from the moment the hands started to move', async () => {
+    await live()
+    for (let t = 0; t < 2000; t += 50) {
+      hands!({ seen: 1, motion: 3, hands: [] })
+      await vi.advanceTimersByTimeAsync(50)
+    }
+    server({ type: 'sign_activity_detection.activity', state: 'signing' })
+    const frames = FakePeer.last.channel.sent[0]!.preroll_frames!
+    expect(frames).toBeGreaterThanOrEqual(2 * 15)
+    expect(frames).toBeLessThanOrEqual(2.6 * 15)
+  })
+  it('hands-free: the end of a test clip ends the sentence', async () => {
+    await live({ ...connect, clipUrl: 'signos-clip://a' })
+    server({ type: 'sign_activity_detection.activity', state: 'signing' })
+    source.play.mock.calls[0]![0].onEnd()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop'])
+  })
+  it('stops watching the hands when the call ends', async () => {
+    await live()
+    expect(hands).not.toBeNull()
+    command({ type: 'disconnect' })
+    expect(hands).toBeNull()
+  })
+  it('by hand: a sentence left open is ended after a minute, and hands do not end it', async () => {
+    await live({ ...connect, handsFree: false })
+    command({ type: 'start_sentence' })
+    server({ type: 'sign_activity_detection.activity', state: 'idle' })
+    hands!({ seen: 1, motion: 1, hands: [] })
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start'])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakePeer.last.channel.sent.map((s) => s.type)).toEqual(['slr.start', 'slr.stop'])
   })
   it('by hand: start and stop are sent with unique ids', async () => {
     await live({ ...connect, handsFree: false })

@@ -11,17 +11,18 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "node tools/copy-hands.mjs && electron-vite dev",
+    "build": "node tools/copy-hands.mjs && electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "dist": "npm run build && electron-builder --win --publish never",
     "e2e": "npm run build:mock && tsx tools/e2e.ts",
-    "build:mock": "node tools/build-mock.mjs"
+    "build:mock": "node tools/copy-hands.mjs && node tools/build-mock.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
     "koffi": "^3.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

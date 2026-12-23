@@ -7,6 +7,8 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.task': 'application/octet-stream',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
@@ -17,12 +19,13 @@ const TYPES: Record<string, string> = {
 
 export const CSP = [
   "default-src 'none'",
-  "script-src 'self'",
+  // WebAssembly runs the hand tracking. It does not allow eval.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
   'media-src blob: mediastream:',
-  'connect-src https://api.sign-speak.com signos-clip:',
+  "connect-src 'self' https://api.sign-speak.com signos-clip:",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'"

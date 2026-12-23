@@ -198,7 +198,8 @@ export function createApp(deps: AppDeps) {
           slr: {
             model: 'iris.5.glance',
             interim: { model: 'iris.5.glimpse', rate_hz: 3 },
-            ...(handsFree && { sign_activity_detection: { enabled: true, autotrigger: true } })
+            // The app sends slr.start and slr.stop, so it can end a sentence that is not reported as finished.
+            ...(handsFree && { sign_activity_detection: { enabled: true, autotrigger: false } })
           },
           ...(avatar && { slg: { avatar, quality: 'fast' } })
         }
