@@ -12,11 +12,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const numbers = JSON.parse(`[${/thumb_up: read\(\[(.*?)\]/.exec(readFileSync(resolve('src/realtime/thumb.test.ts'), 'utf8'))[1]}]`)
 const THUMB_UP = Array.from({ length: 21 }, (_, i) => ({ x: numbers[i * 2] / (4 / 3), y: numbers[i * 2 + 1] }))
 
+// Several runs at once must not share a cache folder.
+app.setPath('userData', resolve('out/electron', String(process.pid)))
 app.disableHardwareAcceleration()
 app.on('window-all-closed', () => {})
 app.whenReady().then(async () => {
   mkdirSync(outDir, { recursive: true })
-  const open = async (query, w = 400, h = 700) => {
+  const open = async (query, w = 620, h = 720) => {
     const win = new BrowserWindow({ width: w, height: h, show: false, useContentSize: true, webPreferences: { offscreen: true } })
     const errors = []
     win.webContents.on('console-message', (e) => e.level === 'error' && errors.push(e.message))
@@ -36,10 +38,8 @@ app.whenReady().then(async () => {
   }
 
   let p = await open('view=overlay&fixture=idle&live=1')
-  p.move(20, 60)
-  await wait(500)
-  await p.shot('01-look-left')
-  p.move(200, 590)
+  await p.shot('01-idle')
+  p.move(415, 652)
   await wait(500)
   await p.shot('02-start-hover')
   await p.run(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'Start listening').click()`)
@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
   await p.shot('06-thumb-held')
   await wait(900)
   await p.run('clearInterval(window.hold)')
-  console.log('after the thumb:', await p.run(`document.querySelector('.status').textContent + ' ' + document.querySelector('h2').textContent`))
+  console.log('after the thumb:', await p.run(`document.querySelector('h1').textContent + ' | ' + document.querySelector('.card').innerText.replace(/\\n/g, ' ')`))
   p.close()
 
   p = await open('view=overlay&fixture=review&live=1&still=1')
@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
   await p.shot('07-one-word')
   p.close()
 
-  p = await open('view=panel&fixture=onboarding', 860, 700)
+  p = await open('view=panel&fixture=onboarding', 900, 680)
   const press = (text) => p.run(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click()`)
   await p.shot('08-onboarding')
   await press('Next')
@@ -105,7 +105,7 @@ app.whenReady().then(async () => {
   await p.shot('11-try')
   p.close()
 
-  p = await open('view=panel&fixture=shortcuts', 860, 700)
+  p = await open('view=panel&fixture=shortcuts', 900, 680)
   await press('Add a shortcut')
   await wait(300)
   await p.shot('12-shortcut')

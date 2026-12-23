@@ -10,7 +10,15 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PORT, page, sleep } from './drive'
+import koffi from 'koffi'
 import * as win from '../src/main/windows/user32'
+
+const user32 = koffi.load('user32.dll')
+koffi.struct('E2EPOINT', { x: 'long', y: 'long' })
+const windowFromPoint = user32.func('void* __stdcall WindowFromPoint(E2EPOINT p)')
+const ancestor = user32.func('void* __stdcall GetAncestor(void* hwnd, uint32 flags)')
+/** The window that would get a click at this place on the screen. */
+const clicked = (x: number, y: number) => koffi.address(ancestor(windowFromPoint({ x: Math.round(x), y: Math.round(y) }), 2))
 
 const profile = mkdtempSync(join(tmpdir(), 'signos-e2e-'))
 const typed = join(profile, 'typed.txt')
@@ -70,6 +78,15 @@ try {
   await sleep(700)
   await panel.shot('01-onboarding')
   await overlay.shot('02-no-code')
+
+  // Only the card may take clicks. The rest of the window is clear, and what is behind it must stay usable.
+  await sleep(600)
+  const place = await overlay.run<{ x: number; y: number; top: number; bottom: number; k: number }>(
+    `(() => { const c = document.querySelector('.card').getBoundingClientRect(); return { x: screenX + innerWidth / 2, y: screenY, top: c.top, bottom: c.bottom, k: devicePixelRatio } })()`
+  )
+  const hit = (y: number) => clicked(place.x * place.k, (place.y + y) * place.k)
+  const card = hit((place.top + place.bottom) / 2)
+  check('only the card takes clicks, not the clear part of the window above it', hit(place.top + 4) === card && hit(place.top - 60) !== card && hit(20) !== card, place)
   check('starts in practice mode without a code', (await state()).mode === 'practice')
   check('pages cannot reach Node', (await overlay.run('typeof require + typeof process')) === 'undefinedundefined')
   check('a wrong code is refused', !(await overlay.run<S>(`window.signos.setAccessCode('WRONG-CODE')`)).ok)
@@ -99,7 +116,7 @@ try {
   check('the avatar signs the action', s.avatarSigning)
   await sleep(300)
   await overlay.shot('04-type')
-  const playing = await overlay.run<number>(`document.querySelector('.stage-avatar video')?.videoWidth ?? 0`)
+  const playing = await overlay.run<number>(`document.querySelector('.avatar video')?.videoWidth ?? 0`)
   check('the avatar video arrives', playing > 0, playing)
   const offer = s.action.id as number
   await overlay.run(`window.signos.confirm(${offer - 1})`)

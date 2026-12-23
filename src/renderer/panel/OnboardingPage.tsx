@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { AppState } from '@shared/state'
 import type { Settings } from '@shared/settings'
-import { HandMark } from '../common/HandMark'
 import { overlayView } from '../lib/viewModel'
 import { AccessCode } from './AccessCode'
+import { BarDemo } from './BarDemo'
 import { PracticeStage, PracticeSteps, usePractice } from './Practice'
 import { HotkeyRecorder, Keys } from './HotkeyRecorder'
 import { TestClips } from './TestClips'
@@ -51,7 +51,7 @@ function TryCommand({ state, settings }: { state: AppState; settings: Settings }
 
   return (
     <div className="stack">
-      <p>Look at the SignOS window after each one. It shows the words and what it will do.</p>
+      <p>Watch the SignOS bar at the bottom of your screen after each one. It shows the words and what it will do.</p>
       <form className="field" onSubmit={submit}>
         <label htmlFor={`${id}-cmd`}>Type a command</label>
         <div className="type-row">
@@ -108,7 +108,7 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
         ) : step === 3 ? (
           <Keys accelerator={settings.hotkey} />
         ) : (
-          <HandMark pose={step === 4 ? (state.phase === 'done' ? 'up' : 'open') : 'rest'} />
+          <BarDemo />
         )}
       </div>
       <div className="onboarding-step" key={step}>
@@ -136,7 +136,8 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
             Finish setup
           </button>
         ) : (
-          <button type="button" className="primary" onClick={() => setStep((s) => s + 1)}>
+          // These two steps have a main button of their own.
+          <button type="button" className={step === 1 || step === 2 ? undefined : 'primary'} onClick={() => setStep((s) => s + 1)}>
             Next
           </button>
         )}

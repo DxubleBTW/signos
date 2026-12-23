@@ -13,6 +13,7 @@ files:
   - package.json
   - node_modules/koffi/{package.json,index.js,index.cjs,indirect.js,indirect.cjs,LICENSE.txt}
   - node_modules/koffi/lib/**
+  - node_modules/koffi/src/**/*.{js,cjs}
   - node_modules/@koromix/koffi-win32-x64/**
 extraResources:
   - { from: resources, to: ., filter: ["icon.ico", "icon.png", "tray*.png", "clips/clips.json", "clips/*.mp4"] }

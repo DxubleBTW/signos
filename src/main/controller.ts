@@ -229,7 +229,7 @@ export function createController(deps: ControllerDeps) {
       action: null,
       autoRunAt: null,
       queuePosition: null,
-      message: 'Live reading is not available right now. SignOS will record each sentence, then read it. This is slower.'
+      message: 'Live reading is not available right now.'
     })
     touch()
   }

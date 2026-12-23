@@ -1,17 +1,18 @@
 /** Every overlay phase and panel page side by side, for review and screenshots. Dev only. */
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { LOOKS, type LookId } from '@shared/looks'
 import '../common/base.css'
 import './gallery.css'
 import { OVERLAY_FIXTURES, PANEL_FIXTURES } from './fixtures'
 
-type Theme = 'light' | 'dark'
+type Theme = LookId
 type Size = 'normal' | 'large' | 'largest'
 
 const SIZES = {
   overlay: [
-    { label: '400 x 700', w: 400, h: 700 },
-    { label: '300 x 400 (small)', w: 300, h: 400 }
+    { label: '620 x 720', w: 620, h: 720 },
+    { label: '500 x 480 (small screen)', w: 500, h: 480 }
   ],
   panel: [
     { label: '900 x 680', w: 900, h: 680 },
@@ -46,10 +47,16 @@ function Gallery() {
           screen unless "Let actions run" is on.
         </p>
         <div className="row">
-          <label className="choice">
-            <input type="checkbox" checked={theme === 'dark'} onChange={(e) => setTheme(e.target.checked ? 'dark' : 'light')} />
-            <span className="text">Dark colors</span>
-          </label>
+          <div className="field">
+            <label htmlFor="g-theme">Colors</label>
+            <select id="g-theme" value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+              {LOOKS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <label className="choice">
             <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
             <span className="text">Let actions run</span>

@@ -22,8 +22,8 @@ it('refuses a bad change and keeps the old value', () => {
   expect(s.settings().autoRunSeconds).toBe(5)
 })
 it('keeps the good parts of a damaged file', async () => {
-  await writeFile(join(dir, 'settings.json'), JSON.stringify({ theme: 'dark', autoRunSeconds: 'soon', extra: 1, shortcuts: [{ id: 'a', phrase: 'x y', action: { type: 'run' } }] }))
-  expect(createStore(dir, crypt).settings()).toEqual({ ...defaultSettings, theme: 'dark' })
+  await writeFile(join(dir, 'settings.json'), JSON.stringify({ theme: 'nord', autoRunSeconds: 'soon', extra: 1, shortcuts: [{ id: 'a', phrase: 'x y', action: { type: 'run' } }] }))
+  expect(createStore(dir, crypt).settings()).toEqual({ ...defaultSettings, theme: 'nord' })
   await writeFile(join(dir, 'settings.json'), '{broken')
   expect(createStore(dir, crypt).settings()).toEqual(defaultSettings)
 })

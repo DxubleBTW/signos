@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Icon } from '../common/Icon'
 import type { WordsView } from '../lib/viewModel'
 
 interface Props {
@@ -116,9 +117,9 @@ export function Words({ words, editing, onEditingChange, offerFeedback }: Props)
 
   return (
     <div className="words-block">
-      <p className="muted">{words.label}</p>
       {parts.length > 0 && (
         <p className="words" data-final={words.final} data-editable={words.editable}>
+          {words.editable && <span className="words-label">{words.label}: </span>}
           {parts.map((word, i) => (
             // The key holds the word, so a word that changes comes in again.
             <span key={`${i} ${word}`}>
@@ -133,7 +134,7 @@ export function Words({ words, editing, onEditingChange, offerFeedback }: Props)
       {words.editable && (
         <div className="row links">
           <button type="button" className="link" ref={editButton} onClick={() => start(null)}>
-            Change the words
+            <Icon name="pencil" /> Change the words
           </button>
           {offerFeedback && !sent?.ok && (
             <button type="button" className="link" onClick={() => void sendFeedback()} disabled={sending}>

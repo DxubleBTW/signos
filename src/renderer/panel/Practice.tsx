@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { onHands, watchHands } from '@realtime/hands'
-import { HandMark } from '../common/HandMark'
 import { HandTrace } from '../common/HandTrace'
-import { PictureEdge } from '../common/PictureEdge'
+import { Icon } from '../common/Icon'
 import { createPractice, type Practice as Progress } from '../lib/practice'
 import { cameraProblem } from './Camera'
 
@@ -97,18 +96,19 @@ export type PracticeState = ReturnType<typeof usePractice>
 const CORNER_NAMES = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 
 export function PracticeStage({ practice: { video, status, progress } }: { practice: PracticeState }) {
-  if (status !== 'on') return <HandMark pose={status === 'starting' ? 'drum' : 'open'} />
-  if (progress.task === 'done') return <HandMark pose="up" />
+  if (status !== 'on' || progress.task === 'done')
+    return (
+      <div className="stage-tile" data-busy={status === 'starting'} data-done={progress.task === 'done'}>
+        <Icon name={progress.task === 'done' ? 'up' : 'hand'} />
+      </div>
+    )
   return (
-    <>
-    <PictureEdge mood="sign" mirrored beat={progress.corners.filter(Boolean).length + (progress.task === 'open' ? 0 : 1)} />
-    <div className="practice-picture" data-main>
+    <div className="practice-picture">
       <video ref={video} muted playsInline aria-label="Your camera" />
       {progress.task === 'corners' &&
         progress.corners.map((done, i) => <span key={i} className={`corner ${CORNER_NAMES[i]}`} data-done={done} aria-hidden="true" />)}
       <HandTrace ink />
     </div>
-    </>
   )
 }
 
@@ -137,7 +137,7 @@ export function PracticeSteps({ practice: { status, problem, progress, dark, sta
       <ol className="tasks">
         {TASKS.map((t, i) => (
           <li key={t.id} data-now={i === at} data-done={i < at}>
-            {t.text}
+            {i < at && <Icon name="check" />} {t.text}
             {i < at && <strong> Done.</strong>}
             {i === at && t.id === 'corners' && left < 4 && <strong> {left} left.</strong>}
           </li>

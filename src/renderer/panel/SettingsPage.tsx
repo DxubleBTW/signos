@@ -1,6 +1,8 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { LOOKS, type LookId } from '@shared/looks'
 import { AVATARS, type Settings } from '@shared/settings'
 import { FillButton } from '../common/FillButton'
+import { lookVars } from '../lib/look'
 import { AccessCode } from './AccessCode'
 import { CameraPicker } from './Camera'
 import { HotkeyRecorder } from './HotkeyRecorder'
@@ -63,6 +65,31 @@ function Radios<T extends string>({
   )
 }
 
+const PICTURES = LOOKS.map((look) => ({ id: look.id, name: look.name, vars: lookVars(look) as CSSProperties }))
+
+/** Pick a color theme from small pictures of it: a bar with its Yes button. The whole app changes at once. */
+function Looks({ value, onChange }: { value: LookId; onChange: (id: LookId) => void }) {
+  return (
+    <fieldset>
+      <legend>Colors</legend>
+      <div className="looks">
+        {PICTURES.map((p) => (
+          <label key={p.id} className="look">
+            <input type="radio" name="look" value={p.id} checked={value === p.id} onChange={() => onChange(p.id)} />
+            <span className="look-window" style={p.vars} aria-hidden="true">
+              <span>
+                <b>Aa</b>
+                <i />
+              </span>
+            </span>
+            <span className="look-name">{p.name}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 /** Move the slider, and the Yes button below shows how long that is. */
 function WaitTime({ value, save }: { value: number; save: SaveFn }) {
   const [seconds, setSeconds] = useState(value)
@@ -90,14 +117,14 @@ function WaitTime({ value, save }: { value: number; save: SaveFn }) {
       </div>
       <FillButton
         kind="yes"
-        label="Yes"
-        name="Yes, show me the wait time"
+        icon="check"
+        label="Yes, show me"
         held={0}
         timer={endsAt === null ? null : { endsAt, seconds }}
         onClick={() => setEndsAt(seconds ? Date.now() + seconds * 1000 : null)}
       />
       <p id={`${id}-hint`} className="hint">
-        Press this Yes to see the wait. Risky actions never run by themselves.
+        Press Yes to see how long that is. Risky actions never run by themselves.
       </p>
     </div>
   )
@@ -214,16 +241,13 @@ export function SettingsPage({ settings, hotkeyTaken, save }: { settings: Settin
               { value: 'largest', label: 'Largest' }
             ]}
           />
-          <Radios
-            legend="Colors"
-            value={settings.theme}
-            onChange={(theme) => void save({ theme })}
-            options={[
-              { value: 'system', label: 'Same as Windows' },
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' }
-            ]}
+          <Check
+            checked={settings.bigPicture}
+            onChange={(bigPicture) => void save({ bigPicture })}
+            label="Large camera picture"
+            hint="Shows a large picture above the bar, so you can check that your hands stay in it."
           />
+          <Looks value={settings.theme} onChange={(theme) => void save({ theme })} />
         </div>
       </section>
 

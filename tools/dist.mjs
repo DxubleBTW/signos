@@ -1,8 +1,9 @@
 // Builds the installer, then looks through every file in it for a key.
 //   SIGNOS_SERVER_URL=https://... npm run dist
 //   npm run dist -- --local      (for a check on this PC, uses 127.0.0.1:8787)
-import { execSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { execFileSync, execSync, spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = join(import.meta.dirname, '..')
@@ -19,7 +20,7 @@ const PARTS = {
   'React DOM': 'react-dom',
   Scheduler: 'scheduler',
   Zod: 'zod',
-  'Atkinson Hyperlegible Next (Braille Institute of America)': '@fontsource-variable/atkinson-hyperlegible-next'
+  'Phosphor Icons (Phosphor Icons)': '@phosphor-icons/core'
 }
 const notices = Object.entries(PARTS).map(([title, name]) => {
   const dir = join(root, 'node_modules', name)
@@ -33,6 +34,21 @@ writeFileSync(join(root, 'THIRD-PARTY.txt'), `SignOS includes these parts made b
 rmSync(join(root, 'release'), { recursive: true, force: true })
 run('npm run build')
 run('npx electron-builder --win --publish never')
+
+// A file missing from the package only shows when the packaged app starts, so start it with empty settings.
+// Page processes exist only once the bar and the first-start window have opened.
+const profile = mkdtempSync(join(tmpdir(), 'signos-start-'))
+const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env
+const started = spawn(join(root, 'release', 'win-unpacked', 'SignOS.exe'), [`--user-data-dir=${profile}`], { env, stdio: 'ignore' })
+const pages = () =>
+  Number(execFileSync('powershell', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='SignOS.exe'" | Where-Object { $_.ParentProcessId -eq ${started.pid} -and $_.CommandLine -like '*--type=renderer*' }).Count`], { encoding: 'utf8' }))
+let open = 0
+for (const end = Date.now() + 30_000; open === 0 && Date.now() < end; ) open = pages()
+try {
+  execSync(`taskkill /F /T /PID ${started.pid}`, { stdio: 'ignore' })
+} catch {}
+if (open === 0) throw new Error('The packaged app did not open a window. Start release/win-unpacked/SignOS.exe to see why.')
+console.log('The packaged app starts.')
 
 // The key check. Values are never printed.
 const secrets = ['sk-ant-', 'SIGN_SPEAK_API_KEY', 'ANTHROPIC_API_KEY']
