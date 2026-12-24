@@ -17,6 +17,7 @@
       "@engine/*": ["../src/engine/*"],
       "@app/*": ["../src/renderer/lib/*"],
       "@realtime/*": ["../src/realtime/*"],
+      "@main/*": ["../src/main/*"],
       "zod": ["./node_modules/zod"],
       "@mediapipe/tasks-vision": ["./node_modules/@mediapipe/tasks-vision"]
     }

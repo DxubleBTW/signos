@@ -57,6 +57,6 @@ describe('the list of sentences', () => {
   it('is grouped by the rules of the app', () => {
     expect(GROUPS.asks.map((l) => l.sentence)).toEqual(['Close Notepad', 'Type meet me at noon', 'Paste', 'Save', 'Press Enter'])
     expect(GROUPS.never.map((l) => l.sentence)).toEqual(["Don't close Notepad", 'My sister is visiting next week'])
-    expect(GROUPS.runs).toHaveLength(7)
+    expect(GROUPS.runs).toHaveLength(17)
   })
 })

@@ -470,6 +470,10 @@ button.window-x:hover {
 .bar-link:hover {
   text-decoration-thickness: 2px;
 }
+.card-heard {
+  color: var(--ink-soft);
+  font-size: var(--size-small);
+}
 .card-warning {
   display: flex;
   gap: 8px;
@@ -488,6 +492,9 @@ button.window-x:hover {
   padding-inline: 6px;
   color: var(--ink-soft);
   font-size: var(--size-small);
+}
+.card-clip {
+  flex-basis: 100%;
 }
 .card-note p {
   color: inherit;
@@ -529,8 +536,6 @@ kbd {
   background-size: calc(var(--held, 0) * 100%) 100%;
   transition: background-size 0.15s linear;
 }
-.story[data-step='0'] .yes > *,
-.why .yes > *,
 .yes[data-timer] > * {
   transition: background-size 1s linear;
 }
@@ -589,6 +594,8 @@ kbd {
 }
 @container (max-width: 330px) {
   .card-top .clip,
+  .card-clip,
+  .clip ~ .slim-text .bar-state,
   .slim .trace {
     display: none;
   }

@@ -4,8 +4,8 @@ import { extname, join, normalize, resolve } from 'node:path'
 
 /** Serves dist with the headers from public/_headers, so a check on this PC meets the same policy as the live site. */
 const dist = resolve(import.meta.dirname, '../dist')
-const port = Number(process.env.PORT ?? 5311)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.png': 'image/png' }
+const port = Number(process.env.PORT ?? 5312)
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp' }
 const policy = readFileSync(join(dist, '_headers'), 'utf8')
   .split('\n\n')[0]
   .split('\n')
@@ -16,7 +16,8 @@ const policy = readFileSync(join(dist, '_headers'), 'utf8')
 
 createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^[\\/]+/, '')
-  const file = join(dist, path || 'index.html')
+  // /details is details.html, as on Cloudflare.
+  const file = join(dist, !path ? 'index.html' : /^[a-z]+$/.test(path) ? `${path}.html` : path)
   if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end('not found')
   const size = statSync(file).size
   const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')

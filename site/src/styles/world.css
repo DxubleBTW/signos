@@ -1,0 +1,609 @@
+/* The home page: seven scenes and one ribbon. */
+
+.track {
+  position: relative;
+}
+.view {
+  overflow-x: clip;
+}
+.world {
+  position: relative;
+}
+.scene {
+  position: relative;
+  box-sizing: border-box;
+}
+.scene-blue {
+  color: var(--on-blue);
+  --focus: var(--on-blue);
+}
+/* The parts behind the ribbon are 0, the ribbon is 1, and what can be read or pressed is 2. A scene must not make a layer of its own. */
+.scene-blue::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  /* Wider than the window, because the camera steps back. */
+  inset: 0 -20%;
+  background: var(--blue);
+}
+.thread {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.thread-still {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.still-blue {
+  fill: var(--blue);
+}
+.still-gap {
+  fill: var(--ground);
+}
+.still-hand {
+  fill: none;
+  stroke: var(--trace);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.still-plain {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 22;
+}
+
+/* Scenes spread out, and a camera that moves over them */
+html[data-world='on'] {
+  & .track {
+    height: calc(var(--screens) * 100lvh);
+  }
+  & .view {
+    position: sticky;
+    top: 0;
+    height: 100lvh;
+    overflow: clip;
+  }
+  & .world {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  & .scene {
+    position: absolute;
+    left: calc(var(--col) * 100%);
+    top: calc(var(--row) * 100%);
+    width: 100%;
+    height: 100%;
+  }
+  & .thread-still {
+    display: none;
+  }
+}
+/* A plain column */
+html:not([data-world='on']) {
+  & .thread {
+    display: none;
+  }
+  & .scene {
+    min-height: min(100svh, 860px);
+    margin-bottom: 90px;
+  }
+  & #top {
+    margin-bottom: 170px;
+  }
+  & #end {
+    margin-top: 260px;
+    margin-bottom: 0;
+  }
+}
+
+/* Words arrive one after another: they leave fast and settle slowly. */
+.w {
+  display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.08em;
+  padding-block: 0.06em 0.14em;
+  margin-block: -0.06em -0.14em;
+}
+.w > span {
+  display: inline-block;
+}
+html[data-world='on'] {
+  & .w > span {
+    transform: translateY(115%);
+    transition: transform 0.3s var(--leave);
+  }
+  & .scene[data-in] .w > span {
+    transform: none;
+    transition: transform 0.85s calc(0.08s + var(--i) * 0.055s) var(--arrive);
+  }
+}
+
+/* 1. A loop */
+.draw,
+.play {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+}
+.draw > canvas,
+.play > canvas {
+  z-index: 2;
+}
+.draw {
+  cursor: crosshair;
+}
+.top-text {
+  position: absolute;
+  z-index: 3;
+  left: var(--gutter);
+  bottom: calc(100lvh - 100svh + clamp(28px, 6vh, 64px));
+  display: grid;
+  gap: clamp(20px, 3.6vh, 40px);
+  max-width: min(9.2em * 9, 92vw);
+  pointer-events: none;
+}
+.top-text h1 {
+  font-size: min(clamp(3rem, 8.6vw, 10.5rem), 16.5vh);
+  max-width: 6.6em;
+}
+.top-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.top-ways > :not(p),
+.end-ways > * {
+  pointer-events: auto;
+}
+.invert > * {
+  background-color: var(--on-blue);
+  color: var(--blue);
+}
+
+/* 2. The sign */
+.sign-title {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  top: clamp(96px, 15vh, 150px);
+  max-width: 4em;
+  font-size: min(clamp(3rem, 7vw, 8.5rem), 15vh);
+}
+.avatar {
+  position: absolute;
+  right: max(3vw, var(--gutter));
+  bottom: calc(100lvh - 100svh + clamp(90px, 15vh, 150px));
+  width: min(58vw, 94vh);
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+.avatar > canvas,
+.avatar-still {
+  z-index: 0;
+}
+.rail-knob {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  bottom: 0;
+}
+.rail-knob {
+  touch-action: pan-y;
+}
+.knob {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: grab;
+}
+.knob-dot {
+  width: 44px;
+  height: 44px;
+  border: 6px solid var(--on-blue);
+  border-radius: 50%;
+  background: var(--trace);
+  transition: scale 0.35s var(--spring);
+}
+.knob:hover .knob-dot,
+.avatar:active .knob-dot {
+  scale: 1.18;
+}
+.label {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(-0.5 * clamp(30px, 6.2vw, 104px) - 38px);
+  font-size: var(--size-small);
+  color: var(--ink-soft);
+}
+.said {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  bottom: calc(100lvh - 100svh + clamp(90px, 15vh, 150px));
+  display: grid;
+  font-size: clamp(1.75rem, 3.1vw, 3.5rem);
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.said span {
+  color: var(--faint);
+  transition:
+    color 0.2s,
+    translate 0.5s var(--arrive);
+}
+.said [data-on] {
+  color: var(--ink);
+  translate: 0.18em 0;
+}
+
+/* 3. The question */
+.ask-title {
+  position: absolute;
+  z-index: 2;
+  left: 7vw;
+  top: clamp(84px, 11vh, 120px);
+  font-size: min(clamp(2.1rem, 4.9vw, 5.75rem), 9vh);
+}
+.ask-stage {
+  position: absolute;
+  z-index: 2;
+  left: 12vw;
+  right: 12vw;
+  top: 31vh;
+  bottom: calc(100lvh - 100svh + 15vh);
+}
+.pc {
+  position: relative;
+  height: 100%;
+}
+/* The ribbon has a square inner corner here. This fills the round corner of the desktop. */
+.ask-stage::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--corner-stage);
+  height: var(--corner-stage);
+  background: var(--blue);
+}
+.asker {
+  position: absolute;
+  z-index: 50;
+  bottom: 58px;
+  left: 50%;
+  width: min(560px, 100cqw - 24px);
+  translate: -50% 0;
+}
+.asker > .bar {
+  width: 100%;
+  box-sizing: border-box;
+}
+.asker .yes {
+  touch-action: none;
+  user-select: none;
+}
+.ring {
+  position: absolute;
+  inset: -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 18px);
+  overflow: visible;
+  pointer-events: none;
+}
+.ring rect {
+  width: 100%;
+  height: 100%;
+  rx: 26px;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 14;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset linear;
+}
+.ask-hint {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: calc(100lvh - 100svh + 15vh - clamp(15px, 3.1vw, 52px) - 0.7em);
+  text-align: center;
+  color: var(--on-blue);
+  --focus: var(--on-blue);
+  & .text-button {
+    min-height: 0;
+  }
+}
+
+/* 4. The desktop is yours */
+.drive-title {
+  position: absolute;
+  z-index: 2;
+  left: 15.5vw;
+  top: clamp(80px, 10vh, 110px);
+  font-size: min(clamp(2.6rem, 6.4vw, 7.5rem), 12vh);
+}
+.drive-hint {
+  position: absolute;
+  z-index: 2;
+  right: 7vw;
+  top: clamp(100px, 15vh, 150px);
+}
+.rail {
+  position: absolute;
+  z-index: 60;
+  left: 16vw;
+  right: 14vw;
+  top: 27vh;
+  height: clamp(30px, 6.2vw, 104px);
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 32px);
+}
+.tile-word {
+  min-height: 52px;
+  padding: 0 1.1em;
+  border: 0;
+  border-radius: var(--corner-button);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(1.0625rem, 1.5vw, 1.5rem);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow: var(--shadow-window);
+}
+.tile-word:active {
+  cursor: grabbing;
+}
+.drive-stage {
+  position: absolute;
+  z-index: 2;
+  left: 7vw;
+  right: 7vw;
+  top: 41vh;
+  bottom: calc(100lvh - 100svh + 5vh);
+}
+
+/* 5. The knot */
+.sentence {
+  position: absolute;
+  z-index: 3;
+  left: var(--gutter);
+  top: 21vh;
+  font-size: min(clamp(2.4rem, 8.4vw, 10rem), 16vh);
+  white-space: nowrap;
+}
+.slot {
+  display: inline-block;
+  border-radius: 0.16em;
+  background: var(--ground-2);
+}
+.dont {
+  padding: 0.02em 0.14em 0.1em;
+  border: 0;
+  border-radius: 0.16em;
+  background: var(--ink);
+  color: var(--on-blue);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.dont:active {
+  cursor: grabbing;
+}
+.dont-window {
+  position: absolute;
+  z-index: 2;
+  left: 7vw;
+  top: 46vh;
+  width: clamp(120px, 23vw, 380px);
+  height: clamp(170px, 34vh, 300px);
+}
+.dont-window .window {
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.knot-place {
+  position: absolute;
+  left: 35vw;
+  top: 46vh;
+  width: 47vw;
+  height: 34vh;
+}
+.dont-bar {
+  position: absolute;
+  z-index: 2;
+  right: 7vw;
+  bottom: calc(100lvh - 100svh + 6vh);
+  width: min(440px, 86vw);
+}
+.dont-hint {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  top: 14vh;
+}
+
+/* 6. Your hand */
+.play > canvas {
+  touch-action: pan-y;
+}
+.palm {
+  position: absolute;
+  left: 47%;
+  top: 0;
+}
+.hand-text {
+  position: absolute;
+  z-index: 3;
+  left: 7vw;
+  bottom: calc(100lvh - 100svh + 11vh);
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  max-width: min(24rem, 86vw);
+}
+.hand-text h2 {
+  font-size: min(clamp(3.2rem, 9vw, 11rem), 18vh);
+  max-width: 3em;
+}
+
+/* 7. Your line */
+.end-text {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: clamp(36px, 9vh, 90px);
+  padding-inline: 7vw;
+  pointer-events: none;
+}
+.end-text h2 {
+  font-size: min(clamp(3rem, 8.6vw, 10.5rem), 17vh);
+  max-width: 7em;
+}
+.end-text .get {
+  position: relative;
+  margin-left: clamp(24px, 7vw, 130px);
+  pointer-events: auto;
+}
+.get > * {
+  --size-element-lg: 72px;
+  font-size: clamp(1.25rem, 1.9vw, 1.875rem);
+}
+.end-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+}
+
+/* Without the camera, the ribbon comes down on the right side. */
+html:not([data-world='on']) {
+  & .label {
+    right: 16vw;
+  }
+  & .drive-title {
+    left: 7vw;
+  }
+  & .drive-hint {
+    right: 24vw;
+  }
+}
+
+/* Phones */
+@media (max-width: 760px) {
+  .sign-title {
+    left: 20vw;
+    top: 13vh;
+    font-size: min(13.5vw, 10vh);
+  }
+  .avatar {
+    right: 2vw;
+    bottom: calc(100lvh - 100svh + 27vh);
+    width: min(84vw, 47vh);
+  }
+  .said {
+    left: 20vw;
+    bottom: calc(100lvh - 100svh + 9vh);
+    font-size: min(9vw, 6vh);
+  }
+  .label {
+    right: 5vw;
+  }
+  .drive-title {
+    top: clamp(72px, 10vh, 110px);
+    font-size: min(11.5vw, 6.6vh);
+  }
+  .drive-hint,
+  html:not([data-world='on']) .drive-hint {
+    left: 15.5vw;
+    right: auto;
+    top: calc(clamp(72px, 10vh, 110px) + min(11.5vw, 6.6vh) * 1.12);
+  }
+  html:not([data-world='on']) .drive-hint {
+    left: 7vw;
+  }
+  .rail {
+    left: 13vw;
+    right: 0;
+    gap: 7px;
+  }
+  .tile-word {
+    min-height: 48px;
+    padding-inline: 0.72em;
+    font-size: min(0.9375rem, 3.75vw);
+  }
+  .sentence {
+    top: 18vh;
+    white-space: normal;
+    font-size: min(16.5vw, 9vh);
+    line-height: 1.04;
+  }
+  .dont-hint {
+    top: 12.5vh;
+  }
+  .dont-window {
+    left: 5vw;
+    top: 53vh;
+    width: 25vw;
+    height: 23vh;
+  }
+  .dont-window .note {
+    padding: 8px 10px;
+    font-size: 0.8125rem;
+  }
+  .dont-window .window-min {
+    display: none;
+  }
+  .dont-window .window-x {
+    margin-left: auto;
+  }
+  .knot-place {
+    left: 33vw;
+    top: 49vh;
+    width: 64vw;
+    height: 31vh;
+  }
+  .palm {
+    left: 22%;
+  }
+  .hand-text {
+    bottom: calc(100lvh - 100svh + 8vh);
+    max-width: 66vw;
+  }
+}
+@media (max-width: 360px) {
+  .avatar {
+    right: -4vw;
+  }
+}

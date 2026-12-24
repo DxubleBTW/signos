@@ -11,6 +11,8 @@ import { Trace } from './Trace'
 export interface Question {
   kind: 'question'
   words: string
+  /** What Sign-Speak read, when SignOS knew the sentence by its movement instead. Empty when there were no words. */
+  heard?: string | null
   question: string
   warnings: string[]
   /** Seconds until it runs by itself, or null when it waits. */
@@ -19,6 +21,8 @@ export interface Question {
   sure: boolean
   yes: string
   held?: number
+  /** Takes the place of the line about waiting, for example "Reading your answer." */
+  note?: string | null
 }
 export type BarView =
   | { kind: 'idle'; text: string; small: string }
@@ -40,6 +44,8 @@ export interface BarProps extends BarActions {
   clip: ClipInfo | null
   /** Takes the place of the clip, for example the visitor's own camera. */
   camera?: ReactNode
+  /** Who asks, in place of the clip. */
+  asker?: ReactNode
   /** A held thumb can answer. */
   thumbs?: boolean
   /** A picture of the bar. The keyboard and screen readers skip it. */
@@ -48,7 +54,7 @@ export interface BarProps extends BarActions {
 
 const useBrowserLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function Bar({ view, clip, camera, thumbs = false, picture = false, onYes, onNo, onType, onStop, onUndo, onStopTimer, onChangeWords }: BarProps) {
+export function Bar({ view, clip, camera, asker, thumbs = false, picture = false, onYes, onNo, onType, onStop, onUndo, onStopTimer, onChangeWords }: BarProps) {
   const video = useRef<HTMLVideoElement>(null)
   const inside = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number>()
@@ -66,16 +72,17 @@ export function Bar({ view, clip, camera, thumbs = false, picture = false, onYes
     inner = (
       <div className="card" key="card">
         <div className="card-top">
-          {clip && <Clip clip={clip} playing />}
+          {asker ?? (clip && <Clip clip={clip} playing />)}
           <div className="card-text">
             <p>
-              <span className="soft">Your words:</span> {view.words}
+              <span className="soft">{view.heard != null ? 'Your signing:' : 'Your words:'}</span> {view.words}
             </p>
             {(picture || onChangeWords) && (
               <button {...reach} type="button" className="bar-link" onClick={onChangeWords}>
                 <Icon name="pencil-simple" size={16} /> Change the words
               </button>
             )}
+            {view.heard && <p className="card-heard">Sign-Speak read “{view.heard}”</p>}
             <p className="card-question">{view.question}</p>
             {view.warnings.map((w) => (
               <p className="card-warning" key={w}>
@@ -93,7 +100,7 @@ export function Bar({ view, clip, camera, thumbs = false, picture = false, onYes
             <Button {...reach} variant="primary" size="lg" label={view.yes} icon={<Icon name="check" />} onClick={onYes} />
           </span>
           <Button {...reach} size="lg" label="No" onClick={onNo} />
-          {(clip || camera || view.held) && (
+          {(clip || camera || Boolean(view.held)) && (
             <span className="card-camera">
               {camera ??
                 (view.held ? (
@@ -107,7 +114,10 @@ export function Bar({ view, clip, camera, thumbs = false, picture = false, onYes
           )}
         </div>
         <div className="card-note">
-          {view.left === null ? (
+          {clip && !asker && <p className="card-clip">Synthetic avatar clip.</p>}
+          {view.note ? (
+            <p>{view.note}</p>
+          ) : view.left === null ? (
             <p>{view.sure ? 'Only runs if you answer Yes.' : 'Waits for your answer.'}</p>
           ) : (
             <p>
@@ -159,7 +169,10 @@ export function Bar({ view, clip, camera, thumbs = false, picture = false, onYes
                   </p>
                 )}
               </div>
-              <p className="bar-small">{view.shown === 0 ? 'Waiting for the first words' : 'These words may change'}</p>
+              <p className="bar-small">
+                {clip && 'Synthetic avatar clip. '}
+                <span className="bar-state">{view.shown === 0 ? 'Waiting for the first words' : 'These words may change'}</span>
+              </p>
             </>
           ) : (
             <>

@@ -12,6 +12,8 @@ interface Env {
   /** 4 credits are $1. */
   TOTAL_CREDITS: string
   TOTAL_SINCE: string
+  /** Pages on these addresses may call the server, for the live test on the website. */
+  SITE_ORIGINS: string
 }
 
 const log = (entry: Record<string, string | number | null>) => console.log(JSON.stringify(entry))
@@ -104,6 +106,7 @@ export default {
       limits: env.LIMITS.get(env.LIMITS.idFromName('all')),
       log,
       ...totals(env),
+      siteOrigins: env.SITE_ORIGINS ?? '',
       now: Date.now
     })
     return app.fetch(request)

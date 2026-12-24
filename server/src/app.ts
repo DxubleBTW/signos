@@ -38,6 +38,8 @@ export interface AppDeps {
   /** The most Sign-Speak credits this server may use in its whole life, counted from `totalSince`. */
   totalCredits: number
   totalSince: number
+  /** Web addresses whose pages may call this server, comma separated. The app itself sends no origin and is not affected. */
+  siteOrigins: string
 }
 
 export const API = 'https://api.sign-speak.com/v1'
@@ -203,6 +205,23 @@ export function createApp(deps: AppDeps) {
   })
   app.notFound((c) => c.json({ error: { code: 'not_found', message: MESSAGES.not_found[1] } }, 404))
   app.get('/', (c) => c.text('SignOS server'))
+
+  // Before the access code, because a browser asks first without one.
+  const origins = new Set(deps.siteOrigins.split(',').map((o) => o.trim()).filter((o) => /^https?:\/\/[^*]+$/.test(o)))
+  app.use('/v1/*', async (c, next) => {
+    const origin = c.req.header('origin')
+    const known = origin !== undefined && origins.has(origin)
+    if (known) {
+      c.header('access-control-allow-origin', origin)
+      c.header('vary', 'Origin')
+    }
+    if (c.req.method !== 'OPTIONS') return next()
+    if (!known) return c.body(null, 403)
+    c.header('access-control-allow-methods', 'GET, POST')
+    c.header('access-control-allow-headers', 'authorization, content-type')
+    c.header('access-control-max-age', '600')
+    return c.body(null, 204)
+  })
 
   app.use('/v1/*', async (c, next) => {
     const ip = c.req.header('cf-connecting-ip') ?? 'unknown'

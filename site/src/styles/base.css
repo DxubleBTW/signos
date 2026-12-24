@@ -1,0 +1,322 @@
+/* What every page shares: text, header, footer, buttons. */
+html {
+  background: var(--ground);
+  scroll-padding-top: 84px;
+}
+body {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: var(--size-text);
+  font-weight: var(--weight-text);
+  line-height: 1.55;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+p,
+ul,
+ol,
+figure,
+h1,
+h2,
+h3 {
+  margin: 0;
+  padding: 0;
+}
+p,
+h1,
+h2,
+h3 {
+  color: inherit;
+}
+p {
+  display: block;
+  text-wrap: pretty;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+.icon {
+  display: block;
+  flex: none;
+}
+a,
+button,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+#main:focus-visible,
+.pc:focus-visible,
+.smart-box:focus-visible {
+  outline: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root {
+  --gutter: clamp(18px, 4vw, 64px);
+}
+.huge,
+.big {
+  font-family: var(--font-display);
+  font-weight: var(--weight-huge);
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+}
+.hint {
+  font-size: var(--size-lead);
+  line-height: 1.35;
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.text-button,
+.quiet-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--size-lead);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+.text-button:hover,
+.quiet-link:hover {
+  text-decoration-thickness: 3px;
+}
+
+/* Header. It lies over the page and takes the color that can be read there. */
+.skip {
+  position: fixed;
+  z-index: 110;
+  top: 10px;
+  left: 10px;
+  padding: 10px 16px;
+  border-radius: var(--corner-button);
+  background: var(--ink);
+  color: var(--on-blue);
+  translate: 0 -200%;
+}
+.skip:focus {
+  translate: 0 0;
+}
+.header-side {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.6vw, 22px);
+}
+/* On the home page the ribbon runs to the top edge, between the name and the tabs. */
+.page-home .header {
+  background: transparent;
+  pointer-events: none;
+  & > * {
+    pointer-events: auto;
+    height: 64px;
+    background: var(--ground);
+    transition: background-color 0.3s;
+  }
+}
+.header {
+  position: fixed;
+  z-index: 100;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 26px);
+  height: 64px;
+  padding-inline: var(--gutter);
+  color: var(--ink);
+  background: var(--ground);
+  transition:
+    color 0.3s,
+    translate 0.6s var(--arrive);
+}
+html[data-moving] .page-home .header:not(:focus-within, :hover) {
+  translate: 0 -110%;
+  transition:
+    color 0.3s,
+    translate 0.25s var(--leave);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-right: auto;
+  color: inherit;
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.logo-tile {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--corner-icon);
+  background: var(--blue);
+  color: var(--on-blue);
+}
+.header nav {
+  display: flex;
+  gap: clamp(0px, 0.6vw, 10px);
+}
+.header nav a,
+.header-get,
+.footer nav a {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.header nav a:hover,
+.header-get:hover,
+.footer nav a:hover,
+.header nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.36em;
+}
+.header-get {
+  font-weight: var(--weight-strong);
+}
+.header-motion {
+  --color-text-primary: currentColor;
+  --color-text-secondary: currentColor;
+}
+html[data-over='blue'] .page-home .header {
+  color: var(--on-blue);
+  & > * {
+    background: transparent;
+  }
+  --focus: var(--on-blue);
+  --focus-outline-color: var(--on-blue);
+  --color-accent: var(--ink);
+  --color-track: var(--blue-deep);
+  & .logo-tile {
+    background: var(--on-blue);
+    color: var(--blue);
+  }
+}
+/* The ribbon comes out from under the name, and on phones from under the whole header. */
+.page-home .logo {
+  margin-left: -24px;
+  padding-inline: 24px;
+}
+@media (max-width: 720px) {
+  html[data-over='light'] .page-home .header {
+    background: var(--ground);
+  }
+  .header-get,
+  .tab-try {
+    display: none !important;
+  }
+}
+@media (max-width: 350px) {
+  .header nav a {
+    padding-inline: 5px;
+  }
+  .header-side {
+    font-size: var(--size-small);
+  }
+}
+@media (max-width: 480px) {
+  .logo-name {
+    display: none;
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+  padding: 28px var(--gutter);
+  color: var(--ink-soft);
+  font-size: var(--size-small);
+}
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline: -10px;
+}
+.page-home .footer {
+  background: var(--blue-deep);
+  color: var(--on-blue);
+  --focus: var(--on-blue);
+}
+
+/* The motion switch, and the same wish from the system. */
+html[data-motion='off'] {
+  & *,
+  & *::before,
+  & *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .wallpaper {
+    display: none;
+  }
+  .stage,
+  .taskbar,
+  .tile-word,
+  .dont,
+  .verdict,
+  .smart-box,
+  .live-side,
+  .details-top {
+    border: 1px solid;
+  }
+  .trace path {
+    stroke: CanvasText;
+  }
+  .trace circle {
+    fill: CanvasText;
+  }
+  .card-warning {
+    color: CanvasText;
+  }
+  .filter[aria-pressed='true'],
+  .verdict[data-right] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .where::before,
+  .knob-dot {
+    background: CanvasText !important;
+    forced-color-adjust: none;
+  }
+}
