@@ -23,28 +23,23 @@ function brightness(video: HTMLVideoElement, ctx: CanvasRenderingContext2D): num
   return sum / (data.length / 4)
 }
 
-/** Turns the camera on for hand tracking on this PC only. Nothing is sent. */
-export function usePractice(cameraId: string | null, open: boolean) {
+/** The camera for hand tracking on this PC only. Nothing is sent. */
+export function usePanelCamera(cameraId: string | null, open: boolean) {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const [status, setStatus] = useState<'off' | 'starting' | 'on' | 'failed'>('off')
   const [problem, setProblem] = useState<string | null>(null)
-  const [progress, setProgress] = useState(START)
-  const [dark, setDark] = useState(false)
-
   /** Counts the times the camera was turned on or off, so a camera that answers late is turned off again. */
   const turn = useRef(0)
 
+  const stop = () => {
+    turn.current++
+    stream.current?.getTracks().forEach((t) => t.stop())
+    stream.current = null
+    setStatus('off')
+  }
   // The camera is only on while this step is open.
-  useEffect(() => {
-    if (!open) return
-    return () => {
-      turn.current++
-      stream.current?.getTracks().forEach((t) => t.stop())
-      stream.current = null
-      setStatus('off')
-    }
-  }, [open])
+  useEffect(() => (open ? stop : undefined), [open])
 
   const start = async () => {
     setStatus('starting')
@@ -57,7 +52,6 @@ export function usePractice(cameraId: string | null, open: boolean) {
       })
       if (mine !== turn.current) return got.getTracks().forEach((t) => t.stop())
       stream.current = got
-      setProgress(START)
       setStatus('on')
     } catch (err) {
       if (mine !== turn.current) return
@@ -71,8 +65,23 @@ export function usePractice(cameraId: string | null, open: boolean) {
     const el = video.current
     el.srcObject = stream.current
     void el.play().catch(() => undefined)
+    return watchHands(stream.current, () => undefined)
+  }, [status])
+
+  return { video, status, problem, start, stop }
+}
+
+export function usePractice(cameraId: string | null, open: boolean) {
+  const camera = usePanelCamera(cameraId, open)
+  const { video, status } = camera
+  const [progress, setProgress] = useState(START)
+  const [dark, setDark] = useState(false)
+
+  useEffect(() => {
+    if (status !== 'on' || !video.current) return
+    const el = video.current
+    setProgress(START)
     const practice = createPractice()
-    const stopWatching = watchHands(stream.current, () => undefined)
     const stopListening = onHands((frame) =>
       setProgress((old) => {
         const now = practice(frame, performance.now())
@@ -82,13 +91,12 @@ export function usePractice(cameraId: string | null, open: boolean) {
     const ctx = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }).getContext('2d', { willReadFrequently: true })!
     const light = setInterval(() => el.readyState >= 2 && setDark(brightness(el, ctx) < DARK), 1000)
     return () => {
-      stopWatching()
       stopListening()
       clearInterval(light)
     }
   }, [status])
 
-  return { video, status, problem, progress, dark, start }
+  return { ...camera, progress, dark }
 }
 
 export type PracticeState = ReturnType<typeof usePractice>

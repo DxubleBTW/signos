@@ -61,10 +61,16 @@ export type Action = z.infer<typeof ActionSchema>
 export type ActionType = Action['type']
 
 /** Who turned the sentence into an action. */
-export type InterpretedBy = 'rules' | 'shortcut' | 'claude'
+export type InterpretedBy =
+  | 'rules'
+  | 'shortcut'
+  /** The hands moved like in a sentence that SignOS has an example of. */
+  | 'moves'
+  | 'claude'
 
 export type Interpretation =
-  | { kind: 'action'; action: Action; by: InterpretedBy }
+  /** `sentence` is there when the action comes from other words than the ones that were read. */
+  | { kind: 'action'; action: Action; by: InterpretedBy; sentence?: string }
   /** The user answered a question with yes or no instead of giving a command. */
   | { kind: 'answer'; yes: boolean }
   | { kind: 'unclear'; reason: UnclearReason }

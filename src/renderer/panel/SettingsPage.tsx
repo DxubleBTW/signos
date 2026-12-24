@@ -208,6 +208,12 @@ export function SettingsPage({ settings, hotkeyTaken, save }: { settings: Settin
             label="Let me send corrections to Sign-Speak"
             hint="After you change the words, SignOS offers to send your correction. It never sends one by itself."
           />
+          <Check
+            checked={settings.learnSigns}
+            onChange={(learnSigns) => void save({ learnSigns })}
+            label="Learn how I sign when I say Yes"
+            hint={<>SignOS keeps how your hands moved, as points and not as video, on this PC only. You can delete it on the <a href="#/signs">Teach page</a>.</>}
+          />
         </div>
       </section>
 

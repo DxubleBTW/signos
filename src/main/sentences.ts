@@ -1,3 +1,4 @@
+import type { HandPoints } from '@shared/media'
 import type { TargetWindow } from './controller'
 
 /** One signed sentence, from its first sign until its final words arrive. */
@@ -6,6 +7,10 @@ export interface Sentence {
   readonly offer: number | null
   /** The window that was in use when it began. */
   readonly target: TargetWindow | null
+  /** How the hands moved in it. Null when the tracker did not see them. */
+  hands: HandPoints[] | null
+  /** Signed by a generated clip, so it says nothing about how the user signs. */
+  readonly synthetic: boolean
   /** The user answered or typed in the meantime, so its words do not count any more. */
   dropped: boolean
   /** Its words may belong to an older sentence that was about another question, so they must not answer this one. */
@@ -18,6 +23,8 @@ interface Entry extends Sentence {
   heardAt: number
   /** Its recording was handed over, so the words come from the server. */
   recorded: boolean
+  /** Its words may be those of the sentence before or after it, so its moves must not go with them. */
+  mixed: boolean
   timer?: NodeJS.Timeout
 }
 
@@ -51,7 +58,11 @@ export function createSentences(onLost: (s: Sentence) => void) {
     remove(s)
   }
   /** Ties words to a sentence, and notes whether they could be the late words of an older question. */
-  function claim(s: Entry, item: string): void {
+  function claim(s: Entry, item: string, others: Entry[]): void {
+    if (others.some((x) => x !== s)) {
+      s.mixed = true
+      s.hands = null
+    }
     expected = expected.filter((x) => x === s || x.stoppedAt === null || Date.now() - x.stoppedAt < DOUBT_MS)
     s.unsure = expected.some((x) => x.offer !== s.offer)
     expected.shift()
@@ -73,9 +84,10 @@ export function createSentences(onLost: (s: Sentence) => void) {
     }
     if (at >= 0) remove(s as Entry)
   }
-  function stop(): void {
+  function stop(hands: HandPoints[] | null = null): void {
     const s = list.at(-1)
     if (!s || s.stoppedAt !== null) return
+    s.hands = s.mixed ? null : hands
     s.stoppedAt = Date.now()
     s.timer = setTimeout(() => {
       giveUp(s)
@@ -85,9 +97,9 @@ export function createSentences(onLost: (s: Sentence) => void) {
   const known = (item: string) => list.find((s) => s.item === item)
 
   return {
-    start(offer: number | null, target: TargetWindow | null): Sentence {
+    start(offer: number | null, target: TargetWindow | null, synthetic = false): Sentence {
       stop()
-      const s: Entry = { offer, target, dropped: false, unsure: false, item: null, heardAt: 0, stoppedAt: null, recorded: false }
+      const s: Entry = { offer, target, hands: null, synthetic, mixed: false, dropped: false, unsure: false, item: null, heardAt: 0, stoppedAt: null, recorded: false }
       list.push(s)
       expected.push(s)
       return s
@@ -97,7 +109,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
     heard(item: string): Sentence | null {
       const free = list.filter((s) => s.item === null)
       const s = known(item) ?? (lost.has(item) ? undefined : (free.find((x) => x.stoppedAt === null || Date.now() - x.stoppedAt < LATE_WORDS_MS) ?? free[0]))
-      if (s && s.item === null) claim(s, item)
+      if (s && s.item === null) claim(s, item, free)
       else if (s && s.stoppedAt === null && Date.now() - s.heardAt >= PROOF_MS) prove(s)
       return s ?? null
     },
@@ -105,8 +117,10 @@ export function createSentences(onLost: (s: Sentence) => void) {
     finish(item: string): Sentence | null {
       const free = list.filter((s) => s.item === null)
       const s = known(item) ?? (lost.has(item) ? undefined : (free.find((x) => x.stoppedAt !== null) ?? (lost.has(null) ? undefined : free[0])))
-      if (s?.item === null) claim(s, item)
+      if (s?.item === null) claim(s, item, free.filter((x) => x.stoppedAt !== null))
       if (s) close(s)
+      // The same final words again would answer the next question.
+      lost.add(item)
       return s ?? null
     },
     /** Whose recording this is. Recordings are handed over in order. */

@@ -126,3 +126,33 @@ describe('interpret', () => {
     expect(await interpret('I feel like music', base)).toEqual({ kind: 'unclear', reason: 'helper_unavailable' })
   })
 })
+
+describe('a sentence known by its movement', () => {
+  const base = { shortcuts: [], questionOpen: false, askClaude: null, signedLike: 'Switch to Chrome.' }
+  it('stands in for words the rules do not know', async () => {
+    expect(await interpret('Sophomore.', base)).toEqual({ kind: 'action', action: { type: 'switch_window', target: 'Chrome' }, by: 'moves', sentence: 'Switch to Chrome.' })
+    expect(await interpret('', base)).toMatchObject({ by: 'moves' })
+    expect(await interpret('No.', base)).toMatchObject({ by: 'moves' })
+  })
+  it('never wins over words the rules know, an answer, or a "do not"', async () => {
+    expect(await interpret('Open Notepad.', base)).toMatchObject({ by: 'rules', action: { type: 'open_app' } })
+    expect(await interpret('No.', { ...base, questionOpen: true })).toEqual({ kind: 'answer', yes: false })
+    for (const words of ["Don't switch to Chrome.", 'Don’t go there', 'I do not want that', 'Never switch.']) expect((await interpret(words, base)).kind).toBe('unclear')
+  })
+  it('is asked before Claude, and can be one of the shortcuts', async () => {
+    const askClaude = vi.fn(async () => null)
+    const shortcuts = [{ id: '1', phrase: 'start work', action: { type: 'open_app' as const, app: 'Teams' } }]
+    expect(await interpret('Star walk.', { ...base, signedLike: 'Start work', shortcuts, askClaude })).toMatchObject({ by: 'moves', action: { app: 'Teams' } })
+    expect(askClaude).not.toHaveBeenCalled()
+  })
+  it('a sentence that means nothing changes nothing', async () => {
+    expect((await interpret('Sophomore.', { ...base, signedLike: 'Blue sky' })).kind).toBe('unclear')
+  })
+})
+
+it('blocks negation with the modifier apostrophe recognised by tidy', async () => {
+  const result = await interpret('I couldn\u02bct do that', {
+    shortcuts: [], questionOpen: false, askClaude: null, signedLike: 'Open Chrome.'
+  })
+  expect(result.kind).toBe('unclear')
+})

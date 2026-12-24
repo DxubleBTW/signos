@@ -26,6 +26,8 @@ export const SettingsSchema = z.object({
   useClaude: z.boolean().default(true),
   /** Send corrections to Sign-Speak. Off until the user turns it on. */
   sendFeedback: z.boolean().default(false),
+  /** Remember on this PC how the user signs a sentence, after a Yes. */
+  learnSigns: z.boolean().default(true),
   searchEngine: z.enum(['google', 'bing', 'duckduckgo']).default('google'),
   textSize: z.enum(['normal', 'large', 'largest']).default('normal'),
   /** The color theme. */

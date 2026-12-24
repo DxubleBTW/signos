@@ -34,6 +34,7 @@ window.signos = createMock({
   state: fixture.state,
   settings,
   access: fixture.access,
+  taught: fixture.taught,
   frozen: q.get('live') !== '1',
   onOpenPanel: (page) => {
     if (viewName === 'panel') location.hash = `#/${page}`

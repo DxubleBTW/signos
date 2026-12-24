@@ -106,7 +106,7 @@ export function TryOne({ canPlayClips, onPick }: { canPlayClips: boolean; onPick
 }
 
 /** Sentences close to the one SignOS could not use. */
-export function DidYouMean({ text, phrases, past }: { text: string; phrases: string[]; past: string[] }) {
+export function DidYouMean({ text, alike, phrases, past }: { text: string; alike: string[]; phrases: string[]; past: string[] }) {
   const [apps, setApps] = useState<string[] | null>(null)
   const heading = useId()
   useEffect(() => {
@@ -115,7 +115,7 @@ export function DidYouMean({ text, phrases, past }: { text: string; phrases: str
     return () => void (alive = false)
   }, [])
   if (!apps) return null
-  const close = suggest(text, { apps, phrases, past })
+  const close = [...new Set([...alike.map((s) => s.replace(/\.$/, '')), ...suggest(text, { apps, phrases, past })])].slice(0, 3)
 
   return (
     <section className="try" aria-labelledby={heading}>

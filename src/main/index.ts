@@ -6,8 +6,10 @@ import { BrowserWindow, Menu, Tray, app, dialog, globalShortcut, ipcMain, native
 import { z } from 'zod'
 import type { PanelPage, Result, SignosApi } from '@shared/api'
 import type { MediaCommand } from '@shared/media'
-import { MediaEventSchema, OfferId } from './checks'
+import { interpret } from '@engine/interpret'
+import { HandsSchema, MediaEventSchema, OfferId } from './checks'
 import { createController, type TargetWindow } from './controller'
+import { createExamples } from './examples'
 import { createExecutor } from './executor'
 import { clipProblem, serveClip, servePage } from './pages'
 import { cardShape, overlayBounds, pullBack } from './place'
@@ -22,7 +24,8 @@ declare const __SERVER_URL__: string
 const here = fileURLToPath(new URL('.', import.meta.url))
 const PAGES = join(here, '..', 'renderer')
 const RESOURCES = app.isPackaged ? process.resourcesPath : join(here, '..', '..', 'resources')
-const CLIPS = join(RESOURCES, 'clips')
+/** A check run may bring other clips. Ignored in the installed app. */
+const CLIPS = (!app.isPackaged && process.env.SIGNOS_CLIPS) || join(RESOURCES, 'clips')
 const ORIGIN = 'signos://app'
 const CODE = z.string().trim().min(8).max(100)
 
@@ -45,6 +48,7 @@ function main(): void {
     encrypt: (text) => safeStorage.encryptString(text),
     decrypt: (data) => safeStorage.decryptString(data)
   })
+  const examples = createExamples(app.getPath('userData'), join(CLIPS, 'signs.json'))
   const desktop = createDesktop()
   const server = createServerClient({ baseUrl: __SERVER_URL__, code: store.code, fetch })
   const executor = createExecutor({ desktop, searchEngine: () => store.settings().searchEngine, wait: (ms) => new Promise((r) => setTimeout(r, ms)) })
@@ -85,6 +89,7 @@ function main(): void {
       if (now) lastTarget = { id: now.id, title: now.title }
       return lastTarget && isOpen(lastTarget.id) ? lastTarget : null
     },
+    examples,
     prepare: executor.prepare,
     media: (command: MediaCommand) => overlay.webContents.send('media', command),
     onState(state) {
@@ -248,14 +253,18 @@ function main(): void {
     return { ok: true, message: 'Saved.' }
   }
 
-  function sampleClips(): { id: string; title: string }[] {
+  /** `teach`: only for the page where the user teaches commands. */
+  function sampleClips(): { id: string; title: string; teach?: boolean }[] {
     try {
-      return z.array(z.object({ id: z.string().regex(/^[a-z0-9-]+$/), title: z.string() })).parse(JSON.parse(readFileSync(join(CLIPS, 'clips.json'), 'utf8')))
+      return z.array(z.object({ id: z.string().regex(/^[a-z0-9-]+$/), title: z.string(), teach: z.boolean().optional() })).parse(JSON.parse(readFileSync(join(CLIPS, 'clips.json'), 'utf8')))
     } catch {
       return []
     }
   }
   const samplePath = (id: string) => join(CLIPS, `${id}.mp4`)
+
+  /** By the rules and the user's shortcuts alone, so teaching costs nothing. */
+  const isCommand = async (sentence: string) => (await interpret(sentence, { shortcuts: store.settings().shortcuts, questionOpen: false, askClaude: null })).kind === 'action'
 
   /** Everything the pages may ask for. Arguments arrive as `unknown` and are checked here. */
   const text = z.string().max(5000)
@@ -311,7 +320,7 @@ function main(): void {
       controller.useClip({ url: `signos-clip://chosen/${Date.now()}`, synthetic: /^synthetic-/i.test(basename(path)) })
       return { ok: true, message: `${basename(path)} will play in place of the camera.` }
     },
-    listSampleClips: () => sampleClips().filter((c) => existsSync(samplePath(c.id))),
+    listSampleClips: () => sampleClips().filter((c) => !c.teach && existsSync(samplePath(c.id))),
     playSampleClip(id): Result {
       const clip = sampleClips().find((c) => c.id === id)
       if (!clip || !existsSync(samplePath(clip.id))) return { ok: false, message: 'That sample clip is missing.' }
@@ -321,8 +330,20 @@ function main(): void {
       return { ok: true, message: `Playing "${clip.title}".` }
     },
     useCamera: controller.useCamera,
+    listSigns: async () => {
+      const clips = sampleClips().filter((c) => existsSync(samplePath(c.id)))
+      const known = await Promise.all(clips.map((c) => isCommand(c.title)))
+      return { commands: clips.filter((_, i) => known[i]).map((c) => ({ sentence: c.title, clip: c.id })), taught: examples.taught() }
+    },
+    async teachSign(sentence, hands): Promise<Result> {
+      const words = text.parse(sentence)
+      if (!(await isCommand(words))) return { ok: false, message: 'SignOS does not know what to do with these words. Try a command such as "open Notepad".' }
+      return examples.learn(words, HandsSchema.parse(hands)) ? { ok: true, message: 'Saved on this PC.' } : { ok: false, message: 'SignOS could not see your hands well enough. Try again.' }
+    },
+    matchSign: (hands) => examples.match(HandsSchema.parse(hands)),
+    forgetSigns: (sentence) => examples.forget(text.nullable().parse(sentence)),
     openCameraSettings: () => shell.openExternal('ms-settings:privacy-webcam'),
-    openPanel: (page) => openPanel(z.enum(['settings', 'shortcuts', 'history', 'onboarding']).parse(page)),
+    openPanel: (page) => openPanel(z.enum(['settings', 'signs', 'shortcuts', 'history', 'onboarding']).parse(page)),
     closePanel: () => panel?.close(),
     setCardHeight(height) {
       cardHeight = z.number().min(0).max(10_000).parse(height)

@@ -15,11 +15,11 @@ const filter = process.argv[3] ?? ''
 const OVERLAY = [
   'idle', 'idle-message', 'practice', 'connecting', 'waiting', 'waiting-unknown', 'ready', 'ready-message', 'ready-byhand',
   'upload', 'signing-empty', 'signing', 'signing-byhand', 'synthetic', 'clip-file', 'finishing', 'thinking', 'review',
-  'review-wait', 'review-answer', 'review-edited', 'confirm-typed', 'confirm-long', 'idle-hotkey', 'confirm', 'confirm-type', 'confirm-claude',
-  'confirm-shortcut', 'running', 'done', 'unclear', 'unclear-plain', 'failed-retry', 'failed-settings', 'failed-camera',
+  'review-wait', 'review-answer', 'review-edited', 'confirm-typed', 'confirm-long', 'idle-hotkey', 'confirm', 'confirm-type', 'confirm-claude', 'confirm-moves',
+  'confirm-shortcut', 'running', 'done', 'unclear', 'unclear-alike', 'unclear-plain', 'failed-retry', 'failed-settings', 'failed-camera',
   'failed-action'
 ]
-const PANEL = ['settings', 'settings-hotkey', 'settings-nocode', 'shortcuts', 'shortcuts-empty', 'history', 'history-empty', 'onboarding']
+const PANEL = ['settings', 'settings-hotkey', 'settings-nocode', 'signs', 'signs-empty', 'shortcuts', 'shortcuts-empty', 'history', 'history-empty', 'onboarding']
 
 const jobs = []
 for (const f of OVERLAY) jobs.push({ name: `overlay-${f}`, view: 'overlay', fixture: f, w: 620, h: 720 })

@@ -1,5 +1,5 @@
 /** Realistic states for every overlay phase and every panel page, for the gallery. */
-import type { AccessStatus, PanelPage } from '@shared/api'
+import type { AccessStatus, PanelPage, Signs } from '@shared/api'
 import type { Settings, Shortcut } from '@shared/settings'
 import type { ActionView, AppState, HistoryEntry, Transcript } from '@shared/state'
 
@@ -9,6 +9,7 @@ export interface Fixture {
   state: Partial<AppState>
   settings?: Partial<Settings>
   access?: AccessStatus
+  taught?: Signs['taught']
 }
 
 export interface PanelFixture extends Fixture {
@@ -47,6 +48,17 @@ const searchPizza: ActionView = {
   warnings: [],
   needsYes: false,
   by: 'rules'
+}
+
+const switchChrome: ActionView = {
+  id: 9,
+  details: [],
+  action: { type: 'switch_window', target: 'Chrome' },
+  title: 'Switch to Google Chrome',
+  question: 'Switch to Google Chrome?',
+  warnings: ['SignOS knew this by how your hands moved. Check that it is what you meant.'],
+  needsYes: true,
+  by: 'moves'
 }
 
 const closeNotepad: ActionView = {
@@ -153,10 +165,12 @@ export const OVERLAY_FIXTURES: Fixture[] = [
   { id: 'confirm', title: 'confirm, close window', state: { ...live, phase: 'confirm', transcript: said('close notepad'), action: closeNotepad } },
   { id: 'confirm-type', title: 'confirm, unknown window', state: { ...live, phase: 'confirm', transcript: said('type see you at 5'), action: typeUnknown, targetWindow: null } },
   { id: 'confirm-claude', title: 'confirm, Claude guess', state: { ...live, phase: 'confirm', transcript: said('put on some music'), action: claudeMusic } },
+  { id: 'confirm-moves', title: 'confirm, known by movement', state: { ...live, phase: 'confirm', transcript: said('Switch to Chrome.', { heard: 'Sophomore.', canSendFeedback: false }), action: switchChrome } },
   { id: 'confirm-shortcut', title: 'confirm, shortcut, avatar signing', state: { ...live, phase: 'confirm', transcript: said('send it'), action: pressEnter, targetWindow: 'Chat | Microsoft Teams', avatarSigning: true } },
   { id: 'running', title: 'running', state: { ...live, phase: 'running', transcript: said('type hello I will be 10 minutes late'), action: typeNotepad } },
   { id: 'done', title: 'done', state: { ...live, phase: 'done', transcript: said('type hello I will be 10 minutes late'), action: typeNotepad, message: 'Typed the text into Untitled - Notepad.', canUndo: true } },
   { id: 'unclear', title: 'unclear, with a reason', state: { ...live, phase: 'unclear', transcript: said('open photoshop'), message: 'I could not find an app called Photoshop.' } },
+  { id: 'unclear-alike', title: 'unclear, but signed like some commands', state: { ...live, phase: 'unclear', transcript: said('open the door'), message: 'This does not look like something SignOS can do, so nothing ran.', alike: ['Open Netflix.', 'Open YouTube.'] } },
   { id: 'unclear-plain', title: 'unclear, not a command', state: { ...live, phase: 'unclear', transcript: said('my sister is coming over later') } },
   { id: 'failed-retry', title: 'failed, retry', state: { phase: 'failed', listening: false, message: 'The connection to Sign-Speak dropped. Nothing ran.', fix: 'retry' } },
   { id: 'failed-settings', title: 'failed, open settings', state: { phase: 'failed', listening: false, message: 'Sign-Speak did not accept the access code. Check the code in settings.', fix: 'open_settings' } },
@@ -170,6 +184,8 @@ export const PANEL_FIXTURES: PanelFixture[] = [
   { id: 'settings', page: 'settings', title: 'settings', state: panelBase, settings: { shortcuts: SHORTCUTS } },
   { id: 'settings-hotkey', page: 'settings', title: 'settings, shortcut key taken', state: { ...panelBase, hotkeyTaken: true } },
   { id: 'settings-nocode', page: 'settings', title: 'settings, no access code', state: panelBase, access: { hasCode: false, sessionsLeftToday: null } },
+  { id: 'signs', page: 'signs', title: 'teach', state: panelBase, taught: [{ sentence: 'Open Notepad', times: 2 }, { sentence: 'start work', times: 1 }] },
+  { id: 'signs-empty', page: 'signs', title: 'teach, nothing yet', state: panelBase },
   { id: 'shortcuts', page: 'shortcuts', title: 'shortcuts', state: panelBase, settings: { shortcuts: SHORTCUTS } },
   { id: 'shortcuts-empty', page: 'shortcuts', title: 'shortcuts, empty', state: panelBase },
   { id: 'history', page: 'history', title: 'history', state: panelBase },

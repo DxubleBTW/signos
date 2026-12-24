@@ -25,6 +25,7 @@ function WhatItDoes() {
           While SignOS listens, your camera video goes to Sign-Speak, which reads the signs. Some sentences go to Claude,
           an AI from Anthropic, as words only. You can turn Claude off in settings.
         </li>
+        <li>SignOS learns how you sign when you say Yes. It keeps how your hands moved on this PC only, as points and not as video.</li>
       </ul>
     </div>
   )
@@ -97,6 +98,11 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
     await window.signos.closePanel()
   }
 
+  const teach = async () => {
+    await save({ onboardingDone: true })
+    location.hash = '#/signs'
+  }
+
   const practice = usePractice(settings.cameraId, step === 1)
   const last = step === STEPS.length - 1
 
@@ -132,9 +138,14 @@ export function OnboardingPage({ state, settings, save }: { state: AppState; set
 
       <div className="row onboarding-nav">
         {last ? (
-          <button type="button" className="primary" onClick={() => void finish()}>
-            Finish setup
-          </button>
+          <>
+            <button type="button" className="primary" onClick={() => void finish()}>
+              Finish setup
+            </button>
+            <button type="button" onClick={() => void teach()}>
+              Teach SignOS how I sign
+            </button>
+          </>
         ) : (
           // These two steps have a main button of their own.
           <button type="button" className={step === 1 || step === 2 ? undefined : 'primary'} onClick={() => setStep((s) => s + 1)}>

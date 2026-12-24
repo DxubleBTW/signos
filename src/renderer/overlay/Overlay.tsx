@@ -166,7 +166,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
       <div className="stack">
         {!editing && heading}
         {words}
-        {view.words && !editing && <DidYouMean text={view.words.text} phrases={settings.shortcuts.map((s) => s.phrase)} past={past} />}
+        {view.words && !editing && <DidYouMean text={view.words.text} alike={state.alike} phrases={settings.shortcuts.map((s) => s.phrase)} past={past} />}
       </div>
     )
   else if (open === 'more')

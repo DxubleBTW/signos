@@ -270,6 +270,43 @@ describe('during a call', () => {
     server({ type: 'sign_activity_detection.activity', state: 'idle' })
     expect(types()).toHaveLength(3)
   })
+  it('hands-free: hands over how the hands moved in the sentence, with its start and without what came before', async () => {
+    await live()
+    const at = (x: number): HandFrame => ({ seen: 1, motion: 3, hands: [Array.from({ length: 21 }, () => ({ x, y: 0.5 }))] })
+    const show = async (from: number, frames: number) => {
+      for (let i = 0; i < frames; i++) {
+        hands!(at((from + i) / 1000))
+        await vi.advanceTimersByTimeAsync(50)
+      }
+    }
+    await show(0, 5)
+    await vi.advanceTimersByTimeAsync(4000)
+    await show(100, 10)
+    server({ type: 'sign_activity_detection.activity', state: 'signing' })
+    await show(200, 20)
+    server({ type: 'sign_activity_detection.activity', state: 'idle' })
+    await vi.advanceTimersByTimeAsync(3000)
+    const stopped = events.find((e) => e.type === 'signing_stopped') as Extract<MediaEvent, { type: 'signing_stopped' }>
+    expect(stopped.hands!.map((f) => Math.round(f[0]![0]!.x * 1000)).slice(0, 1)).toEqual([100])
+    expect(stopped.hands).toHaveLength(30)
+  })
+  it('by hand: hands over the moves between Start and End', async () => {
+    await live({ ...connect, handsFree: false })
+    hands!({ seen: 0, motion: 0, hands: [] })
+    await vi.advanceTimersByTimeAsync(50)
+    command({ type: 'start_sentence' })
+    server({ type: 'slr.started' })
+    for (let i = 0; i < 8; i++) {
+      hands!({ seen: 1, motion: 1, hands: [Array.from({ length: 21 }, () => ({ x: 0.123456, y: 0.5 }))] })
+      await vi.advanceTimersByTimeAsync(50)
+    }
+    command({ type: 'end_sentence' })
+    server({ type: 'slr.stopped' })
+    const stopped = events.find((e) => e.type === 'signing_stopped') as Extract<MediaEvent, { type: 'signing_stopped' }>
+    expect(stopped.hands).toHaveLength(8)
+    // Short numbers: this crosses to the main process.
+    expect(stopped.hands![0]![0]![0]).toEqual({ x: 0.123, y: 0.5 })
+  })
   it('stops watching the hands when the call ends', async () => {
     await live()
     expect(hands).not.toBeNull()

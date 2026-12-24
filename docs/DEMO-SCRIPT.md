@@ -23,8 +23,8 @@ Pitch line: "Use your computer in your own language."
 | 2 | 0:07-0:14 | The same desktop. The SignOS bar comes up at the bottom of the screen. | "SignOS. Use your computer in your own language." | "None of them take sign language. SignOS lets you run Windows by signing in ASL." |
 | 3 | 0:14-0:22 | Plain card, dark text on a light background. | "The signer in this video is Sign-Speak's avatar, not a person. No Deaf users have tested SignOS yet." | "The signer you will see is an avatar. No Deaf users have tested SignOS yet." |
 | 4 | 0:22-0:38 | The bar at the bottom of an empty desktop. Clip S1 plays in its picture. The bar grows and shows the words, "Open Notepad.", then the question "Open Notepad?" with a 5-second timer that fills the Yes button. The avatar signs the question back. Notepad opens. The bar says the result. | "Synthetic test clip" on the clip. "Live recognition by Sign-Speak" under the words. | "Sign a command. Read the words. Check the action. After 5 seconds it runs." |
-| 5 | 0:38-0:48 | A still of the bar with the question open. Five numbered labels appear on it, one after the other. | "1 Sign. 2 Read the words. 3 Check the action. 4 Wait, or say Yes. 5 Done." | "Nothing runs until you have seen the words and the action." |
-| 6 | 0:48-1:12 | Clip S2 plays: "Search for the weather in Boston." The words come back wrong: "Look for snow in Boston." The question shows the wrong search and its timer starts. The cursor clicks the word "snow". The timer stops. "snow" becomes "the weather". A new question shows the right search. The timer ends and the browser opens the search. | "Synthetic test clip" on the clip. "Recognition made a mistake." then "Fixed before it ran." | "Recognition makes mistakes. The signer said weather. SignOS read snow. Click the wrong word and the timer stops. SignOS works out the action again and shows it before it runs." |
+| 5 | 0:38-0:48 | Clip S5 plays: "Show the desktop." Sign-Speak returns other words, such as "Let me show you the table." The bar still asks "Show the desktop?", and a small line shows what Sign-Speak read. The cursor clicks Yes. The windows go away. | "Synthetic test clip" on the clip. "The words were wrong. SignOS knew the movement." | "The words came back wrong. SignOS also follows the hands on this PC, so it knew the movement, and it asked." |
+| 6 | 0:48-1:12 | Clip S2 plays: "Search for the weather in Boston." The words come back wrong: "Look for snow in Boston." The question shows the wrong search and its timer starts. The cursor clicks the word "snow". The timer stops. "snow" becomes "the weather". A new question shows the right search. The cursor clicks Yes and the browser opens the search. | "Synthetic test clip" on the clip. "Recognition made a mistake." then "Fixed before it ran." | "Recognition makes mistakes. The signer said weather. SignOS read snow. Click the wrong word and the timer stops. SignOS shows the new action first. When a person signs, a Yes also teaches it that movement." |
 | 7 | 1:12-1:40 | Notepad is open with a line of text. Clip S3 plays. Words: "Close Notepad." The question: "Close Notepad?" with "Unsaved work may be lost." There is no timer. The avatar signs the question. A clock in the corner shows 10 seconds passing. Nothing closes. Then a real hand on the webcam holds a thumb down for one second. The question goes away. Notepad and its text are still there. | "Synthetic test clip" on the clip. "Waiting for Yes" on the question. "A plain thumb down, read on this PC. It is not ASL." on the thumb. | "Closing a window can lose work, so SignOS waits for Yes. It never runs this by itself. You can sign the answer, or hold a thumb up or down. Here the answer is no, so nothing closes." |
 | 8 | 1:40-1:52 | Clip S4 plays. Words: "My sister is visiting next week." The bar says this does not look like something SignOS can do. Nothing opens. | "Synthetic test clip" on the clip. "Not a command. Nothing ran." | "Signing that is not a command runs nothing, such as talking to someone in the room." |
 | 9 | 1:52-2:10 | One diagram, left to right: "Your camera" to "Sign-Speak real-time (WebRTC)" to "Words" to "SignOS rules, on your PC (Claude only if the rules do not know, and then it asks Yes)" to "Action". A second arrow from SignOS back to Sign-Speak, labelled "Text for the avatar", and from Sign-Speak to the overlay, labelled "Avatar video". A box above: "SignOS server: makes a one-session client secret. API keys stay here." | "How SignOS uses the Sign-Speak API" | "Your camera goes straight to Sign-Speak's real-time API. Sign-Speak returns the words. SignOS turns them into one action on your PC. Sign-Speak's avatar signs the action back. The API keys stay on our server. The app only gets a secret for one session." |
@@ -46,6 +46,7 @@ Synthetic input clips, generated with Sign-Speak's signing avatar. Each one play
 | S2 | "Search for the weather in Boston." (`search-weather`) | Shot 6 |
 | S3 | "Close Notepad." (`close-notepad`) | Shot 7 |
 | S4 | "My sister is visiting next week." (`not-a-command`) | Shot 8 |
+| S5 | "Show the desktop." (`desktop-v2-subject-3`, kept in `out/live-clips`) | Shot 5 |
 
 S1 read right in all 13 saved takes. S3 (2 takes) and S4 (3 takes) read right each time since the timing fixes of December 23, but not before them, so allow for retakes. S2 must produce a real mistake. In 8 checked takes it came back as "Look for snow in Boston." twice. Play it until that happens and record that take. If it does not, use whatever wrong word really comes back and change shot 6 to match. Never fake one.
 
@@ -62,13 +63,13 @@ Screen recordings, at 1920 by 1080, of the real app:
 | R5 | S3, the question, avatar signing it, 10-second wait, a real thumb down, question dropped | Shot 7 |
 | R6 | S4, "not something SignOS can do" message | Shot 8 |
 | R7 | Settings panel changes, then a typed command | Shot 10 |
+| R8 | S5, the wrong words, the right question, Yes, the desktop | Shot 5 |
 
 Still images and cards:
 
 | Item | Content | Used in |
 |---|---|---|
 | C1 | Avatar and testing card | Shot 3 |
-| C2 | Still of the bar with five numbered labels | Shot 5 |
 | C3 | Sign-Speak API diagram | Shot 9 |
 | C4 | Limits card | Shot 11 |
 | C5 | End card with install link | Shot 12 |

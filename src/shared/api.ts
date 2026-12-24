@@ -1,7 +1,8 @@
+import type { HandPoints } from './media'
 import type { AppState } from './state'
 import type { Settings } from './settings'
 
-export type PanelPage = 'settings' | 'shortcuts' | 'history' | 'onboarding'
+export type PanelPage = 'settings' | 'signs' | 'shortcuts' | 'history' | 'onboarding'
 
 export interface Result {
   ok: boolean
@@ -13,6 +14,13 @@ export interface AccessStatus {
   hasCode: boolean
   /** Null until the server has answered once. */
   sessionsLeftToday: number | null
+}
+
+export interface Signs {
+  /** Commands worth teaching. `clip` is a generated avatar signing it. */
+  commands: { sentence: string; clip: string | null }[]
+  /** What the user taught, and with how many examples. */
+  taught: { sentence: string; times: number }[]
 }
 
 /** `window.signos`, exposed by the preload script to our own windows. */
@@ -61,6 +69,14 @@ export interface SignosApi {
   listSampleClips(): Promise<{ id: string; title: string }[]>
   playSampleClip(id: string): Promise<Result>
   useCamera(): Promise<void>
+
+  listSigns(): Promise<Signs>
+  /** Remembers on this PC how the user signs a command. */
+  teachSign(sentence: string, hands: HandPoints[]): Promise<Result>
+  /** The command SignOS would take these moves for, or null. */
+  matchSign(hands: HandPoints[]): Promise<string | null>
+  /** Null forgets all of them. */
+  forgetSigns(sentence: string | null): Promise<void>
 
   /** Opens the Windows page where the user allows camera access. */
   openCameraSettings(): Promise<void>

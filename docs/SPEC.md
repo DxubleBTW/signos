@@ -32,7 +32,7 @@ Control+Alt+S starts and stops listening from anywhere. With hands-free on (the 
 1. **Listen.** The user presses the hotkey. The SignOS server mints a one-session Sign-Speak client secret, and the overlay opens a WebRTC call to Sign-Speak. If the session waits in Sign-Speak's waiting room, the overlay shows its place in the queue.
 2. **Sign.** The words appear while the user signs.
 3. **Read.** When signing stops, the final words appear.
-4. **Interpret.** SignOS turns the words into one action, in this order: a yes or no answer (only while a question is open), the user's shortcuts, the built-in rules, then Claude if it is on.
+4. **Interpret.** SignOS turns the sentence into one action, in this order: a yes or no answer (only while a question is open), the user's shortcuts, the built-in rules, how the hands moved, then Claude if it is on. Movement is compared on the PC with examples that come with SignOS and with ones the user taught.
 5. **Check.** The overlay shows the words, the action, any warning, and who worked it out. The avatar signs the action.
 6. **Decide.** An ordinary action runs after 5 seconds (0 to 30 in settings; 0 means always wait for Yes). A risky action waits for Yes. Editing the words or signing again stops the countdown. No drops the action.
 7. **Run.** SignOS does the action, shows one plain sentence about the result, and listens again.
@@ -59,11 +59,11 @@ These are the only actions. Nothing runs a command line built from words. The ex
 | Press a key: save | "Save." | Yes. It may overwrite a file. |
 | Undo | "Undo." | Works for typed text, volume, switching window and opening an app. |
 
-Any action that Claude worked out needs Yes, because it is a guess. A shortcut needs Yes whenever the action it maps to does.
+Any action that came from a movement match or from Claude needs Yes, because it is a guess. Words with "not" or "never" in them are never matched by movement. A shortcut needs Yes whenever the action it maps to does.
 
 ## Safety rules
 
-- An action needs Yes if it sends, deletes, buys or overwrites, or if Claude worked it out. SignOS decides this itself and ignores anything the model says about safety.
+- An action needs Yes if it sends, deletes, buys or overwrites, or if it came from a movement match or from Claude. SignOS decides this itself and ignores anything the model says about safety.
 - A risky action never runs by itself.
 - The user sees the words and the action before anything runs, and can edit or drop them. Editing shows a new action. It never runs straight away.
 - A rule must match the whole sentence after polite words ("please", "can you") are removed.
@@ -82,7 +82,7 @@ What leaves the PC:
 |---|---|---|
 | Camera video | Sign-Speak, over WebRTC, straight from the PC | While listening |
 | The access code | SignOS server | Each time a session starts |
-| The text of one sentence | SignOS server, then Anthropic (Claude) | Only when shortcuts and rules do not understand it and "Ask Claude" is on |
+| The text of one sentence | SignOS server, then Anthropic (Claude) | Only when shortcuts, rules and movement do not understand it and "Ask Claude" is on |
 | The text the avatar signs, such as "Close Notepad?" | Sign-Speak | When the avatar is on |
 | A recorded video of one sentence | SignOS server, then Sign-Speak | Only on the slower record-then-translate path |
 | Corrected words and a rating | SignOS server, then Sign-Speak | Only if "Send corrections" is on. It is off until the user turns it on. |
@@ -94,6 +94,7 @@ The Sign-Speak and Anthropic API keys stay on the SignOS server. They never reac
 SignOS never opens the microphone. The call has an empty audio section because Sign-Speak needs one.
 
 Stored on the PC: settings and shortcuts, and the access code, encrypted for the current Windows user.
+How the user's hands moved in a taught command, as 21 points for each hand and not as video. It is never sent. The user can delete each one on the Teach page, and turn off learning from a Yes in Settings.
 The history holds the last 100 commands in memory and is gone when SignOS closes. A recorded sentence stays in memory and is never written to disk.
 
 Stored on the server: counters for use per day and for spending. The server logs event names, which access code was used, token counts, costs and status codes. It never logs a sentence.
@@ -126,7 +127,7 @@ Each check passes or fails.
 7. A sentence with a line break or other control character inside it is refused and nothing is typed.
 8. "don't close notepad" returns unclear and nothing runs.
 9. "open chrome and delete my files" is not matched by the rules.
-10. An action from Claude always needs Yes, whatever Claude returns.
+10. An action from Claude or from a movement match always needs Yes, whatever Claude returns.
 11. A shortcut mapped to closing a window still asks for Yes.
 12. Opening a `.exe`, `.bat`, `.ps1` or `.lnk` file fails. Files outside the six folders are not found.
 13. "email sam that i will be late" opens a draft and sends nothing.
