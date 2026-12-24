@@ -231,6 +231,18 @@ describe('POST /v1/interpret', () => {
     if (_n === 'text with a line break') expect(body.action?.text ?? 'dir').toBe('dir')
     else expect(body.action).toBeNull()
   })
+  it.each([
+    [{ action: 'click', value: 'Reply' }, { type: 'click', name: 'Reply' }],
+    [{ action: 'open_settings', value: 'bluetooth' }, { type: 'open_settings', page: 'bluetooth' }],
+    [{ action: 'open_folder', value: 'downloads' }, { type: 'open_folder', folder: 'downloads' }],
+    [{ action: 'web_search', value: 'cats', to: 'youtube' }, { type: 'web_search', query: 'cats', place: 'youtube' }],
+    [{ action: 'web_search', value: 'cats' }, { type: 'web_search', query: 'cats' }],
+    [{ action: 'web_search', value: 'cats', to: 'evil.example' }, null],
+    [{ action: 'open_settings', value: 'recovery' }, null]
+  ])('reads %o', async (out, action) => {
+    askModel.mockResolvedValue({ stop: 'end_turn', text: JSON.stringify({ to: '', subject: '', ...out }), inputTokens: 1, outputTokens: 1 })
+    expect(await (await post('/v1/interpret', { text: 'x y z' })).json()).toEqual({ action })
+  })
   it.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('gives null when the model stops with %s', async (stop) => {
     askModel.mockResolvedValue({ stop, text: '{"action":"open_app","value":"Chrome","to":"","subject":""}', inputTokens: 1, outputTokens: 1 })
     expect(await (await post('/v1/interpret', { text: 'x' })).json()).toEqual({ action: null })
@@ -248,7 +260,7 @@ describe('POST /v1/interpret', () => {
     expect(askModel).toHaveBeenCalledTimes(1)
   })
   it('holds more money than the longest sentence can cost', () => {
-    // 500 characters are at most 1,500 tokens of text, next to about 700 of prompt and format.
+    // 500 characters are at most 1,500 tokens of text, next to about 1,000 of prompt and format.
     expect(MOST_PER_CALL).toBeGreaterThanOrEqual(costOf(2_500, 300))
   })
   it('a failing model is a plain error, and the reserved money is kept', async () => {

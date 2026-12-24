@@ -1,9 +1,9 @@
-import { describeAction } from '@engine/describe'
+import { describeAction, FOLDER_NAMES, PAGES } from '@engine/describe'
 import { isSafeToOpen } from '@engine/files'
 import { goodMatches } from '@engine/match'
 import { siteUrl, isKnownSite } from '@engine/sites'
 import { plain } from '@engine/text'
-import type { Action } from '@shared/actions'
+import { GLOBAL_KEYS, type Action, type SearchPlace } from '@shared/actions'
 import type { Settings } from '@shared/settings'
 import type { Prepared, RunResult, TargetWindow } from './controller'
 import type { Desktop, InstalledApp, OpenWindow } from './windows/desktop'
@@ -12,6 +12,15 @@ const SEARCH: Record<Settings['searchEngine'], string> = {
   google: 'https://www.google.com/search',
   bing: 'https://www.bing.com/search',
   duckduckgo: 'https://duckduckgo.com/'
+}
+const INSIDE: Record<SearchPlace, [string, string, string?]> = {
+  youtube: ['https://www.youtube.com/results', 'search_query'],
+  maps: ['https://www.google.com/maps/search/?api=1', 'query'],
+  directions: ['https://www.google.com/maps/dir/?api=1', 'destination'],
+  images: ['https://www.google.com/search?udm=2', 'q'],
+  wikipedia: ['https://en.wikipedia.org/w/index.php', 'search'],
+  amazon: ['https://www.amazon.com/s', 'k'],
+  netflix: ['https://www.netflix.com/search', 'q']
 }
 const APP_SHORT_NAMES: Record<string, string> = {
   'vs code': 'Visual Studio Code',
@@ -182,11 +191,12 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
       case 'open_website':
         return website(action.site)
       case 'web_search': {
-        const url = new URL(SEARCH[searchEngine()])
-        url.searchParams.set('q', action.query)
+        const [address, name] = action.place ? INSIDE[action.place] : [SEARCH[searchEngine()], 'q']
+        const url = new URL(address)
+        url.searchParams.set(name, action.query)
         return ready(action, async () => {
           await desktop.openUrl(url.href)
-          return { ok: true, message: 'The search is open in your browser.' }
+          return { ok: true, message: action.place === 'directions' ? 'The directions are open in your browser.' : 'The search is open in your browser.' }
         })
       }
       case 'type_text':
@@ -203,21 +213,21 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
         })
       case 'press_key': {
         const { key } = action
-        if (key === 'show_desktop') {
+        if (GLOBAL_KEYS.has(key)) {
           const pressed = async (signal: AbortSignal, message: string): Promise<RunResult> => {
             const keysUp = await desktop.keysUp(signal)
             if (!keysUp && !signal.aborted) return KEYS_HELD
             return (await desktop.press(key, null, signal)) ? { ok: true, message } : notPressed(signal)
           }
           return ready(action, async (signal) => {
-            const result = await pressed(signal, 'Showing the desktop.')
-            if (!result.ok) return result
+            const result = await pressed(signal, key === 'show_desktop' ? 'Showing the desktop.' : key === 'screenshot' ? 'The screenshot is in Pictures, in the folder Screenshots.' : `${describeAction(action, null).title}: done.`)
+            if (!result.ok || key !== 'show_desktop') return result
             return { ...result, undo: { title: 'Bring the windows back', needsYes: false, warnings: [], run: (again) => pressed(again, 'The windows are back.') } }
           })
         }
         return inWindow(action, target, async (w, signal) => {
           if (!(await desktop.press(key, w.id, signal))) return notPressed(signal)
-          return { ok: true, message: `${describeAction(action, null).title}: done in ${w.title}.`, ...(key === 'paste' && { undo: undoInWindow(w) }) }
+          return { ok: true, message: `${describeAction(action, null).title}: done in ${w.title}.`, ...((key === 'paste' || key === 'cut') && { undo: undoInWindow(w) }) }
         })
       }
       case 'switch_window': {
@@ -297,6 +307,31 @@ export function createExecutor({ desktop, searchEngine, wait }: ExecutorDeps) {
           return { ok: true, message: `Your email app has the draft. It is not sent.${action.to && !address ? ` Add the address for ${action.to}.` : ''}` }
         })
       }
+      case 'click': {
+        const w = currentTarget(target)
+        if (!w || !desktop.canControl(w.id)) return inWindow(action, target, async () => STOPPED)
+        const found = goodMatches(action.name, await desktop.controls(w.id), (c) => [c.name])
+        const c = found[0]
+        if (!c) return no(`Nothing called "${action.name}" can be pressed in ${w.title}. Use the name you see on the screen.`)
+        if (found.length > 1) {
+          const names = [...new Set(found.map((x) => x.name))]
+          return no(names.length > 1 ? `More than one thing fits "${action.name}": ${names.slice(0, 3).join(', ')}. Use the full name.` : `${found.length} things are called "${c.name}" there, so nothing was pressed.`)
+        }
+        return inWindow({ type: 'click', name: c.name }, target, async (_, signal) => {
+          const pressed = await desktop.pressControl(w.id, c)
+          if (pressed) return { ok: true, message: `Pressed "${c.name}".` }
+          return signal.aborted ? STOPPED : failed(`"${c.name}" is not there any more, so nothing was pressed.`)
+        })
+      }
+      case 'open_settings':
+        return ready(action, async () => {
+          await desktop.openSettings(action.page)
+          return { ok: true, message: `Opened the ${PAGES[action.page]} settings.` }
+        })
+      case 'open_folder':
+        return ready(action, async () =>
+          (await desktop.openFolder(action.folder)) ? { ok: true, message: `Opened the ${FOLDER_NAMES[action.folder]} folder.` } : failed(`Windows could not open the ${FOLDER_NAMES[action.folder]} folder.`)
+        )
       case 'undo':
         return no('There is nothing to undo.')
     }

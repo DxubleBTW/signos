@@ -39,7 +39,7 @@ Control+Alt+S starts and stops listening from anywhere. With hands-free on (the 
 
 ## Actions
 
-These are the only actions. Nothing runs a command line built from words. The examples are English text as recognition returns it. The exact wording is set in `src/engine/rules.ts`.
+These are the only kinds of action. The names are yours: any app, site, search, file, window or button. Nothing runs a command line built from words. The examples are English text as recognition returns it. The exact wording is set in `src/engine/rules.ts`.
 
 | Action | Example sentence | Needs Yes |
 |---|---|---|
@@ -53,10 +53,16 @@ These are the only actions. Nothing runs a command line built from words. The ex
 | Set volume | "Set the volume to 30." | No |
 | Open a file | "Open the file budget." | No |
 | Draft an email | "Email Sam that I will be late." | No. It is only ever a draft. SignOS never sends email. |
-| Press a key: copy, select all, escape, scroll up, scroll down, go back, new tab, show desktop | "Scroll down." | No |
+| Press or click something on screen | "Click Reply." / "Press the Sign in button." | Yes. The bar shows its real name first. |
+| Search inside a site, or get directions | "Play cooking videos on YouTube." | No |
+| Open a page of the Windows settings (17 pages) | "Open Bluetooth settings." | No |
+| Open a folder of yours | "Open my downloads." | No |
+| Keys that only look or move: copy, cut, select all, redo, find, arrows, next and previous field, scroll, top and bottom of the page, back, forward, refresh, tabs, zoom, full screen, minimize, maximize, left or right half | "Zoom in." / "Next tab." | No |
+| Keys for Windows itself: show desktop, all windows, Start, screenshot, live captions, play or pause, next and previous song | "Pause the video." | No |
 | Press a key: paste | "Paste." | Yes. It changes what is in the window. |
 | Press a key: Enter | "Press Enter." | Yes. It may send a message or submit a form. |
 | Press a key: save | "Save." | Yes. It may overwrite a file. |
+| Press a key: delete, backspace, print, close a tab, lock the PC | "Close this tab." | Yes |
 | Undo | "Undo." | Works for typed text, volume, switching window and opening an app. |
 
 Any action that came from a movement match or from Claude needs Yes, because it is a guess. Words with "not" or "never" in them are never matched by movement. A shortcut needs Yes whenever the action it maps to does.

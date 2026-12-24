@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { KEY_COMMANDS, type ActionType } from '@shared/actions'
+import { FOLDERS, KEY_COMMANDS, SEARCH_PLACES, SETTINGS_PAGES, type ActionType } from '@shared/actions'
 import type { Settings, Shortcut } from '@shared/settings'
-import { ACTION_LABELS, KEY_LABELS, VOLUME_LABELS, describeAction } from '../lib/describe'
+import { ACTION_LABELS, FOLDER_LABELS, KEY_LABELS, PAGE_LABELS, PLACE_LABELS, VOLUME_LABELS, describeAction } from '../lib/describe'
 import {
   FIELDS_FOR,
   OPTIONAL_FIELDS,
@@ -28,7 +28,10 @@ const FIELD_LABELS: Partial<Record<FormField, string>> = {
   to: 'To',
   subject: 'Subject',
   body: 'Message',
-  key: 'Key'
+  key: 'Key',
+  place: 'Where to search',
+  page: 'Settings page',
+  folder: 'Folder'
 }
 
 const FIELD_HINTS: Partial<Record<FormField, string>> = {
@@ -102,6 +105,7 @@ function Editor({
         .join(' ') || undefined
   })
 
+  const hint = (field: FormField) => (form.type === 'click' && field === 'name' ? 'The name you see on the screen, for example Send. SignOS asks before it presses.' : FIELD_HINTS[field])
   const below = (field: FormField) => (
     <>
       {errors[field] && (
@@ -109,9 +113,9 @@ function Editor({
           {errors[field]}
         </p>
       )}
-      {FIELD_HINTS[field] && (
+      {hint(field) && (
         <p id={`${id}-${field}-hint`} className="hint">
-          {FIELD_HINTS[field]}
+          {hint(field)}
         </p>
       )}
     </>
@@ -122,7 +126,7 @@ function Editor({
   const renderField = (field: FormField) => {
     const label = (
       <label htmlFor={`${id}-${field}`}>
-        {FIELD_LABELS[field]}
+        {form.type === 'click' && field === 'name' ? 'Name of the button or link' : FIELD_LABELS[field]}
         {optional(field) && <span className="muted"> (you can leave this empty)</span>}
       </label>
     )
@@ -155,6 +159,29 @@ function Editor({
             {below(field)}
           </div>
         )
+      case 'place':
+      case 'page':
+      case 'folder': {
+        const choices: [string, string][] =
+          field === 'place'
+            ? [['', 'The whole web'], ...SEARCH_PLACES.map((p): [string, string] => [p, PLACE_LABELS[p]])]
+            : field === 'page'
+              ? SETTINGS_PAGES.map((p) => [p, PAGE_LABELS[p]])
+              : FOLDERS.map((f) => [f, FOLDER_LABELS[f]])
+        return (
+          <div className="field" key={field}>
+            {label}
+            <select {...fieldProps(field)} className="narrow" value={form[field]} onChange={(e) => set(field, e.target.value as never)}>
+              {choices.map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
+            {below(field)}
+          </div>
+        )
+      }
       case 'level':
         return (
           <div className="field" key={field}>

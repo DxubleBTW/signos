@@ -7,7 +7,7 @@ import { motionOn } from '../motion'
 import { clamp, mix, onFrame, smooth } from '../draw/frame'
 import { color, drawLine, sharpen, trace, type Point } from '../draw/canvas'
 import { More } from '../More'
-import { evenly, movesOfLine, OTHER, sameMove, SIGNED } from './moves'
+import { again, another, evenly, movesOfLine, placed, sameMove, SHAPES } from './moves'
 
 /** Draw a line once and it stands for a command. Draw it again and the app's own comparison knows it, or does not. */
 
@@ -59,12 +59,12 @@ export function Teach() {
           )}
         </div>
         <div className="filters">
-          <button type="button" className="filter" onClick={() => pad.current!.play(SIGNED)}>
+          <button type="button" className="filter" onClick={() => pad.current!.play('same')}>
             {taught ? 'Draw it again for me' : 'Draw one for me'}
           </button>
           {taught && (
             <>
-              <button type="button" className="filter" onClick={() => pad.current!.play(OTHER)}>
+              <button type="button" className="filter" onClick={() => pad.current!.play('other')}>
                 Draw something else
               </button>
               <button type="button" className="filter" onClick={() => (box.current!.focus({ preventScroll: true }), pad.current!.forget())}>
@@ -206,14 +206,11 @@ function createPad(paper: HTMLCanvasElement, tell: (s: Step) => void) {
   return {
     taught: () => known !== null,
     forget,
-    /** Draws a line of the avatar's fingertip, each time in another place. */
-    play(shape: Point[]) {
+    /** Draws for the visitor: the line it knows once more, or one that it does not know. */
+    play(what: 'same' | 'other') {
       if (finger !== null) return
       begin()
-      const n = plays++ % 3
-      const s = size() * [0.6, 0.56, 0.64][n]!
-      const [x, y] = [w * [0.42, 0.56, 0.48][n]!, h * [0.42, 0.4, 0.44][n]!]
-      const all = shape.map((p) => ({ x: x + p.x * s, y: y + p.y * s }))
+      const all = !known ? placed(SHAPES[0]!, w, h) : what === 'same' ? again(known.line, w, h) : another(known.moves, w, h, plays++)
       over(
         1.1,
         (t) => {

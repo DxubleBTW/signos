@@ -49,7 +49,7 @@ Typed commands work without a code. If you do not sign, open Settings and go to 
 
 ## What you can sign
 
-These are the only actions. Nothing runs a command line built from words. The examples are English text as Sign-Speak returns it. The exact wording is set in `src/engine/rules.ts`.
+These are the only kinds of action. The names are yours: any app, site, search, file, window or button. Nothing runs a command line built from words. The examples are English text as Sign-Speak returns it. The exact wording is set in `src/engine/rules.ts`.
 
 | Action | Example sentence | Waits for Yes |
 |---|---|---|
@@ -63,10 +63,16 @@ These are the only actions. Nothing runs a command line built from words. The ex
 | Set volume | "Set the volume to 30." | No |
 | Open a file | "Open the file budget." | No. Only from Desktop, Documents, Downloads, Pictures, Videos and Music. Never a file that can run code, such as `.exe` or `.bat`. |
 | Draft an email | "Email Sam that I will be late." | No. It opens a draft. SignOS never sends email. |
-| Press a key: copy, select all, escape, scroll up, scroll down, go back, new tab, show desktop | "Scroll down." | No |
+| Press or click something on screen | "Click Reply." / "Press the Sign in button." | Yes. The bar shows its real name first. |
+| Search inside a site, or get directions | "Play cooking videos on YouTube." | No |
+| Open a page of the Windows settings (17 pages) | "Open Bluetooth settings." | No |
+| Open a folder of yours | "Open my downloads." | No |
+| Keys that only look or move: copy, cut, select all, redo, find, arrows, next and previous field, scroll, top and bottom of the page, back, forward, refresh, tabs, zoom, full screen, minimize, maximize, left or right half | "Zoom in." / "Next tab." | No |
+| Keys for Windows itself: show desktop, all windows, Start, screenshot, live captions, play or pause, next and previous song | "Pause the video." | No |
 | Press a key: paste | "Paste." | Yes |
 | Press a key: Enter | "Press Enter." | Yes |
 | Press a key: save | "Save." | Yes |
+| Press a key: delete, backspace, print, close a tab, lock the PC | "Close this tab." | Yes |
 | Undo | "Undo." | Works for typed text, volume, switching window and opening an app. |
 
 Any action that came from a movement match or from Claude needs Yes, because it is a guess. A shortcut needs Yes whenever the action it maps to does.
@@ -136,7 +142,7 @@ Measured on December 23, 2026, on a home connection, with synthetic clips:
 - The same kind of sentences in a larger set, 27 commands signed by two avatars each: 25 of 54 right (46%) from the words alone, 48 of 54 (89%) with the movement examples that come with SignOS, and 49 of 54 (91%) after each command was taught once. Wrong actions offered fell from 8 to 4. All 16 ordinary sentences were left alone. We read this set twice: the limits for a match were widened in between, using other clips.
 - All avatars come from the same Sign-Speak generator, so they sign more alike than people do. Expect lower numbers for a real person before teaching.
 - An earlier version, without movement matching, got 10 of 20 readings right on 10 older clips.
-- Claude fallback: 10 of 10 test sentences right, $0.0008 for all ten.
+- Claude fallback: 10 of 10 test sentences right, $0.0011 for all ten.
 - Hand tracking on the PC: 18.4 to 19.6 frames a second on 19 test clips. No false thumb answer in any of the 19 clips. The longest accidental thumb was 0.2 seconds of the 1 second needed.
 - One person who does not sign, with a real webcam, opened and closed Notepad with typed commands and answered with a held thumb. The same person then copied commands from the avatar on the Teach page. "Make it louder" and "Copy this" worked. They found the others too hard to copy.
 - Accessibility: axe-core found 0 problems at the WCAG 2.2 AA rules on 51 screens in two themes. Windows high contrast colors, 200% zoom, three text sizes and reduced motion were checked by hand.

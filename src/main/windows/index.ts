@@ -1,12 +1,19 @@
 import { app, shell } from 'electron'
 import { isSafeToOpen } from '@engine/files'
+import type { SettingsPage } from '@shared/actions'
 import { launchApp, listInstalledApps } from './apps'
+import { listControls, pressControl } from './controls'
 import type { Desktop, FoundFile, InstalledApp } from './desktop'
 import { findUserFiles } from './files'
 import * as user32 from './user32'
 import * as sound from './volume'
 
 const FRESH_MS = 30_000
+const SETTINGS: Record<SettingsPage, string> = {
+  wifi: 'network-wifi', bluetooth: 'bluetooth', display: 'display', sound: 'sound', battery: 'powersleep', updates: 'windowsupdate', notifications: 'notifications',
+  accessibility: 'easeofaccess', captions: 'easeofaccess-closedcaptioning', camera: 'privacy-webcam', apps: 'appsfeatures', language: 'regionlanguage',
+  date: 'dateandtime', background: 'personalization-background', mouse: 'mousetouchpad', printers: 'printers', storage: 'storagesense'
+}
 
 export function createDesktop(): Desktop {
   let apps: Promise<InstalledApp[]> | null = null
@@ -50,6 +57,10 @@ export function createDesktop(): Desktop {
     async openUrl(url) {
       if (!/^(?:https:\/\/|mailto:)/.test(url)) throw new Error('address not allowed')
       await shell.openExternal(url)
-    }
+    },
+    openSettings: (page) => shell.openExternal(`ms-settings:${SETTINGS[page]}`),
+    openFolder: async (folder) => (await shell.openPath(app.getPath(folder))) === '',
+    controls: listControls,
+    pressControl
   }
 }

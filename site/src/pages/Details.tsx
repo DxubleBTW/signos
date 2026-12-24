@@ -1,3 +1,4 @@
+import { Commands } from '../details/Commands'
 import { Install } from '../details/Install'
 import { Privacy } from '../details/Privacy'
 import { Results } from '../details/Results'
@@ -9,6 +10,7 @@ export function Details() {
     <Shell page="details">
       <div className="details">
         <Results />
+        <Commands />
         <Teach />
         <Privacy />
         <Install />

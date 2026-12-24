@@ -26,6 +26,7 @@ const BringToTop = user32.func('bool __stdcall BringWindowToTop(intptr_t h)')
 const AttachInput = user32.func('bool __stdcall AttachThreadInput(uint32_t a, uint32_t b, bool attach)')
 const SendInput = user32.func('uint32_t __stdcall SendInput(uint32_t count, void *inputs, int size)')
 const KeyState = user32.func('int16_t __stdcall GetAsyncKeyState(int key)')
+const LockWorkStation = user32.func('bool __stdcall LockWorkStation()')
 const PostMessage = user32.func('bool __stdcall PostMessageW(intptr_t h, uint32_t msg, uintptr_t w, intptr_t l)')
 const CurrentThread = kernel32.func('uint32_t __stdcall GetCurrentThreadId()')
 const OpenProcess = kernel32.func('intptr_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)')
@@ -207,7 +208,45 @@ export async function type(h: Handle, text: string, signal: AbortSignal): Promis
 }
 
 const CTRL = 0x11
-const COMBOS: Record<KeyCommand | 'undo', number[]> = {
+const SHIFT = 0x10
+const ALT = 0x12
+const WIN = 0x5b
+/** Done by asking Windows, not with keys. */
+type Asked = 'minimize' | 'maximize' | 'lock'
+const COMBOS: Record<Exclude<KeyCommand, Asked> | 'undo', number[]> = {
+  cut: [CTRL, 0x58],
+  delete: [0x2e],
+  backspace: [0x08],
+  redo: [CTRL, 0x59],
+  print: [CTRL, 0x50],
+  find: [CTRL, 0x46],
+  next_field: [0x09],
+  previous_field: [SHIFT, 0x09],
+  up: [0x26],
+  down: [0x28],
+  left: [0x25],
+  right: [0x27],
+  page_top: [CTRL, 0x24],
+  page_bottom: [CTRL, 0x23],
+  go_forward: [ALT, 0x27],
+  refresh: [0x74],
+  close_tab: [CTRL, 0x57],
+  reopen_tab: [CTRL, SHIFT, 0x54],
+  next_tab: [CTRL, 0x09],
+  previous_tab: [CTRL, SHIFT, 0x09],
+  zoom_in: [CTRL, 0xbb],
+  zoom_out: [CTRL, 0xbd],
+  zoom_reset: [CTRL, 0x30],
+  full_screen: [0x7a],
+  snap_left: [WIN, 0x25],
+  snap_right: [WIN, 0x27],
+  all_windows: [WIN, 0x09],
+  start_menu: [WIN],
+  screenshot: [WIN, 0x2c],
+  live_captions: [WIN, CTRL, 0x4c],
+  play_pause: [0xb3],
+  next_track: [0xb0],
+  previous_track: [0xb1],
   copy: [CTRL, 0x43],
   paste: [CTRL, 0x56],
   select_all: [CTRL, 0x41],
@@ -225,6 +264,13 @@ const COMBOS: Record<KeyCommand | 'undo', number[]> = {
 export async function press(key: KeyCommand | 'undo', h: Handle | null, signal: AbortSignal): Promise<boolean> {
   await keysUp(signal)
   if (!maySend(h, signal)) return false
+  if (key === 'lock') return Boolean(LockWorkStation())
+  if (key === 'minimize' || key === 'maximize') {
+    if (h === null) return false
+    ShowWindow(h, key === 'minimize' ? 6 : 3)
+    await wait(50)
+    return true
+  }
   const combo = COMBOS[key]
   const up = combo.toReversed().map((vk) => ({ vk, up: true }))
   const all = send([...combo.map((vk) => ({ vk })), ...up]) === combo.length * 2

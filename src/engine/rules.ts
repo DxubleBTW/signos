@@ -1,4 +1,4 @@
-import { ActionSchema, type Action, type Interpretation } from '@shared/actions'
+import { ActionSchema, type Action, type Folder, type Interpretation, type KeyCommand, type SearchPlace, type SettingsPage } from '@shared/actions'
 import { fileEnding, isSafeToOpen } from './files'
 import { isKnownSite, siteUrl } from './sites'
 import { dropEndMarks, MAX_SENTENCE, plain, tidy } from './text'
@@ -83,10 +83,30 @@ function readEmail(s: string): Action | null {
   return draft
 }
 
+const PLACE_WORDS: Record<string, SearchPlace> = { youtube: 'youtube', 'google maps': 'maps', maps: 'maps', 'the map': 'maps', images: 'images', 'google images': 'images', wikipedia: 'wikipedia', amazon: 'amazon', netflix: 'netflix' }
+const PLACE = 'youtube|(?:google )?maps|the map|(?:google )?images|wikipedia|amazon|netflix'
+const IN_PLACE = new RegExp(`^(?:search|look on|look in) (${PLACE}) for (.+)$`, 'i')
+const ON_PLACE = new RegExp(`^(?:search for|search|look up|look for|find|play|watch) (.+) (?:on|in) (${PLACE})$`, 'i')
+
+/** A search inside one site, or the way to a place. */
+function readPlaceSearch(s: string): Action | null {
+  const whole = dropEndMarks(s)
+  const way = /^(?:(?:get|give|show|find)(?: me)? )?(?:the )?directions to (.+)$/i.exec(whole)
+  if (way) return { type: 'web_search', query: way[1]!, place: 'directions' }
+  const first = IN_PLACE.exec(whole)
+  if (first) return { type: 'web_search', query: first[2]!, place: PLACE_WORDS[first[1]!.toLowerCase()]! }
+  const last = ON_PLACE.exec(whole)
+  if (last) return { type: 'web_search', query: last[1]!, place: PLACE_WORDS[last[2]!.toLowerCase()]! }
+  return null
+}
+
 /** Commands that carry the user's own words. These may contain "and" or "not". */
 function readFreeText(s: string): Action | null {
   const email = readEmail(s)
   if (email) return email
+
+  const inside = readPlaceSearch(s)
+  if (inside) return inside
 
   const search =
     /^(?:search (?:the )?(?:web|internet|online|google)(?: for)?|search for|search|look up|look for(?! (?:me|us|him|them|my|your|his|her|our|their)\b)(?!.*\b(?:files?|folders?|windows?|documents?)\b)|google) (.+)$/i.exec(s)
@@ -102,7 +122,71 @@ function readTyping(raw: string): Action | null {
   return type ? { type: 'type_text', text: type[1]!.replace(/^["\u201c](.*)["\u201d]$/, '$1') } : null
 }
 
+const THIS = '(?: (?:this|that|it))?'
+const WINDOW = '(?: (?:this|that|it|the window|this window|the current window))?'
+const PAGE = '(?: (?:this|that|it|the page|this page))?'
+/** Whole sentences only, in lower case and without punctuation. */
+const KEY_WORDS: [RegExp, KeyCommand][] = (
+  [
+    [`cut${THIS}`, 'cut'],
+    [`delete${THIS}|(?:press|hit) (?:the )?delete(?: key)?`, 'delete'],
+    ['backspace|(?:press|hit) (?:the )?backspace(?: key)?', 'backspace'],
+    [`redo${THIS}`, 'redo'],
+    ['print(?: (?:this|that|it|(?:the|this) (?:page|document|file)))?', 'print'],
+    ['find (?:on|in) (?:the|this) (?:page|document)', 'find'],
+    ['(?:press|hit) (?:the )?tab(?: key)?|(?:go to (?:the )?)?next (?:field|box)', 'next_field'],
+    ['(?:go to (?:the )?)?previous (?:field|box)', 'previous_field'],
+    ['(?:press|hit) (?:the )?up(?: arrow)?(?: key)?', 'up'],
+    ['(?:press|hit) (?:the )?down(?: arrow)?(?: key)?', 'down'],
+    ['(?:press|hit) (?:the )?left(?: arrow)?(?: key)?', 'left'],
+    ['(?:press|hit) (?:the )?right(?: arrow)?(?: key)?', 'right'],
+    ['(?:go|scroll) (?:back )?to (?:the )?top(?: of (?:the|this) page)?', 'page_top'],
+    ['(?:go|scroll) (?:down )?to (?:the )?(?:bottom|end)(?: of (?:the|this) page)?', 'page_bottom'],
+    ['go forward', 'go_forward'],
+    [`(?:refresh|reload)${PAGE}`, 'refresh'],
+    ['close (?:this|the|that|the current) tab', 'close_tab'],
+    ['(?:reopen|open|bring back) (?:the |that |my )?(?:closed|last) tab(?: again)?|reopen (?:the|that) tab', 'reopen_tab'],
+    ['(?:(?:go|switch) to (?:the )?)?next tab', 'next_tab'],
+    ['(?:(?:go|switch) (?:back )?to (?:the )?)?(?:previous|last) tab', 'previous_tab'],
+    [`zoom in|make (?:it|the text|the page|this|everything) (?:bigger|larger)`, 'zoom_in'],
+    [`zoom out|make (?:it|the text|the page|this|everything) smaller`, 'zoom_out'],
+    ['(?:reset|normal) (?:the )?zoom', 'zoom_reset'],
+    ['(?:(?:go|switch|change) (?:to )?|make (?:it|this) |exit |leave )?(?:the )?full ?screen', 'full_screen'],
+    [`minimize${WINDOW}`, 'minimize'],
+    [`maximize${WINDOW}`, 'maximize'],
+    ['(?:move|put|snap) (?:this|it|the window|this window) (?:to|on) the left(?: side| half)?', 'snap_left'],
+    ['(?:move|put|snap) (?:this|it|the window|this window) (?:to|on) the right(?: side| half)?', 'snap_right'],
+    ['show(?: me)? (?:all|all my|all the|my|all of my) (?:open )?windows', 'all_windows'],
+    ['open (?:the )?start(?: menu)?', 'start_menu'],
+    ['(?:take (?:a |the )?)?screenshot', 'screenshot'],
+    ['(?:turn|switch) (?:on|off) (?:the )?(?:live )?captions|(?:turn|switch) (?:the )?(?:live )?captions (?:on|off)|(?:show|start) (?:the )?live captions', 'live_captions'],
+    ['(?:play|pause|resume)(?: (?:it|this|that|(?:the |my )?(?:music|song|video|movie)))?', 'play_pause'],
+    ['(?:(?:play|go to) (?:the )?)?next (?:song|track|video)|skip (?:this|the) song', 'next_track'],
+    ['(?:(?:play|go to) (?:the )?)?(?:previous|last) (?:song|track|video)', 'previous_track'],
+    ['lock (?:(?:the|my|this) )?(?:computer|pc|screen|laptop)', 'lock']
+  ] as [string, KeyCommand][]
+).map(([words, key]) => [new RegExp(`^(?:${words})$`), key])
+
+const PAGE_WORDS: Record<string, SettingsPage> = {
+  wifi: 'wifi', 'wi fi': 'wifi', internet: 'wifi', network: 'wifi', bluetooth: 'bluetooth', display: 'display', screen: 'display', brightness: 'display', sound: 'sound',
+  volume: 'sound', battery: 'battery', power: 'battery', update: 'updates', updates: 'updates', 'windows update': 'updates', notification: 'notifications',
+  notifications: 'notifications', accessibility: 'accessibility', caption: 'captions', captions: 'captions', camera: 'camera', webcam: 'camera', app: 'apps', apps: 'apps',
+  language: 'language', date: 'date', time: 'date', 'date and time': 'date', background: 'background', wallpaper: 'background', mouse: 'mouse', touchpad: 'mouse',
+  printer: 'printers', printers: 'printers', storage: 'storage'
+}
+const FOLDER_WORDS = /^(?:open|show|go to)(?: me)? (?:the |my )?(desktop|documents?|downloads?|pictures?|photos?|videos?|music) folder$|^(?:open|show|go to)(?: me)? (?:the |my )?(documents|downloads)$/
+
 function readFixed(words: string): Action | null {
+  const key = KEY_WORDS.find(([pattern]) => pattern.test(words))?.[1]
+  if (key) return { type: 'press_key', key }
+  const page = /^(?:open|show|go to|change)(?: me)? (?:the |my )?(.{1,30}?) settings?$/.exec(words)?.[1]
+  if (page && Object.hasOwn(PAGE_WORDS, page)) return { type: 'open_settings', page: PAGE_WORDS[page]! }
+  if (/^(?:connect to|turn on) (?:the )?(?:wifi|wi fi|bluetooth)$/.test(words)) return { type: 'open_settings', page: words.endsWith('bluetooth') ? 'bluetooth' : 'wifi' }
+  const inFolder = FOLDER_WORDS.exec(words)
+  const folder = inFolder && (inFolder[1] ?? inFolder[2]!)
+  if (folder) return { type: 'open_folder', folder: (folder.startsWith('photo') ? 'pictures' : folder === 'music' || folder === 'desktop' ? folder : `${folder.replace(/s$/, '')}s`) as Folder }
+
+
   if (/^(?:(?:turn|make) (?:up the (?:volume|sound)|the (?:volume|sound) (?:up|louder)|it (?:up|louder)|it louder)|volume up|louder|increase the volume|raise the volume)$/.test(words))
     return { type: 'volume', change: 'up' }
   if (/^(?:(?:turn|make) (?:down the (?:volume|sound)|the (?:volume|sound) (?:down|quieter|lower)|it (?:down|quieter|lower))|volume down|quieter|lower the volume|decrease the volume)$/.test(words))
@@ -137,6 +221,15 @@ function readFixed(words: string): Action | null {
 }
 
 function readNamed(s: string): Action | null {
+  // "Press" alone is too common a word, so it needs "button" or "link".
+  const click =
+    /^(?:click|tap)(?: on)? (?:the |my )?(.+?)(?: (?:button|link|tab|icon|box|checkbox|menu))?$/i.exec(s) ??
+    /^(?:press|push|hit|select|choose)(?: on)? (?:the |my )?(.+?) (?:button|link|tab|icon|checkbox|menu)$/i.exec(s)
+  if (click) {
+    const n = name(click[1])
+    return n && !/^(?:here|there|it|this|that|ok button|on|off|button|link|next to .*)$/i.test(n) ? { type: 'click', name: n } : null
+  }
+
   const file =
     /^open (?:the |my |a )?file (?:called |named )?(.+)$/i.exec(s) ?? /^open (?:the |my )(.+?) (?:file|document|spreadsheet|presentation|photo|picture|video)$/i.exec(s)
   if (file) {

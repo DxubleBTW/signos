@@ -1,4 +1,4 @@
-import type { KeyCommand } from '@shared/actions'
+import type { Folder, KeyCommand, SettingsPage } from '@shared/actions'
 
 export interface OpenWindow {
   id: bigint
@@ -14,6 +14,13 @@ export interface InstalledApp {
 export interface FoundFile {
   name: string
   path: string
+}
+
+/** A button, link, tab or box in a window. */
+export interface Control {
+  name: string
+  /** What Windows calls it. It is only good while the window stays as it is. */
+  id: string
 }
 
 /** Everything SignOS can do to Windows. There is no way to run a command line through it. */
@@ -41,4 +48,10 @@ export interface Desktop {
   files(): Promise<FoundFile[]>
   openFile(path: string): Promise<boolean>
   openUrl(url: string): Promise<void>
+  openSettings(page: SettingsPage): Promise<void>
+  openFolder(folder: Folder): Promise<boolean>
+  /** What can be pressed in the window and is on the screen. */
+  controls(id: bigint): Promise<Control[]>
+  /** False if it is gone or has another name by now. */
+  pressControl(id: bigint, control: Control): Promise<boolean>
 }

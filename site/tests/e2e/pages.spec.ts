@@ -38,6 +38,11 @@ test('details: every try, and a movement that is taught once', async ({ page }) 
   await draw(100, 60, [[0, 90], [260, 90]])
   await expect(teach).toContainText('A different line, so nothing runs.')
   await expect(teach.getByRole('button', { name: /^Yes/ })).toHaveCount(0)
+  // The button draws the visitor's own line, not one of ours.
+  await teach.getByRole('button', { name: 'Draw it again for me' }).click()
+  await expect(teach).toContainText('It knows your line.')
+  await teach.getByRole('button', { name: 'Draw something else' }).click()
+  await expect(teach).toContainText('A different line, so nothing runs.')
 })
 
 test('details: the same with the keyboard, with and without motion', async ({ browser }) => {
@@ -64,8 +69,8 @@ test('details: the full story folds out, and the install practice works', async 
   strict(page)
   await page.goto('/details')
   await expect(page.getByRole('heading', { name: '48 of 54 commands right.' })).toBeVisible()
-  await expect(page.getByText('No Deaf person or signer has tested SignOS yet.')).toBeVisible()
-  for (const [title, holds] of [['How we tested', '16 of 19 commands'], ['Everything that is stored or sent', 'Live camera picture'], ['What you need', 'Windows 11'], ['What you can sign', 'Open Notepad']] as const) {
+  for (const s of ['Open Notepad', 'Click Reply asks first', 'Turn on live captions']) await expect(page.locator('#commands li', { hasText: s.replace(' asks first', '') }).first()).toHaveText(s)
+  for (const [title, holds] of [['How we tested', '16 of 19 commands'], ['Everything that is stored or sent', 'Live camera picture'], ['What you need', 'Windows 11']] as const) {
     const more = page.locator('details', { has: page.getByText(title, { exact: true }) })
     await expect(more.getByText(holds).first()).toBeHidden()
     await more.locator('summary').press('Enter')

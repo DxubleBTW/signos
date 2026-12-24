@@ -1,4 +1,4 @@
-import type { Action } from '@shared/actions'
+import { GLOBAL_KEYS, type Action } from '@shared/actions'
 
 /** The pretend PC. Plain data in, plain data out, so every step can be tested. */
 
@@ -98,7 +98,14 @@ export function run(d: Desktop, action: Action): Ran {
       return no(`This pretend PC has no file called ${action.name}.`)
     case 'undo':
       return d.before ? { ok: true, message: 'The last action is undone.', desktop: { ...d.before, before: null } } : no('There is nothing to undo.')
+    case 'open_settings':
+      return ok('Settings is open.', { bare: false, windows: raise({ app: 'Settings', title: 'Settings', text: '' }) })
+    case 'open_folder':
+      return ok('Your folder is open.', { bare: false, windows: raise({ app: 'File Explorer', title: `${action.folder[0]!.toUpperCase()}${action.folder.slice(1)} - File Explorer`, text: '' }) })
+    case 'click':
+      return no(`${top ? top.title : 'This pretend PC'} has no button called ${action.name}.`)
     case 'press_key':
+      if (GLOBAL_KEYS.has(action.key) && action.key !== 'show_desktop') return no('This pretend PC cannot do that. The app can.')
       if (action.key === 'show_desktop') return ok('Your desktop is showing.', { bare: true })
       if (!top) return no('No window is open for that.')
       if (action.key === 'copy') return ok(`Copied from ${top.title}.`, { copied: top.text })

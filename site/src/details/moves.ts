@@ -1,5 +1,4 @@
 import { movesOf, nearest, type Moves } from '@engine/moves'
-import traces from '../data/traces.json'
 import type { Point } from '../draw/canvas'
 
 /** Compares two drawn lines with the app's own code. The app compares hands, so a pointing hand is moved along each line. */
@@ -39,17 +38,37 @@ export function movesOfLine(line: Point[], size: number): Moves | null {
 
 export const sameMove = (moves: Moves, known: Moves): boolean => nearest(moves, [{ sentence: 'known', moves: known }]) !== null
 
-/** Where the avatar's fingertip went in a clip, without the tracker's jitter, around 0 and 1 wide or tall. */
-function pathOf(id: keyof typeof traces): Point[] {
-  const all = traces[id].trace.map(([x, y]) => ({ x: x!, y: y! * 0.8 }))
-  const calm = all.map((_, i) => {
-    const near = all.slice(Math.max(0, i - 2), i + 3)
-    return { x: near.reduce((s, p) => s + p.x, 0) / near.length, y: near.reduce((s, p) => s + p.y, 0) / near.length }
+/** Calm lines to draw for a visitor, around 0 and about 1 wide or tall. No two of them are the same movement. */
+const curve = (at: (t: number) => [number, number]): Point[] =>
+  Array.from({ length: STEPS }, (_, i) => {
+    const [x, y] = at(i / (STEPS - 1))
+    return { x, y }
   })
-  const [xs, ys] = [calm.map((p) => p.x), calm.map((p) => p.y)]
-  const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-  const size = Math.max(right - left, low - top)
-  return calm.map((p) => ({ x: (p.x - (left + right) / 2) / size, y: (p.y - (top + low) / 2) / size }))
+const TURN = Math.PI * 2
+export const SHAPES: Point[][] = [
+  // A loop, a wave, an arch and a hook.
+  curve((t) => [t - 0.5 - 0.3 * Math.sin(t * TURN), 0.32 * Math.cos(t * TURN) - 0.05]),
+  curve((t) => [t - 0.5, 0.3 * Math.sin(t * TURN * 1.5)]),
+  curve((t) => [0.5 * Math.cos(t * Math.PI), 0.3 - 0.7 * Math.sin(t * Math.PI)]),
+  curve((t) => [0.35 - 0.7 * t * t, t - 0.5])
+]
+
+/** `line` once more, moved to where the pad has room for it. */
+export function again(line: Point[], w: number, h: number): Point[] {
+  const shift = (of: 'x' | 'y', room: number) => {
+    const at = line.map((p) => p[of])
+    const [before, after] = [Math.min(...at), room - Math.max(...at)]
+    return (after > before ? after : -before) * 0.4
+  }
+  const [x, y] = [shift('x', w), shift('y', h)]
+  return line.map((p) => ({ x: p.x + x, y: p.y + y }))
 }
-export const SIGNED = pathOf('show-desktop')
-export const OTHER = pathOf('switch-chrome')
+
+/** A shape in the middle of the pad. */
+export const placed = (shape: Point[], w: number, h: number): Point[] => shape.map((p) => ({ x: w / 2 + p.x * Math.min(w, h) * 0.6, y: h * 0.46 + p.y * Math.min(w, h) * 0.6 }))
+
+/** One of the shapes that the app's own comparison tells apart from the line it knows. `n` picks another one each time. */
+export function another(known: Moves, w: number, h: number, n: number): Point[] {
+  const all = SHAPES.map((s) => placed(s, w, h)).filter((l) => !sameMove(movesOfLine(l, Math.min(w, h))!, known))
+  return all[n % all.length]!
+}

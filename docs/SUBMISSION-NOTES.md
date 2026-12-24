@@ -17,7 +17,7 @@ Facts to use in the form. Every number here came from a run we can repeat.
 - Signing stopped to final words: median 2.0 s over 15 sentences (1.4 to 5.1 s). An earlier run gave 1.5 s over 6.
 - Final words to action shown: 6 ms when the rules know the sentence.
 - Action shown to avatar signing: median 2.5 s over 6 questions. An earlier run gave 0.6 s.
-- Claude fallback: 10 of 10 test sentences right, $0.0008 for all ten.
+- Claude fallback: 10 of 10 test sentences right, $0.0011 for all ten.
 
 ## Hand tracking on the PC (MediaPipe Hand Landmarker, runs locally, no video leaves for it)
 - 18.4 to 19.6 frames a second on 19 test clips, in a worker, so the window never freezes.

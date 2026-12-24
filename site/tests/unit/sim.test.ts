@@ -55,8 +55,8 @@ describe('the pretend SignOS', () => {
 
 describe('the list of sentences', () => {
   it('is grouped by the rules of the app', () => {
-    expect(GROUPS.asks.map((l) => l.sentence)).toEqual(['Close Notepad', 'Type meet me at noon', 'Paste', 'Save', 'Press Enter'])
+    expect(GROUPS.asks.map((l) => l.sentence)).toEqual(['Close Notepad', 'Click Reply', 'Click the Subscribe button', 'Press Enter', 'Type meet me at noon', 'Paste', 'Save', 'Lock the computer'])
     expect(GROUPS.never.map((l) => l.sentence)).toEqual(["Don't close Notepad", 'My sister is visiting next week'])
-    expect(GROUPS.runs).toHaveLength(17)
+    expect(GROUPS.runs).toHaveLength(28)
   })
 })

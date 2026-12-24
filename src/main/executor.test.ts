@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Action } from '@shared/actions'
 import { createExecutor } from './executor'
-import type { Desktop, OpenWindow } from './windows/desktop'
+import type { Control, Desktop, OpenWindow } from './windows/desktop'
 
 const notepad: OpenWindow = { id: 1n, title: 'Untitled - Notepad', program: 'Notepad' }
 const chrome: OpenWindow = { id: 2n, title: 'Notepad tips - Google Chrome', program: 'chrome' }
@@ -11,14 +11,14 @@ let log: string[]
 let open: OpenWindow[]
 let sound: { level: number; muted: boolean }
 let desktop: Desktop
-let options: { focusWorks: boolean; blocked: bigint[]; typed: number | null; launchOpens: OpenWindow | null; closeWorks: boolean; keysHeld: boolean; pressWorks: boolean; during: (what: string) => void }
+let options: { focusWorks: boolean; blocked: bigint[]; typed: number | null; launchOpens: OpenWindow | null; closeWorks: boolean; keysHeld: boolean; pressWorks: boolean; controls: Control[]; during: (what: string) => void }
 let stop: AbortController
 
 beforeEach(() => {
   log = []
   open = [notepad, chrome]
   sound = { level: 40, muted: false }
-  options = { focusWorks: true, blocked: [], typed: null, launchOpens: null, closeWorks: true, keysHeld: false, pressWorks: true, during: () => undefined }
+  options = { focusWorks: true, blocked: [], typed: null, launchOpens: null, closeWorks: true, keysHeld: false, pressWorks: true, controls: [], during: () => undefined }
   stop = new AbortController()
   desktop = {
     windows: () => [...open],
@@ -52,7 +52,11 @@ beforeEach(() => {
       { name: 'setup.exe', path: 'C:\\d\\setup.exe' }
     ],
     openFile: async (p) => (log.push(`open ${p}`), true),
-    openUrl: async (u) => void log.push(`url ${u}`)
+    openUrl: async (u) => void log.push(`url ${u}`),
+    openSettings: async (page) => void log.push(`settings ${page}`),
+    openFolder: async (folder) => (log.push(`folder ${folder}`), true),
+    controls: async (id) => (log.push(`look in ${id}`), options.controls),
+    pressControl: async (id, c) => (log.push(`click ${c.name} in ${id}`), options.pressWorks)
   }
 })
 
@@ -344,5 +348,40 @@ describe('email', () => {
   it('cannot smuggle in extra recipients', async () => {
     await run({ type: 'draft_email', to: 'a@b.com?bcc=c@d.com' })
     expect(log).toEqual(['url mailto:'])
+  })
+})
+
+describe('buttons, settings and folders', () => {
+  const [reply, all, send] = [{ name: 'Reply', id: '1.2' }, { name: 'Reply all', id: '1.3' }, { name: 'Send', id: '1.4' }]
+  it('names the real button before it is pressed, and presses it in the window in use', async () => {
+    options.controls = [reply, all, send]
+    const { p, r } = await run({ type: 'click', name: 'send' })
+    expect(p).toMatchObject({ ok: true, title: expect.stringContaining('Send') })
+    expect(r).toEqual({ ok: true, message: 'Pressed "Send".' })
+    expect(log.at(-1)).toBe('click Send in 1')
+  })
+  it('takes an exact name over a longer one', async () => {
+    options.controls = [all, reply]
+    expect((await run({ type: 'click', name: 'reply' })).r.ok).toBe(true)
+    expect(log.at(-1)).toBe('click Reply in 1')
+  })
+  it('presses nothing when no button fits, or when several do', async () => {
+    options.controls = [send, { ...send, id: '1.9' }]
+    for (const name of ['Send', 'Delete']) expect((await prep({ type: 'click', name })).ok).toBe(false)
+    expect(log.filter((l) => l.startsWith('click'))).toEqual([])
+  })
+  it('says so when the button is gone', async () => {
+    options.controls = [send]
+    options.pressWorks = false
+    expect((await run({ type: 'click', name: 'Send' })).r).toMatchObject({ ok: false })
+  })
+  it('opens a settings page and a folder', async () => {
+    await run({ type: 'open_settings', page: 'bluetooth' })
+    await run({ type: 'open_folder', folder: 'downloads' })
+    expect(log).toEqual(['settings bluetooth', 'folder downloads'])
+  })
+  it('searches inside a site', async () => {
+    await run({ type: 'web_search', query: 'cats & dogs', place: 'youtube' })
+    expect(log).toEqual(['url https://www.youtube.com/results?search_query=cats+%26+dogs'])
   })
 })

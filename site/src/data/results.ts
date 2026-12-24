@@ -33,7 +33,7 @@ export const RESULTS = {
   reading: { median: 2.0, from: 1.4, to: 5.1, sentences: 15 },
   deciding: 0.006,
   avatar: { median: 2.5, questions: 6 },
-  claude: { right: 10, of: 10, dollars: 0.0008 },
+  claude: { right: 10, of: 10, dollars: 0.0011 },
   hands: { from: 18.4, to: 19.6, clips: 19, falseThumbs: 0, longestAccident: 0.2, needed: 1 },
   screens: 51
 } as const

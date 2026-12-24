@@ -1,6 +1,7 @@
 /* The details page: one large statement for each part, and the rest folded away. */
 .part {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: start;
   gap: 28px;
@@ -15,7 +16,8 @@
   max-width: 14ch;
   font-size: clamp(2.75rem, 6.4vw, 6.25rem);
 }
-.part h3 {
+.part h3,
+.topics h2 {
   font-size: var(--size-heading);
   font-weight: var(--weight-strong);
   line-height: 1.25;
@@ -32,6 +34,29 @@
 }
 .part p {
   max-width: 62ch;
+}
+.topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: 32px 40px;
+  width: 100%;
+  max-width: 76rem;
+}
+.topics ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+.topics li::marker {
+  color: var(--blue-deep);
+}
+.asks {
+  color: var(--blue-deep);
+  font-size: var(--size-small);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
 }
 /* Every try is a piece of the ribbon. */
 .tries {

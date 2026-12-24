@@ -27,6 +27,12 @@ export function assess(action: Action, ctx: SafetyContext): Assessment {
   if (action.type === 'press_key' && action.key === 'enter') warnings.push('Enter may send a message or submit a form.')
   if (action.type === 'press_key' && action.key === 'save') warnings.push('Saving may replace the older version of the file.')
 
+  if (action.type === 'press_key' && action.key === 'close_tab') warnings.push('Unsaved work in this tab may be lost.')
+  if (action.type === 'press_key' && (action.key === 'delete' || action.key === 'backspace')) warnings.push('This may delete what is selected.')
+  if (action.type === 'press_key' && action.key === 'print') warnings.push('Some apps print right away.')
+  if (action.type === 'press_key' && action.key === 'lock') warnings.push('SignOS stops listening, and Windows asks for your PIN or password.')
+  if (action.type === 'click') warnings.push('A button can send, buy or delete something. Check its name.')
+
   if (action.type === 'type_text' || (action.type === 'press_key' && action.key === 'paste')) {
     const target = ctx.targetWindow?.trim()
     if (!target) warnings.push('SignOS cannot tell which window this will go to.')

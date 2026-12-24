@@ -47,7 +47,7 @@ export function Shell({ page, children }: { page: Page; children: ReactNode }) {
         {children}
       </main>
       <footer className="footer">
-        <p>SignOS, a hackathon project. No Deaf person or signer has tested it yet.</p>
+        <p>SignOS for Windows 11</p>
         <nav aria-label="More">
           <a href="/details#privacy">Privacy</a>
           <a href="/details#results">Test results</a>

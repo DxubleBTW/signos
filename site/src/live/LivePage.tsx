@@ -222,7 +222,7 @@ export function LivePage() {
           <p>Your video goes to Sign-Speak. Nothing on your computer changes.</p>
           <More title="Before you start">
             <ul className="plain">
-              <li>No fluent signer has tested this. Expect wrong readings.</li>
+              <li>Sign one command at a time, then lower your hands.</li>
               <li>The call ends when you leave, or after 3 minutes without signing.</li>
             </ul>
           </More>

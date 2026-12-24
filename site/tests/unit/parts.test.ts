@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { percent, RESULTS } from '../../src/data/results'
 import { GROUPS } from '../../src/data/sentences'
 import { pages, render, shareTags } from '../../src/entry-server'
-import { movesOfLine, OTHER, sameMove, SIGNED } from '../../src/details/moves'
+import { again, another, evenly, movesOfLine, placed, sameMove, SHAPES } from '../../src/details/moves'
 import { FRESH, step } from '../../src/sim/session'
 
 it('the command list covers every kind of action the app has', () => {
   const actions = [...GROUPS.runs, ...GROUPS.asks].map((l) => l.action!)
   const kinds = new Set(actions.map((a) => a.type))
-  for (const kind of ['open_app', 'open_website', 'web_search', 'type_text', 'switch_window', 'close_window', 'volume', 'set_volume', 'open_file', 'draft_email', 'press_key', 'undo'] as const) expect(kinds).toContain(kind)
-  expect(GROUPS.asks.every((l) => ['type_text', 'close_window', 'press_key'].includes(l.action!.type))).toBe(true)
+  for (const kind of ['open_app', 'open_website', 'web_search', 'type_text', 'switch_window', 'close_window', 'volume', 'set_volume', 'open_file', 'draft_email', 'press_key', 'click', 'open_settings', 'open_folder', 'undo'] as const) expect(kinds).toContain(kind)
+  expect(GROUPS.asks.every((l) => ['type_text', 'close_window', 'press_key', 'click'].includes(l.action!.type))).toBe(true)
 })
 
 it('the results say what the README says', () => {
@@ -65,17 +65,32 @@ it('the first page names the live test last, and never first', () => {
   expect(html.lastIndexOf('/live')).toBeGreaterThan(html.indexOf('id="end"'))
 })
 
-it('a line that is drawn again is known, and another one is not', () => {
-  const put = (shape: typeof SIGNED, x: number, y: number, k: number) => movesOfLine(shape.map((p) => ({ x: x + p.x * k, y: y + p.y * k })), 400)!
-  const known = put(SIGNED, 200, 200, 260)
-  expect(sameMove(put(SIGNED, 420, 150, 250), known)).toBe(true)
-  expect(sameMove(put(SIGNED, 300, 220, 280), known)).toBe(true)
-  expect(sameMove(put(OTHER, 200, 200, 260), known)).toBe(false)
-  // The same line backwards is another movement.
-  expect(sameMove(put([...SIGNED].reverse(), 200, 200, 260), known)).toBe(false)
-  const line = [0, 1, 2, 3, 4, 5].map((i) => ({ x: i * 50, y: 0 }))
-  expect(sameMove(movesOfLine(line, 400)!, known)).toBe(false)
-  expect(movesOfLine(line.slice(0, 2), 400)).toBeNull()
+describe('the lines on the pad', () => {
+  const [w, h] = [640, 420]
+  const moves = (l: { x: number; y: number }[]) => movesOfLine(l, h)!
+  const DRAWN = {
+    zigzag: [[40, 40], [260, 40], [40, 220], [260, 220]],
+    hook: [[330, 40], [60, 120], [60, 300], [300, 380], [560, 380]],
+    'the whole pad': [[0, 0], [640, 420], [640, 0], [0, 420]],
+    'a short stroke in a corner': [[600, 400], [470, 400]],
+    'up the edge': [[2, 418], [2, 4]]
+  }
+  const lines = { ...Object.fromEntries(Object.entries(DRAWN).map(([n, l]) => [n, evenly(l.map(([x, y]) => ({ x: x!, y: y! })))])), ...Object.fromEntries(SHAPES.map((s, i) => [`shape ${i}`, placed(s, w, h)])) }
+
+  it.each(Object.entries(lines))('%s: drawn again it is the same line, on the pad, and something else is not', (_, line) => {
+    const known = moves(line)
+    const twice = again(line, w, h)
+    expect(sameMove(moves(twice), known)).toBe(true)
+    for (const p of twice) expect(p.x >= -0.01 && p.x <= w + 0.01 && p.y >= -0.01 && p.y <= h + 0.01).toBe(true)
+    // The shape itself is kept, point for point.
+    const [dx, dy] = [twice[0]!.x - line[0]!.x, twice[0]!.y - line[0]!.y]
+    twice.forEach((p, i) => expect(Math.hypot(p.x - line[i]!.x - dx, p.y - line[i]!.y - dy)).toBeLessThan(0.01))
+    for (const n of [0, 1, 2, 3, 4]) expect(sameMove(moves(another(known, w, h, n)), known)).toBe(false)
+  })
+  it('a line backwards is another movement, and a very short one is none', () => {
+    expect(sameMove(moves([...lines.zigzag!].reverse()), moves(lines.zigzag!))).toBe(false)
+    expect(movesOfLine([{ x: 0, y: 0 }, { x: 50, y: 0 }], h)).toBeNull()
+  })
 })
 it('a sentence that is known by its movement keeps its wrong words on show and waits for Yes', () => {
   const { signed, read } = RESULTS.rescued

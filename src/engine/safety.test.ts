@@ -25,7 +25,9 @@ describe('assess', () => {
     { type: 'volume', change: 'up' },
     { type: 'open_file', name: 'cv' },
     { type: 'draft_email', to: 'Sam' },
-    ...KEY_COMMANDS.filter((k) => k !== 'enter' && k !== 'save' && k !== 'paste').map((key) => ({ type: 'press_key' as const, key }))
+    { type: 'open_settings', page: 'wifi' },
+    { type: 'open_folder', folder: 'music' },
+    ...KEY_COMMANDS.filter((k) => !['enter', 'save', 'paste', 'delete', 'backspace', 'print', 'close_tab', 'lock'].includes(k)).map((key) => ({ type: 'press_key' as const, key }))
   ])('is ordinary: %o', (action) => {
     expect(assess(action, ctx)).toEqual({ needsYes: false, warnings: [] })
   })

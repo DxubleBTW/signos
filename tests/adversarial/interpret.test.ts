@@ -108,7 +108,11 @@ describe('interpret fallback', () => {
 
   it.each([
     { type: 'close_window', needsYes: false },
-    { type: 'press_key', key: 'delete' },
+    { type: 'press_key', key: 'alt_f4' },
+    { type: 'open_settings', page: 'recovery' },
+    { type: 'open_folder', folder: 'C:\\Windows' },
+    { type: 'click', name: '' },
+    { type: 'web_search', query: 'x', place: 'evil.example' },
     { type: 'type_text', text: 'first\nsecond' },
     { type: 'set_volume', level: 101 },
     { type: 'open_app' },

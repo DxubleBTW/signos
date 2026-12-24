@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { Action, ActionType, KeyCommand } from '@shared/actions'
+import type { Action, ActionType, Folder, KeyCommand, SearchPlace, SettingsPage } from '@shared/actions'
 import { ShortcutSchema, type Shortcut } from '@shared/settings'
 import { plain } from '@engine/text'
 
@@ -20,6 +20,10 @@ export interface ShortcutForm {
   subject: string
   body: string
   key: KeyCommand
+  /** Empty is the whole web. */
+  place: SearchPlace | ''
+  page: SettingsPage
+  folder: Folder
 }
 
 export type FormField = Exclude<keyof ShortcutForm, 'id'>
@@ -28,7 +32,7 @@ export type FormField = Exclude<keyof ShortcutForm, 'id'>
 export const FIELDS_FOR: Record<ActionType, FormField[]> = {
   open_app: ['app'],
   open_website: ['site'],
-  web_search: ['query'],
+  web_search: ['query', 'place'],
   type_text: ['text'],
   switch_window: ['target'],
   close_window: ['target'],
@@ -37,6 +41,9 @@ export const FIELDS_FOR: Record<ActionType, FormField[]> = {
   open_file: ['name'],
   draft_email: ['to', 'subject', 'body'],
   press_key: ['key'],
+  click: ['name'],
+  open_settings: ['page'],
+  open_folder: ['folder'],
   undo: []
 }
 
@@ -62,7 +69,10 @@ export function emptyForm(id: string): ShortcutForm {
     to: '',
     subject: '',
     body: '',
-    key: 'copy'
+    key: 'copy',
+    place: '',
+    page: 'wifi',
+    folder: 'downloads'
   }
 }
 
@@ -80,6 +90,7 @@ export function formFromShortcut(s: Shortcut): ShortcutForm {
       break
     case 'web_search':
       form.query = a.query
+      form.place = a.place ?? ''
       break
     case 'type_text':
       form.text = a.text
@@ -107,6 +118,15 @@ export function formFromShortcut(s: Shortcut): ShortcutForm {
     case 'press_key':
       form.key = a.key
       break
+    case 'click':
+      form.name = a.name
+      break
+    case 'open_settings':
+      form.page = a.page
+      break
+    case 'open_folder':
+      form.folder = a.folder
+      break
     case 'undo':
       break
   }
@@ -125,7 +145,7 @@ export function formToAction(form: ShortcutForm): Record<string, unknown> {
     case 'open_website':
       return { type: 'open_website', site: form.site }
     case 'web_search':
-      return { type: 'web_search', query: form.query }
+      return withoutUndefined({ type: 'web_search', query: form.query, place: form.place || undefined })
     case 'type_text':
       return { type: 'type_text', text: form.text }
     case 'switch_window':
@@ -149,6 +169,12 @@ export function formToAction(form: ShortcutForm): Record<string, unknown> {
       })
     case 'press_key':
       return { type: 'press_key', key: form.key }
+    case 'click':
+      return { type: 'click', name: form.name }
+    case 'open_settings':
+      return { type: 'open_settings', page: form.page }
+    case 'open_folder':
+      return { type: 'open_folder', folder: form.folder }
     case 'undo':
       return { type: 'undo' }
   }

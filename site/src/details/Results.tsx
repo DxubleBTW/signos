@@ -1,8 +1,8 @@
 import { RESULTS } from '../data/results'
-import { More } from '../More'
+import { More, Topic } from '../More'
 import { Tries } from './Tries'
 
-const { ways, tries, misread, reading, avatar, claude, hands, live, ordinary } = RESULTS
+const { ways, tries, reading, avatar, claude, hands, live, ordinary } = RESULTS
 
 export function Results() {
   return (
@@ -10,43 +10,58 @@ export function Results() {
       <h1 id="results-title" className="huge">
         {ways[1].right} of {tries} commands right.
       </h1>
-      <p className="lead">Signed by generated avatars. No Deaf person or signer has tested SignOS yet.</p>
+      <p className="lead">Test clips, signed by computer-made avatars.</p>
       <Tries />
       <More title="How we tested">
-        <ul className="plain">
-          <li>
-            Two avatars each signed {RESULTS.commands} commands that we had kept out of development. We read this set twice, and changed the limits for a match in between, using other clips. Measured on {RESULTS.date}.
-          </li>
-          <li>Generated avatars sign more alike than people do. Expect fewer right for you.</li>
-          <li>SignOS left all {ordinary.of} ordinary sentences alone.</li>
-          <li>
-            In the finished app, with the live service, {live.right} of {live.commands} commands came out right. It left {live.alone} of {live.ordinary} ordinary sentences alone.
-          </li>
-          <li>
-            The {live.wrong.length} that went wrong there:
-            <ul>
-              {live.wrong.map(([signed, did]) => (
-                <li key={signed}>
-                  “{signed}”: {did.charAt(0).toLowerCase() + did.slice(1)}.
-                </li>
-              ))}
-            </ul>
-          </li>
-          <li>
-            One of them, “{misread.signed}”, was read as “{misread.read}”. A search runs by itself after five seconds, so check it.
-          </li>
-          <li>
-            Your words show about {reading.median.toFixed(0)} seconds after you lower your hands (median of {reading.sentences} sentences, {reading.from} to {reading.to} s). The avatar then takes {avatar.median} s more (median of {avatar.questions} questions).
-          </li>
-          <li>
-            Claude read {claude.right} of {claude.of} typed test sentences right.
-          </li>
-          <li>
-            Hand tracking ran at {hands.from} to {hands.to} frames a second on {hands.clips} clips. None gave a false thumb answer.
-          </li>
-          <li>One person who does not sign copied the avatar at a real webcam and taught SignOS. “Make it louder” and “Copy this” worked. They found the other commands too hard to copy.</li>
-          <li>Not tested: a real screen reader, any Windows except Windows 11, or a screen that Windows scales above 100%. The developer does not know ASL.</li>
-        </ul>
+        <div className="topics">
+          <Topic level="h2" title="The test">
+            <li>
+              {RESULTS.commands} commands, two avatars each: {tries} tries
+            </li>
+            <li>All kept out of development</li>
+            <li>Run twice, with limits tuned on other clips in between</li>
+            <li>
+              All {ordinary.of} ordinary sentences left alone
+            </li>
+          </Topic>
+          <Topic level="h2" title="In the finished app">
+            <li>
+              {live.right} of {live.commands} commands right, with the live service
+            </li>
+            <li>
+              {live.alone} of {live.ordinary} ordinary sentences left alone
+            </li>
+            <li>
+              {claude.right} of {claude.of} typed sentences read right by Claude
+            </li>
+          </Topic>
+          <Topic level="h2" title="What went wrong there">
+            {live.wrong.map(([signed, did]) => (
+              <li key={signed}>
+                “{signed}”: {did.charAt(0).toLowerCase() + did.slice(1)}
+              </li>
+            ))}
+          </Topic>
+          <Topic level="h2" title="Speed">
+            <li>
+              Your words: about {reading.median.toFixed(0)} seconds after you lower your hands
+            </li>
+            <li>The avatar’s answer: {avatar.median} seconds later</li>
+            <li>
+              Hand tracking: {hands.from} to {hands.to} pictures a second
+            </li>
+          </Topic>
+          <Topic level="h2" title="At a real webcam">
+            <li>One person copied the avatar’s signs, without knowing ASL</li>
+            <li>“Make it louder” and “Copy this” worked</li>
+            <li>The other signs were too hard to copy</li>
+          </Topic>
+          <Topic level="h2" title="Keep in mind">
+            <li>Avatars sign more alike than people do, so expect fewer right for you</li>
+            <li>Not tried: a screen reader, older Windows, or a screen scaled above 100%</li>
+          </Topic>
+        </div>
+        <p>Measured on {RESULTS.date}.</p>
       </More>
     </section>
   )

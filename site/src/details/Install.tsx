@@ -1,10 +1,8 @@
 import { Button } from '@astryxdesign/core/Button'
 import { useRef, useState } from 'react'
-import { GROUPS } from '../data/sentences'
+import { TOPICS } from '../data/sentences'
 import { DOWNLOAD_URL } from '../links'
-import { More } from '../More'
-
-const list = (group: 'runs' | 'asks') => GROUPS[group].map((l) => l.sentence).join('. ') + '.'
+import { More, Topic } from '../More'
 
 function SmartScreen() {
   const [at, setAt] = useState<'warning' | 'more' | 'ran'>('warning')
@@ -70,12 +68,6 @@ export function Install() {
           <ul className="plain">
             <li>Windows 11, a webcam and an internet connection. The installer is 126 MB.</li>
             <li>The access code from the hackathon submission. Typed commands work without one.</li>
-          </ul>
-        </More>
-        <More title="What you can sign">
-          <ul className="plain">
-            <li>{list('runs')}</li>
-            <li>SignOS waits for your Yes before these: {list('asks')}</li>
           </ul>
         </More>
       </div>

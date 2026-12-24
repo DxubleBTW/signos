@@ -1,3 +1,4 @@
+import { GLOBAL_KEYS } from '@shared/actions'
 import type { Action, ActionType, KeyCommand } from '@shared/actions'
 import type { AppState, Phase } from '@shared/state'
 import { formatAccelerator } from './hotkey'
@@ -94,9 +95,12 @@ const VERBS: Record<ActionType, string> = {
   open_file: 'open it',
   draft_email: 'write the draft',
   press_key: 'press it',
+  click: 'press it',
+  open_settings: 'open it',
+  open_folder: 'open it',
   undo: 'undo it'
 }
-const KEY_VERBS: Partial<Record<KeyCommand, string>> = { copy: 'copy', paste: 'paste', select_all: 'select all', save: 'save' }
+const KEY_VERBS: Partial<Record<KeyCommand, string>> = { copy: 'copy', paste: 'paste', select_all: 'select all', save: 'save', cut: 'cut', delete: 'delete it', print: 'print', close_tab: 'close it', lock: 'lock it' }
 
 /** What the Yes button says. The question next to it has the details. */
 export function yesWords(action: Action): string {
@@ -116,7 +120,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
   const status = frame === 'live' ? 'Listening' : frame === 'starting' ? 'Starting' : 'Not listening'
 
   const action = state.action
-  const keyAction = action && (action.action.type === 'type_text' || action.action.type === 'press_key')
+  const keyAction = action && (action.action.type === 'type_text' || action.action.type === 'click' || (action.action.type === 'press_key' && !GLOBAL_KEYS.has(action.action.key)))
   const goesTo = keyAction ? (state.targetWindow ?? 'a window with no name') : null
 
   // Words
