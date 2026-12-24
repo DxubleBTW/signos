@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "LimitsObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LimitsObject"] }],
-  // The most this server may ever spend on Sign-Speak. 4 credits are $1, so 80 is $20.
-  "vars": { "TOTAL_CREDITS": "80", "TOTAL_SINCE": "2026-12-23T00:00:00Z" },
+  // The most this server may ever spend on Sign-Speak. 4 credits are $1, so 240 is $60.
+  "vars": { "TOTAL_CREDITS": "240", "TOTAL_SINCE": "2026-12-23T00:00:00Z" },
   "observability": { "enabled": true }
 }
