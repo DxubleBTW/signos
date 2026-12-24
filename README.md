@@ -21,12 +21,23 @@ Windows can be run by voice. That does not help someone who signs. In a [CHI 202
 1. The user presses Control+Alt+S. The SignOS server asks Sign-Speak for a client secret that works for one call, and the app opens a WebRTC call to Sign-Speak with the webcam.
 2. The user signs. The recognized words appear while they sign.
 3. Signing stops. Sign Activity Detection and hand tracking on the PC notice this, and the final words appear.
-4. SignOS turns the words into one action. It tries, in this order: a yes or no answer (only while a question is open), the user's own shortcuts, the built-in rules, then Claude if "Ask Claude" is on.
+4. SignOS turns the sentence into one action. It tries, in this order: a yes or no answer (only while a question is open), the user's own shortcuts, the built-in rules, how the hands moved, then Claude if "Ask Claude" is on.
 5. The bar shows the words, the action and any warning, and the avatar signs the action.
 6. An ordinary action runs after a 5 second countdown (0 to 30 in settings; 0 means always wait for Yes). A risky action waits for Yes. Editing the words or signing again stops the countdown. No drops the action.
 7. SignOS runs the action, shows one plain sentence about the result, and listens again.
 
 The user can also type a sentence instead of signing. To answer a question, the user can sign yes or no, hold a thumb up or down for one second, press a button, or use the keyboard. The thumb is read on the PC by MediaPipe Hand Landmarker. It is a plain gesture, not ASL.
+
+## It learns how you sign
+
+Recognition gets words wrong, so SignOS does not rely on the words alone. While the user signs, the app follows 21 points on each hand on the PC. If the words make no command, SignOS compares that movement with commands it has seen before and asks, for example, "Show the desktop?". A match by movement always waits for Yes.
+
+It comes with one example of each of 46 commands, signed by an avatar. It learns the user's own signing in two ways:
+
+- On the **Teach** page the user signs a command once. This needs no access code and uses no credits.
+- When the words are wrong, the user fixes them or picks one of the suggestions. After Yes and a successful action, SignOS remembers how that sentence was signed.
+
+The examples are points, not video. They stay on the PC, and the user can delete each one. The code is in `src/engine/moves.ts`.
 
 ## Try it
 
@@ -58,7 +69,7 @@ These are the only actions. Nothing runs a command line built from words. The ex
 | Press a key: save | "Save." | Yes |
 | Undo | "Undo." | Works for typed text, volume, switching window and opening an app. |
 
-Any action that Claude worked out needs Yes, because it is a guess. A shortcut needs Yes whenever the action it maps to does.
+Any action that came from a movement match or from Claude needs Yes, because it is a guess. A shortcut needs Yes whenever the action it maps to does.
 
 ## How it uses Sign-Speak
 
@@ -101,11 +112,11 @@ The server also limits use: sessions per access code per day, a daily and a tota
 ## Safety and privacy
 
 - Nothing runs before the user sees the words and the action. They can edit or drop it. Editing shows a new action and never runs it straight away.
-- An action needs Yes if it sends, deletes, buys or overwrites, or if Claude worked it out. SignOS decides this itself and ignores anything the model says about safety.
+- An action needs Yes if it sends, deletes, buys or overwrites, or if it came from a movement match or from Claude. SignOS decides this itself and ignores anything the model says about safety.
 - The rules match only the whole sentence. A sentence with "don't", "never" or "not" never becomes an action through the rules, and two commands joined together are not matched.
 - Typing and key presses go to the window named on screen, or the action fails with a message.
 - Camera video goes to Sign-Speak while the user is listening. SignOS never opens the microphone.
-- The text of one sentence goes to Anthropic through the server, only when "Ask Claude" is on and the rules did not understand it.
+- The text of one sentence goes to Anthropic through the server, only when "Ask Claude" is on and neither the rules nor the movement gave an action.
 - SignOS sends no screenshots, file lists or window lists. The text the avatar signs can include a window title or file name.
 - The history holds the last 100 commands in memory and is gone when SignOS closes. The server logs event names, token counts, costs and status codes. It never logs a sentence.
 - Sign-Speak and Anthropic keep what they receive under their own terms. SignOS cannot shorten that.
@@ -121,12 +132,14 @@ Measured on December 23, 2026, on a home connection, with synthetic clips:
 - Signing stopped to final words: median 2.0 seconds over 15 sentences (range 1.4 to 5.1 seconds).
 - Final words to action shown: 6 ms when the built-in rules know the sentence.
 - Action shown to avatar signing: median 2.5 seconds over 6 questions.
-- Live recognition: the same 10 clips twice, once with a local server and once with the hosted one. 10 of the 20 readings were right. Open Notepad, turn the volume up, close Notepad and "my sister is visiting next week" (not a command, nothing ran) were right both times. Search for the weather in Boston and "don't close Notepad" were right once. Open the calculator, type see you at noon, close the window and write thank you for your help were wrong both times.
-- One wrong reading offered an action: "Look for snow in Boston" in place of the weather. SignOS showed it and asked first. The other nine wrong readings ran nothing. This is why the words and the action always show before anything runs.
+- Live, through the finished app: 24 clips of sentences and avatars that were kept out of development. 16 of 19 commands ended in the right action, and SignOS left all 5 ordinary sentences alone. Three commands went wrong. "Open Netflix" was read as "Open the door" and ran nothing. "Search for flights to New York" became a search for "the airport", and an email to Maria became one to Mary.
+- The same kind of sentences in a larger set, 27 commands signed by two avatars each: 25 of 54 right (46%) from the words alone, 48 of 54 (89%) with the movement examples that come with SignOS, and 49 of 54 (91%) after each command was taught once. Wrong actions offered fell from 8 to 4. All 16 ordinary sentences were left alone. We read this set twice: the limits for a match were widened in between, using other clips.
+- All avatars come from the same Sign-Speak generator, so they sign more alike than people do. Expect lower numbers for a real person before teaching.
+- An earlier version, without movement matching, got 10 of 20 readings right on 10 older clips.
 - Claude fallback: 10 of 10 test sentences right, $0.0008 for all ten.
 - Hand tracking on the PC: 18.4 to 19.6 frames a second on 19 test clips. No false thumb answer in any of the 19 clips. The longest accidental thumb was 0.2 seconds of the 1 second needed.
 - One person who does not sign, with a real webcam, opened and closed Notepad with typed commands and answered with a held thumb. It worked.
-- Accessibility: axe-core found 0 problems at the WCAG 2.2 AA rules on 47 screens in the light theme. Windows high contrast colors, 200% zoom, three text sizes and reduced motion were checked by hand.
+- Accessibility: axe-core found 0 problems at the WCAG 2.2 AA rules on 51 screens in two themes. Windows high contrast colors, 200% zoom, three text sizes and reduced motion were checked by hand.
 
 Not tested:
 
