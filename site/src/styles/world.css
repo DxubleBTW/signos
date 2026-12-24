@@ -178,14 +178,14 @@ html[data-motion='on'] .timer::after {
     font-size: 2.375rem;
   }
   .part-top .say {
-    gap: 14px;
+    gap: 12px;
     padding-top: 84px;
   }
 }
 /* A phone on its side: two short columns, so the answer stays in the window. */
 @media (max-height: 560px) {
   .say {
-    gap: 14px;
+    gap: 12px;
     padding-block: 72px 16px;
   }
   .part-top .huge,

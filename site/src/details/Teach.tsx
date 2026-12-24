@@ -15,7 +15,7 @@ const ACTION = { type: 'press_key', key: 'show_desktop' } as const
 const { question } = describeAction(ACTION, null)
 type Step = 'empty' | 'short' | 'learned' | 'known' | 'other' | 'yes' | 'no'
 const SAYS: Record<Step, string> = {
-  empty: 'Draw any line.',
+  empty: 'Draw any line',
   short: 'Too short. Draw a longer line.',
   learned: 'Learned. Now draw it again.',
   known: 'It knows your line.',
@@ -42,7 +42,7 @@ export function Teach() {
     <section id="teach" className="part teach" aria-labelledby="teach-title">
       <div className="teach-side">
         <h2 id="teach-title" className="huge">
-          Teach it once.
+          Teach it once
         </h2>
         <p role="status" className="lead">
           {SAYS[step]}

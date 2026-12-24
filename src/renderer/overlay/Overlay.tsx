@@ -206,7 +206,7 @@ export function OverlayScreen({ state, settings }: { state: AppState; settings: 
             {phase === 'signing' && <MoveLine mirrored={view.mirrorCamera} />}
             {view.words!.text ? words : heading}
           </div>
-          {view.words!.text && phase !== 'signing' ? <h2 ref={headingRef} tabIndex={-1} className="small">{view.heading}{view.detail && ` ${view.detail}`}</h2> : <p className="small" data-tip={tip !== null}>{small}</p>}
+          {view.words!.text && phase !== 'signing' ? <h2 ref={headingRef} tabIndex={-1} className="small">{view.detail ? `${view.heading}. ${view.detail}` : view.heading}</h2> : <p className="small" data-tip={tip !== null}>{small}</p>}
           {goesTo}
         </>
       ) : (

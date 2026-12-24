@@ -38,7 +38,7 @@ export function BarDemo() {
           <span className="stage-tile" data-busy={at < 3}>
             <Icon name={at === 4 ? 'check' : 'hand'} />
           </span>
-          <strong>{at === 4 ? 'Closed Notepad.' : ['Sign a command.', 'close', 'close notepad', 'close notepad'][at]}</strong>
+          <strong>{at === 4 ? 'Closed Notepad' : ['Sign a command', 'close', 'close notepad', 'close notepad'][at]}</strong>
         </div>
       </div>
     </div>

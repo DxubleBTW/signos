@@ -60,7 +60,7 @@ export function Install() {
     <section id="install" className="part install" aria-labelledby="install-title">
       <div>
         <h2 id="install-title" className="huge">
-          Windows will warn you.
+          Windows will warn you
         </h2>
         <p className="lead">SignOS has no paid certificate. Press “More info”, then “Run anyway”.</p>
         {RELEASED ? (

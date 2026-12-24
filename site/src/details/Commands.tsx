@@ -6,7 +6,7 @@ export function Commands() {
   return (
     <section id="commands" className="part commands" aria-labelledby="commands-title">
       <h2 id="commands-title" className="huge">
-        Ask in your own words.
+        Ask in your own words
       </h2>
       <p className="lead">Name any app, site, file, search or button. These are only examples.</p>
       <div className="topics">

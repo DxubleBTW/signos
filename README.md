@@ -41,7 +41,7 @@ The examples are points, not video. They stay on the PC, and the user can delete
 
 ## Try it
 
-The website is at https://signos.signos-app.workers.dev.
+The website is at https://signos.signos-app.workers.dev. The [demo video](https://www.youtube.com/watch?v=xSc4sPysUiA) takes two minutes and has captions.
 
 1. Open the [Releases page](../../releases) and download `SignOS-Setup-1.0.0.exe`.
 2. Run it. The installer has no paid code-signing certificate, so Windows shows a warning. Choose **More info**, then **Run anyway**.

@@ -40,7 +40,7 @@ function broughtBy(a: Action): Thing | null {
 
 function screenOf(s: Session): Show {
   if (s.offer) return { kind: 'ask', text: s.offer.question }
-  if (s.result) return { kind: s.result.ok ? 'done' : 'no', text: s.result.ok ? 'Done.' : 'Nothing ran.' }
+  if (s.result) return { kind: s.result.ok ? 'done' : 'no', text: s.result.ok ? 'Done' : 'Nothing ran' }
   if (s.sentence) return { kind: 'words', text: s.sentence, part: s.shown / s.sentence.split(' ').length }
   return { kind: 'rest', text: '' }
 }
@@ -103,7 +103,7 @@ export function Home() {
     w.place(part)
     if (near === 1) w.show({ kind: 'words', text: 'Close Notepad', part: Math.round(words * 20) / 20 })
     else if (near === 2) w.show({ kind: 'ask', text: 'Close Notepad?' })
-    else if (near === 3) w.show({ kind: 'done', text: 'Done.' })
+    else if (near === 3) w.show({ kind: 'done', text: 'Done' })
     else if (near === 4) w.show(screenOf(s))
     else w.show({ kind: 'rest', text: '' })
   }, [part, near, words, s, ready])
@@ -149,11 +149,11 @@ export function Home() {
         </div>
       </section>
       <section id="sign" className="part-step">
-        <h2 className="huge say">Sign it.</h2>
+        <h2 className="huge say">Sign it</h2>
       </section>
       <section id="check" className="part-step">
         <div className="say">
-          <h2 className="huge">Check it.</h2>
+          <h2 className="huge">Check it</h2>
           <div className="say-ways">
             <Button variant="primary" size="lg" label="Yes, close it" onClick={() => go('done')} />
             <Button size="lg" label="No" onClick={() => go('sign')} />
@@ -161,12 +161,12 @@ export function Home() {
         </div>
       </section>
       <section id="done" className="part-step">
-        <h2 className="huge say">Done.</h2>
+        <h2 className="huge say">Done</h2>
       </section>
       <section id="try" className="part-try" aria-labelledby="try-title">
         <div className="say">
           <h2 id="try-title" className="lead">
-            Now you. Pick one.
+            Now pick one
           </h2>
           <ul className="picks">
             {PICKS.map((text) => (
@@ -183,7 +183,7 @@ export function Home() {
                   if (typed.trim()) pick(typed)
                 }}
               >
-                <input name="command" aria-label="Your own command" placeholder="Type your own…" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="go" />
+                <input name="command" aria-label="Your own command" placeholder="Type your own" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="go" />
               </form>
             </li>
           </ul>
@@ -204,7 +204,7 @@ export function Home() {
       </section>
       <section id="end" className="part-end">
         <div className="say">
-          <h2 className="huge">Try it on your PC.</h2>
+          <h2 className="huge">Try it on your PC</h2>
           <div className="say-ways">
             <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
             <a className="quiet-link" href="/live">

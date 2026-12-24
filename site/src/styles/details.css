@@ -6,8 +6,7 @@
   justify-items: start;
   gap: 28px;
   box-sizing: border-box;
-  min-height: 100svh;
-  padding: clamp(104px, 10vw, 136px) var(--gutter) clamp(56px, 7vw, 96px);
+  padding: clamp(80px, 8vw, 120px) var(--gutter);
 }
 .part:nth-child(even) {
   background: var(--panel);
@@ -22,14 +21,20 @@
   font-weight: var(--weight-strong);
   line-height: 1.25;
 }
-.two {
+.flows {
+  width: 100%;
+  max-width: 60rem;
+}
+.flows > div {
   display: grid;
-  gap: 24px clamp(32px, 5vw, 80px);
-  max-width: 68rem;
+  gap: 4px 32px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
 }
 @media (min-width: 800px) {
-  .two {
-    grid-template-columns: 1fr 1fr 1fr;
+  .flows > div {
+    grid-template-columns: 16rem 1fr;
+    align-items: baseline;
   }
 }
 .part p {
@@ -45,7 +50,7 @@
 .topics ul {
   display: grid;
   gap: 8px;
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   padding-left: 1.1em;
   list-style: disc;
 }
@@ -85,7 +90,7 @@
 html[data-motion='on'] .tries path {
   transition:
     stroke 0.3s,
-    stroke-width 0.5s var(--spring);
+    stroke-width 0.5s var(--settle);
 }
 .tries-sum {
   font-size: var(--size-lead);
@@ -134,7 +139,7 @@ html[data-motion='on'] .tries path {
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: 18px;
+  gap: 16px;
 }
 .teach-bar {
   display: grid;
@@ -157,11 +162,8 @@ html[data-motion='on'] .tries path {
 }
 /* On a phone the pad stands right under the words about it. */
 @media (max-width: 899px) {
-  .part {
-    min-height: 0;
-  }
   .teach {
-    gap: 18px;
+    gap: 16px;
   }
   .teach-side {
     display: contents;
@@ -213,7 +215,7 @@ tbody th {
     clip-path: inset(50%);
   }
   tr {
-    padding-block: 14px;
+    padding-block: 12px;
     border-bottom: 1px solid var(--line);
   }
   th,
@@ -242,8 +244,8 @@ tbody th {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 18px;
-  min-height: 330px;
+  gap: 16px;
+  min-height: 328px;
   box-sizing: border-box;
   padding: 28px;
   border: 1px solid transparent;
@@ -291,7 +293,7 @@ tbody th {
 .smart-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   margin-top: auto;
   margin-left: auto;
 }
@@ -302,7 +304,7 @@ tbody th {
   }
   .smart {
     position: sticky;
-    top: 110px;
+    top: 112px;
     align-self: start;
   }
 }

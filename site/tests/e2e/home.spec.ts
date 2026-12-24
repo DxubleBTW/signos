@@ -10,7 +10,7 @@ test.beforeEach(({ page }) => strict(page))
 
 test('scrolling goes through one command, and the buttons do what they say', async ({ page }) => {
   await at(page, 'top')
-  for (const name of ['Use your computer in your own language', 'Sign it.', 'Check it.', 'Done.', 'Now you. Pick one.', 'Try it on your PC.']) await expect(page.getByRole('heading', { name })).toBeAttached()
+  for (const name of ['Use your computer in your own language', 'Sign it', 'Check it', 'Done', 'Now pick one', 'Try it on your PC']) await expect(page.getByRole('heading', { name })).toBeAttached()
   await page.mouse.move(700, 400)
   await page.mouse.wheel(0, 900)
   await expect.poll(() => top(page)).toBe('sign')

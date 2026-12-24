@@ -32,7 +32,7 @@ function barOf(app: AppState, now: number, held: number, problem: string | null)
     return { kind: 'question', words: app.transcript?.text ?? '', heard: app.transcript?.heard ?? null, question, warnings, left: countdown(app.autoRunAt, now, OPTIONS.autoRunSeconds)?.secondsLeft ?? null, sure: kind === 'confirm', yes, held, note: view.message }
   }
   // The reason stands beside the desktop, in words for a web page.
-  if (app.phase === 'failed' && problem) return { kind: 'idle', text: 'Not listening.', small: 'The camera is off.' }
+  if (app.phase === 'failed' && problem) return { kind: 'idle', text: 'Not listening', small: 'The camera is off.' }
   switch (app.phase) {
     case 'signing':
     case 'finishing': {
@@ -44,7 +44,7 @@ function barOf(app: AppState, now: number, held: number, problem: string | null)
     case 'failed':
       return { kind: 'result', ok: app.phase === 'done', message: view.heading, undo: app.phase === 'done' && app.canUndo, alike: app.phase === 'unclear' ? app.alike.map((s) => s.replace(/\.$/, '')) : [] }
     case 'idle':
-      return { kind: 'idle', text: 'Not listening.', small: 'The camera is off.' }
+      return { kind: 'idle', text: 'Not listening', small: 'The camera is off.' }
     case 'ready':
       return { kind: 'idle', text: view.heading, small: view.message ?? 'For example: open Notepad.' }
     default:
@@ -130,7 +130,7 @@ export function LivePage() {
     <Shell page="live">
       <div className="live" data-running={app.listening || undefined}>
         <div className="live-side">
-          <h1 className="huge">Test it live.</h1>
+          <h1 className="huge">Test it live</h1>
           {!unlocked ? (
             <form
               className="live-code"

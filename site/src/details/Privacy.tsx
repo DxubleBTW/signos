@@ -16,9 +16,9 @@ export function Privacy() {
   return (
     <section id="privacy" className="part privacy" aria-labelledby="privacy-title">
       <h2 id="privacy-title" className="huge">
-        Your camera is only live while SignOS listens.
+        Your camera is only live while SignOS listens
       </h2>
-      <div className="two">
+      <div className="flows">
         <div>
           <h3>Stays on your PC</h3>
           <p>Hand tracking, taught movements, history, settings.</p>

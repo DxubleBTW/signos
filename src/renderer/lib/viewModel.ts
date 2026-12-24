@@ -107,6 +107,11 @@ export function yesWords(action: Action): string {
   return `Yes, ${(action.type === 'press_key' && KEY_VERBS[action.key]) || VERBS[action.type]}`
 }
 
+/** A headline of one sentence has no full stop. Two sentences keep theirs. */
+function asTitle(s: string): string {
+  return /[.?!]\s/.test(s) ? s : s.replace(/\.$/, '')
+}
+
 function endWithStop(s: string): string {
   const t = s.trim()
   return /[.!?]$/.test(t) ? t : `${t}.`
@@ -287,7 +292,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
     listening,
     frame,
     status,
-    heading,
+    heading: asTitle(heading),
     detail,
     message: messageShown,
     words,

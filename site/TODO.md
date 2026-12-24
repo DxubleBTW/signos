@@ -4,8 +4,6 @@ The pages are clean without these. Fill them in when they are known.
 
 ## Facts
 
-- [DATA NEEDED: address of the demo video] `DEMO_VIDEO_URL` in `src/links.ts`. A link in the footer shows up by itself.
-- [DATA NEEDED: the first public GitHub release, with the file name `SignOS-Setup-1.0.0.exe`] Then set `RELEASED` in `src/links.ts` to true, build and deploy.
 - [DATA NEEDED: who to name as the maker] The footer names no person.
 - Unknown, and left out of the page: how long Sign-Speak keeps recordings from the slower mode.
 

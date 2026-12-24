@@ -250,7 +250,7 @@ input.narrow[type='number'] {
   height: 20rem;
   overflow: hidden;
   border-radius: 14px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--main) 38%, var(--card)), color-mix(in srgb, var(--trace) 34%, var(--card)));
+  background: color-mix(in srgb, var(--main) 16%, var(--card));
 }
 
 .onboarding-stage:empty {

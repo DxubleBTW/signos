@@ -8,7 +8,7 @@ export function Results() {
   return (
     <section id="results" className="part results" aria-labelledby="results-title">
       <h1 id="results-title" className="huge">
-        {ways[1].right} of {tries} commands right.
+        {ways[1].right} of {tries} commands right
       </h1>
       <p className="lead">Test clips, signed by computer-made avatars.</p>
       <Tries />

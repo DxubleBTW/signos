@@ -129,7 +129,7 @@ describe('overlayView', () => {
 
   it('puts the unclear reason in the heading, with editable words', () => {
     const v = overlayView(st({ phase: 'unclear', listening: true, transcript: { ...final, text: 'open photoshop' }, message: 'I could not find an app called Photoshop.' }), opts)
-    expect(v.heading).toBe('I could not find an app called Photoshop.')
+    expect(v.heading).toBe('I could not find an app called Photoshop')
     expect(v.words?.editable).toBe(true)
     expect(v.showExamples).toBe(true)
   })

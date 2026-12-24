@@ -68,7 +68,7 @@ test('details: the same with the keyboard, with and without motion', async ({ br
 test('details: the full story folds out, and the install practice works', async ({ page }) => {
   strict(page)
   await page.goto('/details')
-  await expect(page.getByRole('heading', { name: '48 of 54 commands right.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '48 of 54 commands right' })).toBeVisible()
   for (const s of ['Open Notepad', 'Click Reply asks first', 'Turn on live captions']) await expect(page.locator('#commands li', { hasText: s.replace(' asks first', '') }).first()).toHaveText(s)
   for (const [title, holds] of [['How we tested', '16 of 19 commands'], ['Everything that is stored or sent', 'Live camera picture'], ['What you need', 'Windows 11']] as const) {
     const more = page.locator('details', { has: page.getByText(title, { exact: true }) })
@@ -86,7 +86,7 @@ test('without scripts the words are there on every page', async ({ browser }) =>
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/')
-  for (const name of ['Use your computer in your own language', 'Sign it.', 'Check it.', 'Done.', 'Now you. Pick one.', 'Try it on your PC.']) await expect(page.getByRole('heading', { name })).toBeVisible()
+  for (const name of ['Use your computer in your own language', 'Sign it', 'Check it', 'Done', 'Now pick one', 'Try it on your PC']) await expect(page.getByRole('heading', { name })).toBeVisible()
   await page.goto('/details')
   await expect(page.locator('.tries path')).toHaveCount(54)
   await expect(page.locator('.privacy tbody tr')).toHaveCount(9)

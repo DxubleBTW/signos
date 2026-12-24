@@ -8,7 +8,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LimitsObject"] }],
   // The most this server may ever spend on Sign-Speak. 4 credits are $1, so 240 is $60.
   // SITE_ORIGINS: the exact addresses of the website, comma separated. Its live test calls this server from the browser.
-  "vars": { "TOTAL_CREDITS": "240", "TOTAL_SINCE": "2026-12-23T00:00:00Z", "SITE_ORIGINS": "https://signos.signos-app.workers.dev,http://localhost:5312" },
+  "vars": { "TOTAL_CREDITS": "240", "TOTAL_SINCE": "2026-12-24T07:00:00Z", "SITE_ORIGINS": "https://signos.signos-app.workers.dev,http://localhost:5312" },
   // The website lives at the same address. Build it first: cd ../site && npm run build
   "assets": { "directory": "../site/dist", "run_worker_first": ["/v1/*"] },
   "observability": { "enabled": true }
