@@ -1,0 +1,13 @@
+node_modules
+dist
+out
+.env
+.DS_Store
+
+# Remotion's skills for coding agents, installed with `npx remotion skills`
+.agents
+.claude
+skills-lock.json
+public/sound
+public/voice
+public/recording.mp4
