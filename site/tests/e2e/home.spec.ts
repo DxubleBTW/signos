@@ -84,21 +84,25 @@ test('the apps can be picked up and thrown, and the page keeps its place', async
   await at(page, 'top')
   // The notepad is somewhere right of the words. The page says when the mouse is on something.
   const html = page.locator('html')
-  let found: [number, number] | null = null
-  for (let y = 200; y < 700 && !found; y += 40)
-    for (let x = 640; x < 1260 && !found; x += 40) {
-      await page.mouse.move(x, y)
-      await page.waitForTimeout(24)
-      if ((await html.getAttribute('data-grab')) === null) continue
-      // The pointer pushes an app a little. It has to be there still when that is over.
-      await page.waitForTimeout(400)
-      await page.mouse.move(x + 1, y)
-      if ((await html.getAttribute('data-grab')) !== null) found = [x + 1, y]
-    }
-  expect(found, 'something to pick up').not.toBeNull()
-  await page.mouse.down()
-  await page.mouse.move(found![0] - 90, found![1] + 60, { steps: 6 })
-  await expect(html).toHaveAttribute('data-held', /.*/)
+  const pickUp = async (): Promise<boolean> => {
+    for (let y = 200; y < 700; y += 40)
+      for (let x = 640; x < 1260; x += 40) {
+        await page.mouse.move(x, y)
+        await page.waitForTimeout(24)
+        if ((await html.getAttribute('data-grab')) === null) continue
+        // The pointer pushes an app a little. It has to be there still when that is over.
+        await page.waitForTimeout(400)
+        await page.mouse.move(x + 1, y)
+        if ((await html.getAttribute('data-grab')) === null) continue
+        await page.mouse.down()
+        await page.mouse.move(x - 89, y + 60, { steps: 6 })
+        if ((await html.getAttribute('data-held')) !== null) return true
+        // The app floated away just before the press.
+        await page.mouse.up()
+      }
+    return false
+  }
+  expect(await pickUp(), 'something to pick up').toBe(true)
   await page.mouse.up()
   await expect(html).not.toHaveAttribute('data-held', /.*/)
   expect(await page.evaluate(() => [scrollY, getSelection()!.toString()])).toEqual([0, ''])

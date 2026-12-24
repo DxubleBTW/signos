@@ -1,7 +1,13 @@
 /* What every page shares: text, header, footer, buttons. */
 html {
+  color-scheme: light;
   background: var(--ground);
   scroll-padding-top: 84px;
+}
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
 }
 body {
   margin: 0;
@@ -71,8 +77,7 @@ summary {
 :root {
   --gutter: clamp(18px, 4vw, 64px);
 }
-.huge,
-.big {
+.huge {
   font-family: var(--font-display);
   font-weight: var(--weight-huge);
   letter-spacing: -0.035em;

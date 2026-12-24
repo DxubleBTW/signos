@@ -147,6 +147,8 @@ export function LivePage() {
             >
               <TextInput
                 type="password"
+                htmlName="access-code"
+                hasSpellCheck={false}
                 label="Access code"
                 description="The code is in the hackathon submission."
                 value={typed}
@@ -233,7 +235,7 @@ export function LivePage() {
                 setCommand('')
               }}
             >
-              <TextInput label="Or type a command" value={command} onChange={setCommand} placeholder="Open the calculator" autoComplete="off" enterKeyHint="go" />
+              <TextInput label="Or type a command" htmlName="command" hasSpellCheck={false} value={command} onChange={setCommand} placeholder="Open the calculator…" autoComplete="off" enterKeyHint="go" />
               <Button type="submit" label="Send" />
             </form>
           )}
