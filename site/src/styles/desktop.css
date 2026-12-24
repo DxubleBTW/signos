@@ -470,6 +470,14 @@ button.window-x:hover {
 .bar-link:hover {
   text-decoration-thickness: 2px;
 }
+.alike {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.alike > span {
+  flex-basis: 100%;
+}
 .card-heard {
   color: var(--ink-soft);
   font-size: var(--size-small);

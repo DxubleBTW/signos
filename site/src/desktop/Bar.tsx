@@ -28,7 +28,7 @@ export type BarView =
   | { kind: 'idle'; text: string; small: string }
   | { kind: 'listening'; words: string[]; shown: number }
   | Question
-  | { kind: 'result'; message: string; ok: boolean; undo?: boolean }
+  | { kind: 'result'; message: string; ok: boolean; undo?: boolean; /** Sentences that the signer may have meant. */ alike?: string[] }
 
 export interface BarActions {
   onYes?: () => void
@@ -38,6 +38,7 @@ export interface BarActions {
   onUndo?: () => void
   onStopTimer?: () => void
   onChangeWords?: () => void
+  onMeant?: (sentence: string) => void
 }
 export interface BarProps extends BarActions {
   view: BarView
@@ -54,7 +55,7 @@ export interface BarProps extends BarActions {
 
 const useBrowserLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function Bar({ view, clip, camera, asker, thumbs = false, picture = false, onYes, onNo, onType, onStop, onUndo, onStopTimer, onChangeWords }: BarProps) {
+export function Bar({ view, clip, camera, asker, thumbs = false, picture = false, onYes, onNo, onType, onStop, onUndo, onStopTimer, onChangeWords, onMeant }: BarProps) {
   const video = useRef<HTMLVideoElement>(null)
   const inside = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number>()
@@ -178,6 +179,16 @@ export function Bar({ view, clip, camera, asker, thumbs = false, picture = false
             <>
               <p className="slim-head">{view.kind === 'idle' ? view.text : view.message}</p>
               {view.kind === 'idle' && <p className="bar-small">{view.small}</p>}
+              {view.kind === 'result' && Boolean(view.alike?.length) && (
+                <div className="alike" role="group" aria-label="Did you mean">
+                  <span className="bar-small">Did you mean</span>
+                  {view.alike!.map((s) => (
+                    <button {...reach} type="button" className="bar-link" key={s} onClick={() => onMeant?.(s)}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>

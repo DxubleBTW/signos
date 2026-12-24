@@ -9,5 +9,5 @@ export default defineConfig({
   timeout: 40_000,
   reporter: 'line',
   use: { baseURL: 'http://localhost:5312' },
-  webServer: { command: 'node scripts/serve.mjs', url: 'http://localhost:5312', reuseExistingServer: false }
+  webServer: { command: 'node scripts/serve.mjs', url: 'http://localhost:5312', reuseExistingServer: true }
 })

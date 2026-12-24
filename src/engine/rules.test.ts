@@ -29,6 +29,9 @@ describe('interpretWithRules', () => {
     ['Close this window.', { type: 'close_window' }],
     ['Close it', { type: 'close_window' }],
     ['Close Notepad', { type: 'close_window', target: 'Notepad' }],
+    // Sign-Speak reads the signs for "Close Notepad" this way now and then.
+    ['Close to the notepad.', { type: 'close_window', target: 'notepad' }],
+    ['Close to Notepad', { type: 'close_window', target: 'Notepad' }],
     ['Turn up the volume.', { type: 'volume', change: 'up' }],
     ['Volume down', { type: 'volume', change: 'down' }],
     ['Make it louder', { type: 'volume', change: 'up' }],
@@ -122,4 +125,8 @@ describe('interpretWithRules', () => {
     interpretWithRules('open ' + 'a '.repeat(5000))
     expect(performance.now() - start).toBeLessThan(50)
   })
+})
+
+it('being close to a place closes nothing', () => {
+  for (const s of ['Close to the store.', 'Close to home', 'Close to my house.', 'Close to the end']) expect(action(s)).toBeNull()
 })

@@ -7,6 +7,8 @@ const dist = resolve(import.meta.dirname, '../dist')
 const port = Number(process.env.PORT ?? 5312)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp' }
 const policy = readFileSync(join(dist, '_headers'), 'utf8')
+  // Git on Windows may have changed the line ends.
+  .replaceAll('\r', '')
   .split('\n\n')[0]
   .split('\n')
   .slice(1)

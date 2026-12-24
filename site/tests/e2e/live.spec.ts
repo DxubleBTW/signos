@@ -123,6 +123,25 @@ test('a clip works without a camera, and says that it is synthetic', async ({ pa
   await expect(bar(page)).not.toHaveAttribute('data-kind', 'question')
 })
 
+test('wrong words are put right by the movement, with the examples that come with the app', async ({ page }) => {
+  test.skip(!hasClips || !existsSync(resolve(import.meta.dirname, '../../dist/media/signs.json')), 'needs the test clips')
+  await mock(page)
+  const examples = page.waitForResponse('**/media/signs.json')
+  await enter(page)
+  await page.getByRole('button', { name: 'Close Notepad', exact: true }).click()
+  await examples
+  await ready(page)
+  // The clip repeats, so this is the avatar's real movement with words that mean nothing.
+  await sign(page, 'Clothes in the notes')
+  await expect(bar(page)).toContainText(/Close notepad\?|Did you mean/i, { timeout: 15_000 })
+  const asked = (await bar(page).getAttribute('data-kind')) === 'question'
+  if (!asked) await bar(page).getByRole('button', { name: 'Close Notepad' }).click()
+  await expect(bar(page)).toContainText('Close Notepad?')
+  if (asked) await expect(bar(page)).toContainText('Sign-Speak read “Clothes in the notes”')
+  await expect(bar(page)).toContainText('Only runs if you answer Yes.')
+  await check(page, 'live, known by its movement')
+})
+
 test('it waits in line, and hangs up when the tab is out of sight or closed', async ({ page }) => {
   const asked = await mock(page)
   await page.clock.install()

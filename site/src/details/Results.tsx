@@ -164,6 +164,7 @@ export function Results() {
             <li>
               Claude read {claude.right} of {claude.of} typed test sentences right, for ${claude.dollars} in total.
             </li>
+            <li>One person who does not sign copied the avatar at a real webcam and taught SignOS. “Make it louder” and “Copy this” worked. They found the other commands too hard to copy.</li>
             <li>An automatic scan of {RESULTS.screens} app screens found no problems under the WCAG 2.2 AA rules it covers.</li>
           </ul>
         </div>

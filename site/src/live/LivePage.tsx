@@ -28,7 +28,7 @@ function barOf(app: AppState, now: number, held: number, problem: string | null)
   const view = overlayView(app, OPTIONS)
   if (view.decision) {
     const { question, warnings, yes, kind } = view.decision
-    return { kind: 'question', words: app.transcript?.text ?? '', question, warnings, left: countdown(app.autoRunAt, now, OPTIONS.autoRunSeconds)?.secondsLeft ?? null, sure: kind === 'confirm', yes, held, note: view.message }
+    return { kind: 'question', words: app.transcript?.text ?? '', heard: app.transcript?.heard ?? null, question, warnings, left: countdown(app.autoRunAt, now, OPTIONS.autoRunSeconds)?.secondsLeft ?? null, sure: kind === 'confirm', yes, held, note: view.message }
   }
   // The reason stands beside the desktop, in words for a web page.
   if (app.phase === 'failed' && problem) return { kind: 'idle', text: 'Not listening.', small: 'The camera is off.' }
@@ -41,7 +41,7 @@ function barOf(app: AppState, now: number, held: number, problem: string | null)
     case 'done':
     case 'unclear':
     case 'failed':
-      return { kind: 'result', ok: app.phase === 'done', message: view.heading, undo: app.phase === 'done' && app.canUndo }
+      return { kind: 'result', ok: app.phase === 'done', message: view.heading, undo: app.phase === 'done' && app.canUndo, alike: app.phase === 'unclear' ? app.alike.map((s) => s.replace(/\.$/, '')) : [] }
     case 'idle':
       return { kind: 'idle', text: 'Not listening.', small: 'The camera is off.' }
     case 'ready':
@@ -219,6 +219,7 @@ export function LivePage() {
                 onStop={() => engine?.stop()}
                 onStopTimer={() => (focus(), engine?.hold())}
                 onUndo={() => (focus(), engine?.undo())}
+                onMeant={(s) => (focus(), engine?.meant(s))}
               />
             </Stage>
           </div>

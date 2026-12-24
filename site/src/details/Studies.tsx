@@ -2,7 +2,7 @@
 const STUDIES = [
   {
     says: '“Results indicate a slight usability preference for ASL.”',
-    what: 'Deaf people signed to a personal assistant, next to Tap to Alexa and smart home apps.',
+    what: 'Deaf people signed to a personal assistant, next to Tap to Alexa and smart home apps. The differences in the scores were not statistically significant.',
     who: 'Tran and others, CHI 2024',
     link: 'https://arxiv.org/abs/2404.14605'
   },

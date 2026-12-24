@@ -63,7 +63,7 @@ export function Install() {
         <ol className="steps">
           <li>
             <h3>Download the installer</h3>
-            <p>124 MB, for Windows 11. You also need a webcam and an internet connection.</p>
+            <p>126 MB, for Windows 11. You also need a webcam and an internet connection.</p>
             <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
           </li>
           <li>

@@ -5,8 +5,8 @@ let id = 0
 let last = 0
 
 function run(now: number): void {
-  // After a pause, things go on from where they were and do not jump.
-  const dt = Math.min(0.05, (now - last) / 1000)
+  // After a pause, things go on from where they were and do not jump. The first frame may have begun before `onFrame` was called.
+  const dt = clamp((now - last) / 1000, 0, 0.05)
   last = now
   for (const t of [...ticks]) t(now, dt)
   id = ticks.size ? requestAnimationFrame(run) : 0

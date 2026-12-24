@@ -1,4 +1,5 @@
 import { describeAction } from '@engine/describe'
+import { createKnown, readExamples } from '@engine/examples'
 import { createController, type Controller } from '@main/controller'
 import { createServerClient } from '@main/serverClient'
 import { ServerError } from '@main/serverError'
@@ -79,6 +80,17 @@ export function createLive(onChange: (live: Live) => void) {
     fetch: (url, init) => fetch(url, { ...init, referrerPolicy: 'no-referrer', keepalive: leaving })
   })
 
+  // How the visitor signs what they said Yes to stays in memory, and goes away with the page.
+  const keepNothing = { mine: [], save: () => undefined }
+  let known = createKnown({ builtIn: [], ...keepNothing })
+  let loading: Promise<void> | null = null
+  /** The examples that come with the app. Without them the words still work. */
+  const starters = () =>
+    (loading ??= fetch('/media/signs.json')
+      .then((r) => r.json())
+      .then((json: unknown) => void (known = createKnown({ builtIn: readExamples(json), ...keepNothing })))
+      .catch(() => void (loading = null)))
+
   let send: ((c: MediaCommand) => void) | null = null
   const bridge: MediaBridge = {
     onCommand(cb) {
@@ -101,8 +113,11 @@ export function createLive(onChange: (live: Live) => void) {
           throw e
         })
     },
-    // This page ships no examples of signing, and keeps none.
-    examples: { match: () => null, alike: () => [], learn: () => false },
+    examples: {
+      match: (hands) => known.match(hands),
+      alike: (hands) => known.alike(hands),
+      learn: (words, hands) => known.learn(words, hands)
+    },
     captureTarget: () => {
       const top = front(live.desktop)
       return top && { id: 0n, title: top.title }
@@ -172,6 +187,7 @@ export function createLive(onChange: (live: Live) => void) {
   const begin = async () => {
     lastCode = null
     change({ problem: null })
+    void starters()
     void loadHands().catch(() => undefined)
     await app.startListening()
   }
@@ -217,6 +233,8 @@ export function createLive(onChange: (live: Live) => void) {
     hold: () => app.holdAutoRun(),
     undo: () => void app.undo(),
     type: (text: string) => void app.submitText(text),
+    /** One of the sentences that move like what was signed. */
+    meant: (text: string) => void app.editTranscript(text),
     startSentence: () => app.startSentence(),
     endSentence: () => app.endSentence(),
     closeWindow: (title: string) => change({ desktop: { ...live.desktop, windows: live.desktop.windows.filter((w) => w.title !== title), before: null } }),

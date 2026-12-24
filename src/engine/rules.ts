@@ -155,10 +155,11 @@ function readNamed(s: string): Action | null {
     return { type: 'switch_window', target: n }
   }
 
-  const close = /^(?:close|quit|exit) (the |my |your )?(.+?)( window| app| program)?$/i.exec(s)
+  // Sign-Speak adds a "to" now and then. "Close to the store" is about a place.
+  const close = /^(?:close|quit|exit) (to )?(the |my |your )?(.+?)( window| app| program)?$/i.exec(s)
   if (close) {
-    const n = name(close[2])
-    if (!n || (close[1] && !close[3] && !THE_APPS.has(plain(n)))) return null
+    const n = name(close[3])
+    if (!n || ((close[1] || close[2]) && !close[4] && !THE_APPS.has(plain(n)))) return null
     return { type: 'close_window', target: n }
   }
 
