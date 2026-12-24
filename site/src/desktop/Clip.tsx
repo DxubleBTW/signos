@@ -3,7 +3,7 @@ import type { Clip as ClipInfo } from '../data/clips'
 import { Icon } from '../Icon'
 import { useMotion } from '../motion'
 
-/** A synthetic test clip in a small tile. Every place that shows one also shows the words "synthetic test clip". */
+/** A synthetic test clip in a small tile. The bar next to it says "Synthetic avatar clip". */
 export function Clip({ clip, playing, video }: { clip: ClipInfo | null; playing: boolean; video?: RefObject<HTMLVideoElement | null> }) {
   const own = useRef<HTMLVideoElement>(null)
   const ref = video ?? own

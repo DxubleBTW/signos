@@ -11,7 +11,8 @@ const FILES: Record<string, string> = {
   'write an email to sam about lunch': 'email-sam',
   'switch to chrome': 'switch-chrome',
   'my sister is visiting next week': 'not-a-command',
-  'undo that': 'undo'
+  'undo that': 'undo',
+  'show the desktop': 'show-desktop'
 }
 export interface Clip {
   id: string

@@ -94,7 +94,7 @@ export function Hand() {
     const hand: Point[] = Array.from({ length: 21 }, home)
     let rope: Point[] = []
     let was: Point[] = []
-    const size = () => clamp(Math.min(w * (w > 760 ? 0.13 : 0.24), h * 0.19), 62, 190)
+    const size = () => clamp(w > 760 ? Math.min(w * 0.13, h * 0.19) : Math.min(w * 0.24, h * 0.135), 56, 190)
 
     const goal = (): { at: Point[]; time: number } => {
       const mine = own.current

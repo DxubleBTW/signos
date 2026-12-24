@@ -240,6 +240,14 @@ html[data-over='blue'] .page-home .header {
     display: none !important;
   }
 }
+@media (max-width: 350px) {
+  .header nav a {
+    padding-inline: 5px;
+  }
+  .header-side {
+    font-size: var(--size-small);
+  }
+}
 @media (max-width: 480px) {
   .logo-name {
     display: none;

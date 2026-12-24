@@ -101,6 +101,8 @@ export function createLive(onChange: (live: Live) => void) {
           throw e
         })
     },
+    // This page ships no examples of signing, and keeps none.
+    examples: { match: () => null, alike: () => [], learn: () => false },
     captureTarget: () => {
       const top = front(live.desktop)
       return top && { id: 0n, title: top.title }

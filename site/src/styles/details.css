@@ -143,6 +143,7 @@ html[data-motion='on'] .ringed path {
 /* Commands */
 .commands {
   position: relative;
+  scroll-margin-top: 84px;
   padding-top: 0;
 }
 .commands-pc {
@@ -211,6 +212,9 @@ html[data-motion='on'] .line {
 }
 
 /* Results */
+.results {
+  row-gap: clamp(48px, 6vw, 84px);
+}
 .results-grid {
   display: grid;
   gap: 48px 72px;
@@ -220,34 +224,106 @@ html[data-motion='on'] .line {
     grid-template-columns: 6fr 5fr;
   }
 }
-.readings li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line);
+/* Every try is a piece of the ribbon. */
+.tries {
+  display: grid;
+  gap: 20px;
 }
-.verdicts {
-  display: flex;
-  gap: 6px;
+.tries svg {
+  display: block;
+  width: 100%;
+  max-height: 46vh;
+  overflow: visible;
 }
-.verdict {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: clamp(4.4rem, 20vw, 5.25rem);
-  min-height: 32px;
-  border-radius: var(--corner-window);
-  background: var(--ground-2);
-  color: var(--ink);
-  font-size: var(--size-small);
+.tries path {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 44;
+}
+.tries [data-was='wrong'] {
+  stroke: var(--ink);
+}
+.tries [data-was='nothing'] {
+  stroke: var(--line-control);
+  stroke-width: 5;
+}
+html[data-motion='on'] .tries path {
+  transition:
+    stroke 0.3s,
+    stroke-width 0.5s var(--spring);
+}
+.tries-sum {
+  font-size: var(--size-lead);
+}
+.tries-sum strong {
+  color: var(--blue);
+}
+.tries-none {
+  color: var(--ink-soft);
+}
+
+/* Draw it once, and it is known. */
+.teach {
+  display: grid;
+  gap: 28px 48px;
+}
+.pad {
+  position: relative;
+  height: clamp(280px, 40vw, 460px);
+  border: 1.5px solid var(--line-control);
+  border-radius: var(--corner-stage);
+  background: var(--panel);
+  overflow: hidden;
+}
+.pad canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.pad[data-busy] p {
+  visibility: hidden;
+}
+.pad p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  max-width: none;
+  color: var(--ink-soft);
+  font-size: var(--size-title);
   font-weight: var(--weight-strong);
+  pointer-events: none;
 }
-.verdict[data-right] {
-  background: var(--blue);
-  color: var(--on-blue);
+.teach-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.teach-side > [role='status'] {
+  min-height: 3.2em;
+}
+@media (min-width: 900px) {
+  .teach {
+    grid-template-columns: 6fr 5fr;
+  }
+}
+.live-run h3 + p {
+  margin-top: 14px;
+}
+.live-run table {
+  margin-top: 20px;
+}
+.live-run caption {
+  padding-bottom: 6px;
+  color: var(--ink-soft);
+  text-align: left;
+}
+@media (min-width: 761px) {
+  .live-run :is(th, td) {
+    padding-block: 11px;
+  }
 }
 .misread {
   display: grid;
@@ -363,6 +439,7 @@ tr[data-hops='2'] {
 @media (max-width: 760px) {
   table,
   tbody,
+  caption,
   tr:not([data-off]),
   th,
   td {
@@ -376,7 +453,7 @@ tr[data-hops='2'] {
     clip-path: inset(50%);
   }
   tr {
-    padding-block: 16px;
+    padding-block: 14px;
     border-bottom: 1px solid var(--line);
   }
   th,

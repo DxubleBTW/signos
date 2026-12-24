@@ -3,6 +3,7 @@ import { useState } from 'react'
 const FLOWS = [
   ['Finding your hands and reading a thumb', 'Stays on your PC', 'While the camera is on', 0],
   ['Settings and shortcuts', 'Stays on your PC', 'Always. The access code is stored encrypted', 0],
+  ['How your hands move in a command you taught it', 'Stays on your PC', 'After a Yes, or when you teach it. You can delete them', 0],
   ['The history of your commands', 'Stays on your PC', 'In memory only: the last 100, gone when SignOS closes', 0],
   ['Live camera picture', 'Sign-Speak', 'Only while SignOS listens', 1],
   ['The question the avatar signs', 'Sign-Speak', 'When the avatar is on. It can include a window title', 1],

@@ -3,7 +3,7 @@ import { yesWords } from '@app/viewModel'
 import { clipFor } from '../data/clips'
 import { motionOn } from '../motion'
 import type { Win } from '../sim/desktop'
-import { FRESH, reading, step, wordsOf, type Event, type Session } from '../sim/session'
+import { FRESH, heardOf, reading, step, wordsOf, type Event, type Session } from '../sim/session'
 import { useSeen } from '../thread/World'
 import { Bar, type BarActions, type BarView } from './Bar'
 import { Stage, WindowFrame } from './Stage'
@@ -13,7 +13,8 @@ import { Stage, WindowFrame } from './Stage'
 export interface Pc {
   s: Session
   send: (e: Event) => void
-  sign: (sentence: string) => void
+  /** `heard` is the wrong reading, for a sentence that SignOS knows by its movement. */
+  sign: (sentence: string, heard?: string) => void
   answer: (yes: boolean) => void
   box: RefObject<HTMLDivElement | null>
 }
@@ -21,13 +22,15 @@ export interface Pc {
 function viewOf(s: Session): BarView {
   if (s.offer) {
     const { action, question, warnings, left, needsYes } = s.offer
-    return { kind: 'question', words: s.sentence.toLowerCase(), question, warnings, left, sure: needsYes, yes: yesWords(action) }
+    return { kind: 'question', words: s.sentence.toLowerCase(), heard: s.heard, question, warnings, left, sure: needsYes, yes: yesWords(action) }
   }
   if (s.result) return { kind: 'result', ...s.result, undo: s.result.ok && s.desktop.before !== null }
-  if (reading(s)) return { kind: 'listening', words: wordsOf(s.sentence.toLowerCase()), shown: s.shown }
+  if (reading(s)) return { kind: 'listening', words: wordsOf(heardOf(s).toLowerCase()), shown: s.shown }
   return { kind: 'idle', text: 'Sign a command.', small: 'Pick a sentence.' }
 }
 
+/** Always the same list, so nothing sees a change while the windows are hidden. */
+const NONE: Win[] = []
 /** Keeps a window on screen for a moment after it closed, so it can leave. */
 function useLeaving(windows: Win[]): { win: Win; leaving: boolean }[] {
   const [gone, setGone] = useState<Win[]>([])
@@ -53,7 +56,7 @@ export function usePc(): Pc {
   useEffect(() => {
     if (!busy) return
     // The words arrive over the length of the clip.
-    const every = Math.max(240, Math.min(620, ((clip?.length ?? 0) * 1000) / (wordsOf(s.sentence).length + 1)))
+    const every = Math.max(240, Math.min(620, ((clip?.length ?? 0) * 1000) / (wordsOf(heardOf(s)).length + 1)))
     const t = setInterval(() => send({ type: 'word' }), every)
     return () => clearInterval(t)
   }, [busy, s.sentence])
@@ -70,7 +73,7 @@ export function usePc(): Pc {
     s,
     send,
     box,
-    sign: (sentence) => send({ type: 'sign', sentence, atOnce: !motionOn() }),
+    sign: (sentence, heard) => send({ type: 'sign', sentence, heard, atOnce: !motionOn() }),
     // The button that was pressed goes away, so the focus moves to the desktop instead of getting lost.
     answer: (yes) => {
       if (box.current?.contains(document.activeElement)) box.current.focus({ preventScroll: true })
@@ -81,9 +84,9 @@ export function usePc(): Pc {
 
 export function PcStage({ pc, label, children, onType, onChangeWords, around }: { pc: Pc; label: string; children?: ReactNode; around?: (bar: ReactNode) => ReactNode } & Pick<BarActions, 'onType' | 'onChangeWords'>) {
   const { s, send, answer, box } = pc
-  const windows = useLeaving(s.desktop.bare ? [] : s.desktop.windows)
+  const windows = useLeaving(s.desktop.bare ? NONE : s.desktop.windows)
   const focus = () => box.current?.focus({ preventScroll: true })
-  const news = s.offer ? `Your words: ${s.sentence}. ${s.offer.question} ${s.offer.warnings.join(' ')} ${s.offer.left === null ? 'Choose Yes or No.' : 'Runs by itself in 5 seconds.'}` : (s.result?.message ?? '')
+  const news = s.offer ? `${s.heard === null ? `Your words: ${s.sentence}.` : `Your signing: ${s.sentence}. Sign-Speak read “${s.heard}”.`} ${s.offer.question} ${s.offer.warnings.join(' ')} ${s.offer.left === null ? 'Choose Yes or No.' : 'Runs by itself in 5 seconds.'}` : (s.result?.message ?? '')
   const bar = (
     <Bar
       view={viewOf(s)}

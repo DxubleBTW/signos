@@ -11,6 +11,8 @@ import { Trace } from './Trace'
 export interface Question {
   kind: 'question'
   words: string
+  /** What Sign-Speak read, when SignOS knew the sentence by its movement instead. Empty when there were no words. */
+  heard?: string | null
   question: string
   warnings: string[]
   /** Seconds until it runs by itself, or null when it waits. */
@@ -73,13 +75,14 @@ export function Bar({ view, clip, camera, asker, thumbs = false, picture = false
           {asker ?? (clip && <Clip clip={clip} playing />)}
           <div className="card-text">
             <p>
-              <span className="soft">Your words:</span> {view.words}
+              <span className="soft">{view.heard != null ? 'Your signing:' : 'Your words:'}</span> {view.words}
             </p>
             {(picture || onChangeWords) && (
               <button {...reach} type="button" className="bar-link" onClick={onChangeWords}>
                 <Icon name="pencil-simple" size={16} /> Change the words
               </button>
             )}
+            {view.heard && <p className="card-heard">Sign-Speak read “{view.heard}”</p>}
             <p className="card-question">{view.question}</p>
             {view.warnings.map((w) => (
               <p className="card-warning" key={w}>
@@ -111,6 +114,7 @@ export function Bar({ view, clip, camera, asker, thumbs = false, picture = false
           )}
         </div>
         <div className="card-note">
+          {clip && !asker && <p className="card-clip">Synthetic avatar clip.</p>}
           {view.note ? (
             <p>{view.note}</p>
           ) : view.left === null ? (
@@ -165,7 +169,10 @@ export function Bar({ view, clip, camera, asker, thumbs = false, picture = false
                   </p>
                 )}
               </div>
-              <p className="bar-small">{view.shown === 0 ? 'Waiting for the first words' : 'These words may change'}</p>
+              <p className="bar-small">
+                {clip && 'Synthetic avatar clip. '}
+                <span className="bar-state">{view.shown === 0 ? 'Waiting for the first words' : 'These words may change'}</span>
+              </p>
             </>
           ) : (
             <>

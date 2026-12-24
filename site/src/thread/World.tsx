@@ -67,7 +67,8 @@ function layOut(root: HTMLElement, spread: boolean): { line: Line; pours: Point[
   const w = clamp(W * 0.062, 30, 104)
   const thin = clamp(w * 0.6, 18, 60)
   const r = w * 1.35
-  const x0 = Math.max(w * 0.9, avatar.x - w * (W > 900 ? 0.4 : 0))
+  // On phones the title starts at a fifth of the width, and the ribbon stays left of it.
+  const x0 = Math.max(w * 0.9, W > 760 ? avatar.x - w * (W > 900 ? 0.4 : 0) : Math.min(avatar.x, W * 0.2 - w * 0.8))
   const yBase = avatar.y + avatar.h
   const pour = sign.y - (top.y + top.h) || 0
   const y0 = top.y + top.h + Math.max(pour, 60)
@@ -388,8 +389,9 @@ export function World({ children }: { children: ReactNode }) {
           const near = Math.ceil(widths[under]! / 14)
           if (head < over || !seen(points[over]!)) continue
           const end = Math.min(over + near, Math.ceil(head))
-          // The gap opens as the ribbon goes over.
-          fill(over - near, end, gap * clamp((head - over) / near), color('ground'))
+          // The gap opens once the ribbon is all the way over. A ribbon that ends here just joins.
+          const open = gap * clamp((head - over - near) / near)
+          if (open) fill(over - near, end, open, color('ground'))
           fill(over - near - 2, Math.min(end + 2, Math.ceil(head)), 0, color('blue'))
         }
     }

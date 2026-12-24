@@ -25,10 +25,19 @@ export function Top() {
     const area = paper.parentElement!
     const ctx = paper.getContext('2d')!
     let { w, h } = sharpen(paper, undefined, undefined, 1.5)
-    /** Where the clip's hand signs. The words keep the lower left. */
-    const box = () => (w > 760 ? { x: w * 0.4, y: h * 0.06, s: Math.min(w * 0.72, h * 1.15) } : { x: w * -0.12, y: h * 0.06, s: w * 1.25 })
+    const words = area.querySelector<HTMLElement>('.top-text')!
+    /** On phones: the height between the header and the words. */
+    let room = words.offsetTop - 64
+    /** Where the clip's hand signs. The words keep the lower left, and on phones everything under the hand. */
+    const box = () => {
+      if (w > 760) return { x: w * 0.4, y: h * 0.06, s: Math.min(w * 0.72, h * 1.15) }
+      // The fingertip goes from 0.21 to 0.64 of the picture, and the hand hangs about two hand lengths under it.
+      const s = clamp((room - size() * 2.1) / 0.43, 60, w * 1.25)
+      const spare = Math.max(0, room - size() * 2.1 - s * 0.43)
+      return { x: w * 0.42 - s * 0.43, y: 64 + size() * 0.3 + spare * 0.4 - s * 0.21, s }
+    }
     const place = (p: Point): Point => ({ x: box().x + p.x * box().s, y: box().y + p.y * box().s })
-    const size = () => clamp(Math.min(w, h * 1.5) * 0.15, 62, 230)
+    const size = () => (w > 760 ? clamp(Math.min(w, h * 1.5) * 0.15, 62, 230) : clamp(room * 0.3, 34, 66))
     const signing = (frame: number) => {
       const hand = handAt('right', frame)!
       const tip = place(TIP_PATH[Math.min(FRAMES - 1, Math.round(frame))]!)
@@ -136,6 +145,7 @@ export function Top() {
     const up = () => (pressed = false)
     const measure = () => {
       ;({ w, h } = sharpen(paper, undefined, undefined, 1.5))
+      room = words.offsetTop - 64
       if (!motion) still()
     }
     const still = () => {

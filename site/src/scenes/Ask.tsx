@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { PcStage, usePc } from '../desktop/Pc'
+import { RESULTS } from '../data/results'
 import { motionOn } from '../motion'
 import { Scene, useSeen, world, Words } from '../thread/World'
 
-/** The question. Hold Yes, and a blue line closes around the bar. Let go early and it runs back. A short click or the keyboard answers at once. */
+/** The question. Hold Yes, and a blue line closes around the bar. Let go early and it runs back. A short click or the keyboard answers at once.
+ * The case is real: the words came back wrong, and the movement was known. */
 
 const HOLD = 1000
 /** A press shorter than this is a click. */
@@ -17,7 +19,7 @@ export function Ask() {
   const fresh = !s.sentence && !s.result && !s.offer
   useEffect(() => {
     if (!seen || !fresh) return
-    const t = setTimeout(() => sign('Close Notepad'), motionOn() ? 500 : 0)
+    const t = setTimeout(() => sign(RESULTS.rescued.signed, RESULTS.rescued.read), motionOn() ? 500 : 0)
     return () => clearTimeout(t)
   }, [seen, fresh])
 

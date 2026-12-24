@@ -20,6 +20,8 @@ export interface Offer {
 export interface Session {
   desktop: Desktop
   sentence: string
+  /** What Sign-Speak read, when SignOS knew the sentence by its movement instead. */
+  heard: string | null
   /** How many words have arrived. */
   shown: number
   offer: Offer | null
@@ -28,7 +30,7 @@ export interface Session {
   alwaysAsk: boolean
 }
 export type Event =
-  | { type: 'sign'; sentence: string; atOnce: boolean }
+  | { type: 'sign'; sentence: string; heard?: string; atOnce: boolean }
   | { type: 'word' }
   | { type: 'second' }
   | { type: 'answer'; yes: boolean }
@@ -41,9 +43,11 @@ export type Event =
   | { type: 'alwaysAsk'; on: boolean }
   | { type: 'reset' }
 
-export const FRESH: Session = { desktop: START, sentence: '', shown: 0, offer: null, result: null, alwaysAsk: false }
+export const FRESH: Session = { desktop: START, sentence: '', heard: null, shown: 0, offer: null, result: null, alwaysAsk: false }
 
 export const wordsOf = (s: string): string[] => s.trim().split(/\s+/).filter(Boolean)
+/** The words that arrive while the clip plays. */
+export const heardOf = (s: Session): string => s.heard ?? s.sentence
 export const reading = (s: Session): boolean => s.sentence !== '' && !s.offer && !s.result
 
 function think(s: Session): Session {
@@ -52,7 +56,7 @@ function think(s: Session): Session {
   if (!read) return end('The rules do not know this sentence. The app would ask Claude. This page does not, so nothing ran.')
   if (read.kind !== 'action') return end('This does not look like something SignOS can do, so nothing ran.')
   const target = front(s.desktop)?.title ?? null
-  const { needsYes, warnings } = assess(read.action, { by: read.by, targetWindow: target })
+  const { needsYes, warnings } = assess(read.action, { by: s.heard === null ? read.by : 'moves', targetWindow: target })
   const { question } = describeAction(read.action, target)
   return { ...s, offer: { action: read.action, question, warnings, needsYes, left: needsYes || s.alwaysAsk ? null : WAIT_SECONDS } }
 }
@@ -70,13 +74,13 @@ export function step(s: Session, e: Event): Session {
       const answer = readAnswer(e.sentence)
       if (s.offer && answer !== null) return answer ? finish(s) : drop(s)
       if (!wordsOf(e.sentence).length) return s
-      const next: Session = { ...s, sentence: e.sentence.trim(), shown: 0, offer: null, result: null }
-      return e.atOnce ? think({ ...next, shown: wordsOf(e.sentence).length }) : next
+      const next: Session = { ...s, sentence: e.sentence.trim(), heard: e.heard ?? null, shown: 0, offer: null, result: null }
+      return e.atOnce ? think({ ...next, shown: wordsOf(heardOf(next)).length }) : next
     }
     case 'word': {
       if (!reading(s)) return s
       const next = { ...s, shown: s.shown + 1 }
-      return next.shown > wordsOf(s.sentence).length ? think({ ...next, shown: s.shown }) : next
+      return next.shown > wordsOf(heardOf(s)).length ? think({ ...next, shown: s.shown }) : next
     }
     case 'second':
       if (!s.offer || s.offer.left === null) return s

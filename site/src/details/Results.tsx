@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import { yesWords } from '@app/viewModel'
-import { READINGS, RESULTS, RIGHT } from '../data/results'
+import { RESULTS } from '../data/results'
 import { Bar } from '../desktop/Bar'
-import { Icon } from '../Icon'
 import { motionOn } from '../motion'
 import { WAIT_SECONDS } from '../sim/session'
+import { Teach } from './Teach'
+import { Tries } from './Tries'
 
-const { misread, reading, avatar, hands, claude } = RESULTS
+const { misread, reading, avatar, hands, claude, live, ordinary } = RESULTS
 const TOTAL = reading.median + RESULTS.deciding + avatar.median
-const TIMES = ['Right', 'Wrong']
 
 /** A real wrong reading. The visitor can stop it, as the app expects people to. */
 function Misread() {
@@ -21,14 +21,13 @@ function Misread() {
   const action = { type: 'web_search', query: misread.query } as const
   return (
     <div className="misread">
-      <h3>It read this one wrong. What do you answer?</h3>
+      <h3>This one went wrong. What do you answer?</h3>
       <p>
-        The clip signed “{misread.signed}”.
+        The avatar signed “{misread.signed}”.
       </p>
-      <div ref={box} tabIndex={-1} className="misread-bar" role="group" aria-label="A wrong reading">
+      <div ref={box} tabIndex={-1} className="misread-bar" role="group" aria-label="A wrong reading" onKeyDown={(e) => e.key === 'Escape' && answer === null && say(false)}>
         <Bar
           clip={null}
-          thumbs
           view={
             answer === null
               ? { kind: 'question', words: misread.read.toLowerCase(), question: `Search the web for "${misread.query}"?`, warnings: [], left: null, sure: false, yes: yesWords(action) }
@@ -46,7 +45,7 @@ function Misread() {
           </button>
         )}
       </p>
-      <p className="soft">The other nine wrong readings ran nothing.</p>
+      <p className="soft">A search is a safe action, so it runs by itself after {WAIT_SECONDS} seconds. Until then you can say No.</p>
     </div>
   )
 }
@@ -109,31 +108,49 @@ export function Results() {
     <section id="results" className="part results" aria-labelledby="results-title">
       <div className="part-head">
         <h2 id="results-title" className="part-title">
-          It read {RIGHT} of {READINGS} test clips right
+          The words alone miss half. The movement finds most of the rest.
         </h2>
         <p>
-          On {RESULTS.date}, we played {RESULTS.clips.length} synthetic avatar clips to the live service, {RESULTS.runs === 2 ? 'twice' : `${RESULTS.runs} times`}. No person signed in this test. The result does not show how well it reads you.
+          Two avatars each signed {RESULTS.commands} commands that we had kept out of development. They are generated, not people, and they sign more alike than people do. Expect fewer right for you.
         </p>
       </div>
+      <Tries />
+      <p>
+        SignOS left all {ordinary.of} ordinary sentences alone, each time. Measured on {RESULTS.date}. We read this set twice, and changed the limits for a match in between, using other clips.
+      </p>
+      <Teach />
       <div className="results-grid">
-        <ul className="readings">
-          {RESULTS.clips.map((c) => (
-            <li key={c.says}>
-              <span>{c.says}</span>
-              <span className="verdicts">
-                <span className="sr-only">
-                  {c.right} of {RESULTS.runs} right
-                </span>
-                {Array.from({ length: RESULTS.runs }, (_, i) => (
-                  <span key={i} className="verdict" data-right={i < c.right || undefined} aria-hidden="true">
-                    {i < c.right && <Icon name="check" size={18} />}
-                    {TIMES[i < c.right ? 0 : 1]}
-                  </span>
-                ))}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="live-run">
+          <h3>
+            In the finished app, {live.right} of {live.commands} commands came out right
+          </h3>
+          <p>
+            We played {live.clips} more synthetic clips through SignOS and the live service. It also left {live.alone} of {live.ordinary} ordinary sentences alone.
+          </p>
+          <table role="table">
+            <caption>The three that went wrong</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  The avatar signed
+                </th>
+                <th role="columnheader" scope="col">
+                  What SignOS did
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {live.wrong.map(([signed, did]) => (
+                <tr role="row" key={signed}>
+                  <th role="rowheader" scope="row">
+                    {signed}
+                  </th>
+                  <td role="cell">{did}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <Misread />
       </div>
       <Wait />

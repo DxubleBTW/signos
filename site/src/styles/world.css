@@ -276,6 +276,16 @@ html[data-world='on'] {
   position: relative;
   height: 100%;
 }
+/* The ribbon has a square inner corner here. This fills the round corner of the desktop. */
+.ask-stage::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--corner-stage);
+  height: var(--corner-stage);
+  background: var(--blue);
+}
 .asker {
   position: absolute;
   z-index: 50;
@@ -520,7 +530,7 @@ html:not([data-world='on']) {
   .avatar {
     right: 2vw;
     bottom: calc(100lvh - 100svh + 27vh);
-    width: min(84vw, 56vh);
+    width: min(84vw, 47vh);
   }
   .said {
     left: 20vw;
@@ -531,13 +541,14 @@ html:not([data-world='on']) {
     right: 5vw;
   }
   .drive-title {
-    font-size: min(11.5vw, 8vh);
+    top: clamp(72px, 10vh, 110px);
+    font-size: min(11.5vw, 6.6vh);
   }
   .drive-hint,
   html:not([data-world='on']) .drive-hint {
     left: 15.5vw;
     right: auto;
-    top: 17.5vh;
+    top: calc(clamp(72px, 10vh, 110px) + min(11.5vw, 6.6vh) * 1.12);
   }
   html:not([data-world='on']) .drive-hint {
     left: 7vw;
@@ -587,6 +598,7 @@ html:not([data-world='on']) {
     left: 22%;
   }
   .hand-text {
+    bottom: calc(100lvh - 100svh + 8vh);
     max-width: 66vw;
   }
 }

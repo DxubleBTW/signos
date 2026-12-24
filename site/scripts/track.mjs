@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 
@@ -6,10 +6,12 @@ import { chromium } from '@playwright/test'
  * Runs the app's hand tracker over the synthetic clips once and saves the path of one fingertip for each,
  * and all 21 points of both hands for the clip that visitors drag through.
  * The page then shows the real movement without loading the tracker.
+ * Usage: npm run track -- [clip names]. Without names it does all of them.
  * Needs `npm run media`, and `npm run dev` running.
  */
 const media = resolve(import.meta.dirname, '../public/media')
-const ids = readdirSync(media).filter((f) => f.endsWith('.mp4')).map((f) => f.slice(0, -4))
+const named = process.argv.slice(2)
+const ids = readdirSync(media).filter((f) => f.endsWith('.mp4')).map((f) => f.slice(0, -4)).filter((id) => !named.length || named.includes(id))
 const FULL = 'close-notepad'
 const PORT = process.env.PORT ?? 5312
 const browser = await chromium.launch()
@@ -61,8 +63,11 @@ const byHand = (frames, side) => {
     return null
   })
 }
-const { length, points } = out[FULL]
-writeFileSync(resolve(import.meta.dirname, '../src/data/hands.json'), JSON.stringify({ length, hands: ['Left', 'Right'].map((side) => byHand(points, side)) }) + '\n')
+if (out[FULL]) {
+  const { length, points } = out[FULL]
+  writeFileSync(resolve(import.meta.dirname, '../src/data/hands.json'), JSON.stringify({ length, hands: ['Left', 'Right'].map((side) => byHand(points, side)) }) + '\n')
+}
 for (const t of Object.values(out)) delete t.points
-writeFileSync(resolve(import.meta.dirname, '../src/data/traces.json'), JSON.stringify(out) + '\n')
+const file = resolve(import.meta.dirname, '../src/data/traces.json')
+writeFileSync(file, JSON.stringify({ ...(named.length && JSON.parse(readFileSync(file, 'utf8'))), ...out }) + '\n')
 for (const [id, t] of Object.entries(out)) console.log(id, t.length, t.trace.length)

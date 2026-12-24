@@ -59,9 +59,10 @@ test('2. the knob moves the avatar through the sign, by hand and by key', async 
 })
 
 test.describe('3. hold Yes', () => {
-  test('a hold of one second closes the window, a short one does not', async ({ page }) => {
+  test('a hold of one second shows the desktop, a short one does not', async ({ page }) => {
     await at(page, 'ask')
     await question(page, 'ask').waitFor()
+    await expect(question(page, 'ask')).toContainText('Sign-Speak read “Let me show you the table.”')
     await page.waitForTimeout(500)
     const yes = await middle(page, '#ask .yes')
     await page.mouse.move(yes.x, yes.y)
@@ -71,7 +72,7 @@ test.describe('3. hold Yes', () => {
     await page.waitForTimeout(400)
     await expect(question(page, 'ask')).toBeVisible()
     await page.mouse.down()
-    await expect(result(page, 'ask')).toContainText('Closed Shopping list - Notepad.', { timeout: 2500 })
+    await expect(result(page, 'ask')).toContainText('Your desktop is showing.', { timeout: 2500 })
     await page.mouse.up()
     await expect(page.locator('#ask .window')).toHaveCount(0)
     await page.getByRole('button', { name: 'Ask again' }).click()
@@ -85,8 +86,8 @@ test.describe('3. hold Yes', () => {
     await expect(result(page, 'ask')).toContainText('Dropped. Nothing ran.')
     await page.getByRole('button', { name: 'Ask again' }).press('Enter')
     await question(page, 'ask').waitFor()
-    await page.locator('#ask').getByRole('button', { name: 'Yes, close it' }).press('Enter')
-    await expect(result(page, 'ask')).toContainText('Closed Shopping list - Notepad.')
+    await page.locator('#ask').getByRole('button', { name: 'Yes, press it' }).press('Enter')
+    await expect(result(page, 'ask')).toContainText('Your desktop is showing.')
   })
 })
 
@@ -205,7 +206,9 @@ test('the keyboard reaches everything in order, always in view and with a visibl
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab')
     await page.waitForTimeout(60)
-    const on = await page.evaluate(() => {
+    const on = await page.evaluate(async () => {
+      // The camera moves with the next picture.
+      for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame)
       const el = document.activeElement as HTMLElement
       if (el === document.body) return null
       const own = [el, el.nextElementSibling, el.parentElement].some((e) => e && (getComputedStyle(e).outlineStyle !== 'none' || getComputedStyle(e).boxShadow !== 'none'))
@@ -237,8 +240,8 @@ test('without motion: a plain column, nothing moves, and every piece still works
   await page.getByRole('slider', { name: 'Move through the sign' }).press('End')
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '100')
   await page.locator('#ask').scrollIntoViewIfNeeded()
-  await page.locator('#ask').getByRole('button', { name: 'Yes, close it' }).click()
-  await expect(result(page, 'ask')).toContainText('Closed')
+  await page.locator('#ask').getByRole('button', { name: 'Yes, press it' }).click()
+  await expect(result(page, 'ask')).toContainText('Your desktop is showing.')
   await page.getByRole('button', { name: 'Open YouTube' }).click()
   await expect(question(page, 'drive')).toBeVisible({ timeout: 700 })
   await page.getByRole('button', { name: 'Don’t' }).click()
