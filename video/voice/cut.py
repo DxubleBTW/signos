@@ -8,7 +8,7 @@ from scipy.io import wavfile
 take, cuts = sys.argv[1], json.load(open(sys.argv[2]))
 R = 48000
 # Run voice/clean.py first: it leaves only the voice. Here: rumble off, and quiet words closer to loud ones. Then one loudness for the whole take, so lines keep their level.
-clean = 'highpass=f=75,acompressor=threshold=-24dB:ratio=2.2:attack=8:release=140:makeup=1,equalizer=f=3500:t=q:w=1:g=1.5,volume={}dB,alimiter=limit=0.8:level=false'
+clean = 'highpass=f=75,acompressor=threshold=-24dB:ratio=2.2:attack=8:release=140:makeup=1,volume={}dB,alimiter=limit=0.8:level=false'
 def run(gain):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', take, '-ac', '1', '-ar', str(R), '-af', clean.format(gain), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).copy()

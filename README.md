@@ -41,6 +41,8 @@ The examples are points, not video. They stay on the PC, and the user can delete
 
 ## Try it
 
+The website is at https://signos.signos-app.workers.dev.
+
 1. Open the [Releases page](../../releases) and download `SignOS-Setup-1.0.0.exe`.
 2. Run it. The installer has no paid code-signing certificate, so Windows shows a warning. Choose **More info**, then **Run anyway**.
 3. Enter an access code in Settings. Judges find theirs in the submission form.
@@ -145,6 +147,7 @@ Measured on December 23, 2026, on a home connection, with synthetic clips:
 - Claude fallback: 10 of 10 test sentences right, $0.0011 for all ten.
 - Hand tracking on the PC: 18.4 to 19.6 frames a second on 19 test clips. No false thumb answer in any of the 19 clips. The longest accidental thumb was 0.2 seconds of the 1 second needed.
 - One person who does not sign, with a real webcam, opened and closed Notepad with typed commands and answered with a held thumb. The same person then copied commands from the avatar on the Teach page. "Make it louder" and "Copy this" worked. They found the others too hard to copy.
+- Keys: 38 of the 47 keys were pressed in a test window on a real PC and arrived as the right key or moved the window to the right place. The Start menu and the list of windows opened too, and so did a settings page and a folder. In that run, show desktop, screenshot, live captions, the three music keys and locking the PC were not pressed for real.
 - Buttons by name: in a test web page and a classic Windows form, all 7 buttons, links and boxes were found and pressed on a real PC, about half a second each. A disabled button and a hidden one were left out.
 - Accessibility: axe-core found 0 problems at the WCAG 2.2 AA rules on 51 screens in two themes. Windows high contrast colors, 200% zoom, three text sizes and reduced motion were checked by hand.
 
@@ -163,7 +166,8 @@ The server needs two keys. Set them as `SIGN_SPEAK_API_KEY` and `ANTHROPIC_API_K
 
 ```sh
 # the server, on http://127.0.0.1:8787
-cd server
+cd site && npm ci && npm run build   # the server also serves the website
+cd ../server
 npm ci
 npm run dev          # wrangler dev; reads local variables from server/.dev.vars
 

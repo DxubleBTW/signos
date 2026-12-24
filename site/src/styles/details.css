@@ -224,6 +224,10 @@ tbody th {
 }
 
 /* Install */
+.soon {
+  font-size: var(--size-heading);
+  font-weight: var(--weight-strong);
+}
 .install > div {
   display: grid;
   align-content: center;

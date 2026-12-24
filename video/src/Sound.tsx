@@ -89,7 +89,7 @@ export function Sound({ t, voices }: { t: Times; voices: (string | null)[] }) {
         (file, i) =>
           file && (
             <Sequence key={file} from={Math.round(p[i]!.voice * fps)} layout="none">
-              <Audio src={staticFile(file)} />
+              <Audio src={staticFile(file)} volume={0.7} />
             </Sequence>
           )
       )}

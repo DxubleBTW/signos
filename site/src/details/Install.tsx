@@ -1,7 +1,7 @@
 import { Button } from '@astryxdesign/core/Button'
 import { useRef, useState } from 'react'
 import { TOPICS } from '../data/sentences'
-import { DOWNLOAD_URL } from '../links'
+import { DOWNLOAD_URL, RELEASED } from '../links'
 import { More, Topic } from '../More'
 
 function SmartScreen() {
@@ -63,7 +63,14 @@ export function Install() {
           Windows will warn you.
         </h2>
         <p className="lead">SignOS has no paid certificate. Press “More info”, then “Run anyway”.</p>
-        <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
+        {RELEASED ? (
+          <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
+        ) : (
+          <>
+            <p className="soon">The download opens soon.</p>
+            <Button variant="primary" size="lg" label="Try it here first" href="/#try" />
+          </>
+        )}
         <More title="What you need">
           <ul className="plain">
             <li>Windows 11, a webcam and an internet connection. The installer is 126 MB.</li>

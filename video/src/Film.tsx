@@ -43,7 +43,7 @@ function Tag({ x, y, from, to, now, children }: { x: number; y: number; from: nu
   )
 }
 
-const ACTIONS = ['Open an app', 'Open a website', 'Search the web', 'Type text', 'Switch windows', 'Close a window', 'Change the volume', 'Set the volume', 'Open a file', 'Draft an email', 'Press a key', 'Undo']
+const ACTIONS = ['Open any app', 'Open any website', 'Search the web', 'Click any button', 'Open your files', 'Type for you', 'Switch windows', 'Draft an email', 'Play and pause', 'Open settings', 'Turn on captions', 'Zoom and scroll']
 
 function Text({ t, now, address }: { t: Times; now: number; address: string }) {
   const [p, at] = [t.parts, t.at]
@@ -84,8 +84,10 @@ function Text({ t, now, address }: { t: Times; now: number; address: string }) {
 
       <Tag now={now} x={1235} y={180} from={at(9, 'Sign-Speak') - 0.3} to={p[9]!.end - 0.2}>Camera picture goes to <b>Sign-Speak</b></Tag>
       <Tag now={now} x={430} y={860} from={at(9, 'movements')} to={p[9]!.end - 0.2}>Movements stay on this PC</Tag>
+      <Line now={now} x={1180} y={292} size={50} weight={620} from={list - 0.05} to={p[9]!.end - 0.3}>Any app. Any button.</Line>
+      <Line now={now} x={1570} y={858} size={38} weight={450} color="var(--ink-soft)" from={list + 0.8} to={p[9]!.end - 0.3}>and dozens more</Line>
       {ACTIONS.map((a, i) => (
-        <Line key={a} now={now} x={1180 + (i % 2) * 390} y={360 + Math.floor(i / 2) * 78} size={38} weight={520} from={list + i * 0.06} to={p[9]!.end - 0.3}>{a}</Line>
+        <Line key={a} now={now} x={1180 + (i % 2) * 390} y={384 + Math.floor(i / 2) * 78} size={38} weight={520} from={list + i * 0.06} to={p[9]!.end - 0.3}>{a}</Line>
       ))}
 
       <Line now={now} x={120} y={300} size={190} weight={620} from={at(10, 'SignOS') - 0.05} to={1e9}>SignOS</Line>

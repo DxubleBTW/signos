@@ -13,6 +13,7 @@ const EnumProc = koffi.proto('bool __stdcall SignosEnumProc(intptr_t hwnd, intpt
 const EnumWindows = user32.func('bool __stdcall EnumWindows(SignosEnumProc *cb, intptr_t param)')
 const IsWindow = user32.func('bool __stdcall IsWindow(intptr_t h)')
 const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(intptr_t h)')
+const IsWindowArranged = user32.func('bool __stdcall IsWindowArranged(intptr_t h)')
 const IsIconic = user32.func('bool __stdcall IsIconic(intptr_t h)')
 const ShowWindow = user32.func('bool __stdcall ShowWindow(intptr_t h, int cmd)')
 const GetWindow = user32.func('intptr_t __stdcall GetWindow(intptr_t h, uint cmd)')
@@ -261,7 +262,7 @@ const COMBOS: Record<Exclude<KeyCommand, Asked> | 'undo', number[]> = {
   show_desktop: [0x5b, 0x44]
 }
 /** `h` is the window that has to be in front. Null is only for keys that go to Windows itself. False if nothing was pressed. */
-export async function press(key: KeyCommand | 'undo', h: Handle | null, signal: AbortSignal): Promise<boolean> {
+export async function press(key: KeyCommand | 'undo', h: Handle | null, signal: AbortSignal, again = false): Promise<boolean> {
   await keysUp(signal)
   if (!maySend(h, signal)) return false
   if (key === 'lock') return Boolean(LockWorkStation())
@@ -277,5 +278,10 @@ export async function press(key: KeyCommand | 'undo', h: Handle | null, signal: 
   // A key that went down without coming up would change everything the user types next.
   if (!all) for (const k of up) send([k])
   await wait(50)
+  // From the other half, Windows first puts the window back where it was. The second press moves it over.
+  if (all && !again && (key === 'snap_left' || key === 'snap_right')) {
+    await wait(300)
+    if (h !== null && !IsWindowArranged(h)) return press(key, h, signal, true)
+  }
   return all
 }
