@@ -26,8 +26,11 @@ export interface Times {
   at(line: number, phrase: string, side?: 'start' | 'end'): number
 }
 
-/** `spoken` has the length of each recorded line, or null where there is no recording yet. */
-export function times(spoken: readonly (number | null)[]): Times {
+/** Start and end of every word of a line, in seconds of its recording. Null where a word was not found. */
+export type Heard = readonly (readonly [number, number] | null)[]
+
+/** `spoken` has the length of each recorded line, or null where there is no recording yet. `heard` has its words, if someone listened for them. */
+export function times(spoken: readonly (number | null)[], heard: readonly Heard[] = []): Times {
   const parts: Part[] = []
   let now = 0
   LINES.forEach((l, i) => {
@@ -43,8 +46,12 @@ export function times(spoken: readonly (number | null)[]): Times {
       const { say } = LINES[line]!
       const from = say.indexOf(phrase)
       if (from < 0) throw new Error(`Line ${line + 1} does not say "${phrase}".`)
-      const w = weight(say)
       const p = parts[line]!
+      // The word that holds the first or the last letter of the phrase.
+      const word = say.slice(0, side === 'end' ? from + phrase.length : from + 1).split(' ').length - 1
+      const known = spoken[line] != null && heard[line]?.[word]
+      if (known) return p.voice + known[side === 'end' ? 1 : 0]
+      const w = weight(say)
       return p.voice + (p.talk * sum(w.slice(0, side === 'end' ? from + phrase.length : from))) / sum(w)
     }
   }

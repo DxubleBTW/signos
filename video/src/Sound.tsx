@@ -70,7 +70,7 @@ export function Sound({ t, voices }: { t: Times; voices: (string | null)[] }) {
   /** The music steps back while someone talks. */
   const under = (now: number) => {
     const gap = Math.min(...p.map((q, i) => (voices[i] ? Math.max(q.voice - now, now - q.voice - q.talk, 0) : 9)))
-    return line(gap, [[0, 0.2], [0.45, 0.62]])
+    return line(gap, [[0, 0.12], [0.45, 0.62]])
   }
   const all = (now: number) => under(now) * line(now, [[0, 0], [0.4, 1], [t.length - 2.2, 1], [t.length - 0.1, 0]])
   const meet = t.at(2, 'Now you') - 0.1

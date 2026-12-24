@@ -9,12 +9,14 @@ import { arrive, go } from './ease'
 import './film.css'
 import { World } from './stage/World'
 import { Sound } from './Sound'
-import { captions, times, type Times } from './time'
+import { captions, times, type Heard, type Times } from './time'
 
 export interface FilmProps extends Record<string, unknown> {
   /** Seconds of each recorded line, or null. Root.tsx fills this in from public/voice. */
   spoken: (number | null)[]
   voices: (string | null)[]
+  /** When every word is said, from voice/words.py. */
+  heard: Heard[]
   /** public/recording.mp4, when it is there. */
   recording: string | null
   address: string
@@ -94,7 +96,7 @@ function Text({ t, now, address }: { t: Times; now: number; address: string }) {
   )
 }
 
-export const Film: React.FC<FilmProps> = ({ spoken, voices, recording, address }) => {
+export const Film: React.FC<FilmProps> = ({ spoken, voices, heard, recording, address }) => {
   const { fps } = useVideoConfig()
   const now = useCurrentFrame() / fps
   // The 3D screen writes with the film's font, so nothing is drawn before it is there.
@@ -107,7 +109,7 @@ export const Film: React.FC<FilmProps> = ({ spoken, voices, recording, address }
     })
     return () => continueRender(wait)
   }, [])
-  const t = times(spoken)
+  const t = times(spoken, heard)
   const { shot, desk } = direct(t, now)
   const real = t.parts[8]!
   const showing = now > real.start - 0.35 && now < real.end + 0.7
