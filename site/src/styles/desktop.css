@@ -529,8 +529,6 @@ kbd {
   background-size: calc(var(--held, 0) * 100%) 100%;
   transition: background-size 0.15s linear;
 }
-.story[data-step='0'] .yes > *,
-.why .yes > *,
 .yes[data-timer] > * {
   transition: background-size 1s linear;
 }

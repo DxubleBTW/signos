@@ -1,34 +1,32 @@
-import { expect, test, type Page } from '@playwright/test'
-import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
-
-const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
-const check = async (page: Page, state: string) => {
-  await page.evaluate(axe)
-  const found = await page.evaluate(async () => {
-    const { violations } = await (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })
-    return violations.map((v: any) => `${v.id}: ${v.nodes.map((n: any) => n.target.join(' ')).slice(0, 4).join(' | ')}`)
-  })
-  expect.soft(found, state).toEqual([])
-}
+import { test } from '@playwright/test'
+import { at } from './watch'
+import { check } from './check'
 
 for (const [width, height] of [[390, 844], [1440, 900]] as const)
-  for (const motion of ['reduce', 'no-preference'] as const)
-    test(`axe finds nothing at ${width} px, motion ${motion}`, async ({ browser }) => {
+  for (const motion of ['reduce', 'no-preference'] as const) {
+    test(`axe finds nothing on the first page at ${width} px, motion ${motion}`, async ({ browser }) => {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion })
-      await page.goto('/')
-      await page.waitForTimeout(700)
-      await check(page, 'first screen')
-      await page.locator('.try .chip').first().click()
-      await page.locator('.try .bar[data-kind=question]').waitFor()
-      await page.waitForTimeout(600)
-      await check(page, 'question')
-      await page.locator('.try').getByRole('button', { name: 'Yes, close it' }).click()
-      await page.waitForTimeout(600)
-      await check(page, 'result')
-      await page.getByRole('button', { name: 'More info' }).click()
-      await page.locator('.end').getByRole('button', { name: 'No' }).click()
-      await page.waitForTimeout(600)
-      await check(page, 'end')
+      for (const scene of motion === 'reduce' ? ['top', 'drive'] : ['top', 'sign', 'ask', 'drive', 'dont', 'hand', 'end']) {
+        await at(page, scene)
+        await page.waitForTimeout(900)
+        await check(page, scene)
+      }
       await page.close()
     })
+    test(`axe finds nothing on the details and live pages at ${width} px, motion ${motion}`, async ({ browser }) => {
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion })
+      await page.goto('/details')
+      await page.waitForTimeout(1300)
+      await check(page, 'details')
+      await page.getByRole('button', { name: /^Close Notepad/ }).click()
+      await page.locator('.commands .bar[data-kind=question]').waitFor()
+      await page.getByRole('button', { name: 'More info' }).click()
+      await page.locator('.misread').getByRole('button', { name: 'No', exact: true }).click()
+      await page.waitForTimeout(500)
+      await check(page, 'details, used')
+      await page.goto('/live')
+      await page.waitForTimeout(700)
+      await check(page, 'live, before the code')
+      await page.close()
+    })
+  }

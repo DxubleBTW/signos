@@ -5,9 +5,9 @@ export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: 'test-results',
   fullyParallel: true,
-  workers: 4,
+  workers: 3,
   timeout: 40_000,
   reporter: 'line',
-  use: { baseURL: 'http://localhost:5311' },
-  webServer: { command: 'node scripts/serve.mjs', url: 'http://localhost:5311', reuseExistingServer: false }
+  use: { baseURL: 'http://localhost:5312' },
+  webServer: { command: 'node scripts/serve.mjs', url: 'http://localhost:5312', reuseExistingServer: false }
 })
