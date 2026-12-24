@@ -34,7 +34,8 @@ beforeEach(() => {
     log: (e) => logs.push(e),
     now: () => NOW,
     totalCredits: 1000,
-    totalSince: Date.parse('2026-12-23T00:00:00Z')
+    totalSince: Date.parse('2026-12-23T00:00:00Z'),
+    siteOrigins: 'https://site.example, http://localhost:5312'
   }
 })
 
@@ -70,6 +71,55 @@ describe('access code', () => {
   it('refuses everyone when no codes are set', async () => {
     deps.accessCodes = ''
     expect((await call('/v1/status')).status).toBe(401)
+  })
+})
+
+describe('the website', () => {
+  const SITE = 'https://site.example'
+  const preflight = (path: string, origin: string, method = 'POST') =>
+    createApp(deps).request(path, { method: 'OPTIONS', headers: { origin, 'access-control-request-method': method, 'access-control-request-headers': 'authorization,content-type' } })
+
+  it('may ask first, without a code and without counting as a guess', async () => {
+    for (let i = 0; i < 20; i++) await preflight('/v1/session', SITE)
+    const r = await preflight('/v1/session', SITE)
+    expect(r.status).toBe(204)
+    expect(r.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect(r.headers.get('access-control-allow-methods')).toBe('GET, POST')
+    expect(r.headers.get('access-control-allow-headers')).toBe('authorization, content-type')
+    expect(r.headers.get('vary')).toMatch(/origin/i)
+    expect(r.headers.get('access-control-allow-credentials')).toBeNull()
+    expect((await call('/v1/status')).status).toBe(200)
+  })
+  it('takes every address in the list', async () => {
+    expect((await preflight('/v1/calls/end', 'http://localhost:5312')).headers.get('access-control-allow-origin')).toBe('http://localhost:5312')
+  })
+  it.each(['https://evil.example', 'https://site.example.evil.example', 'https://sub.site.example', 'http://site.example', 'https://SITE.example', 'https://site.example:444', 'null', '*', ''])('refuses %j', async (origin) => {
+    const first = await preflight('/v1/session', origin)
+    expect(first.status).toBe(403)
+    expect(first.headers.get('access-control-allow-origin')).toBeNull()
+    const then = await call('/v1/status', { headers: { origin } })
+    expect(then.headers.get('access-control-allow-origin')).toBeNull()
+  })
+  it('allows nobody when the list is empty or holds a star', async () => {
+    for (const list of ['', ' ', '*', ',']) {
+      deps.siteOrigins = list
+      for (const origin of ['*', '', SITE]) expect((await preflight('/v1/session', origin)).status).toBe(403)
+    }
+  })
+  it('can read answers, refusals and unknown addresses', async () => {
+    for (const [path, init, status] of [['/v1/status', {}, 200], ['/v1/status', { code: 'WRONG' }, 401], ['/v1/nothing', {}, 404]] as const) {
+      const r = await call(path, { ...init, headers: { origin: SITE } })
+      expect(r.status).toBe(status)
+      expect(r.headers.get('access-control-allow-origin')).toBe(SITE)
+      expect(r.headers.get('vary')).toMatch(/origin/i)
+    }
+  })
+  it('still needs a code', async () => {
+    expect((await call('/v1/status', { code: null, headers: { origin: SITE } })).status).toBe(401)
+  })
+  it('says nothing new to the app, which sends no origin', async () => {
+    const r = await call('/v1/status')
+    expect(r.headers.get('access-control-allow-origin')).toBeNull()
   })
 })
 
