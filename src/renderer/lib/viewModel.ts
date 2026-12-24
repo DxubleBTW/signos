@@ -128,7 +128,7 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
       final: t.final,
       edited: t.edited,
       editable: t.final && EDITABLE.includes(phase),
-      label: !t.final ? (t.text.trim() ? 'These words may change' : 'Waiting for the first words') : t.edited ? 'Your words, changed by you' : 'Your words'
+      label: !t.final ? (t.text.trim() ? 'These words may change' : 'Waiting for the first words') : t.edited ? 'Your words, changed by you' : t.heard !== undefined ? 'Your signing' : 'Your words'
     }
   }
 
@@ -148,7 +148,9 @@ export function overlayView(state: AppState, opts: ViewOptions): OverlayView {
           ? 'Claude worked this out from your words. It may be wrong.'
           : action.by === 'shortcut'
             ? 'This comes from one of your shortcuts.'
-            : null,
+            : action.by === 'moves' && t?.heard
+              ? `Sign-Speak read "${t.heard}"`
+              : null,
       goesTo
     }
   }

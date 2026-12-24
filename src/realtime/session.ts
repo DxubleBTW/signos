@@ -1,6 +1,6 @@
 import type { HandFrame } from './hands'
 import { createTurns } from './turns'
-import type { MediaBridge, MediaCommand, MediaEvent, Segment } from '@shared/media'
+import type { HandPoints, MediaBridge, MediaCommand, MediaEvent, Segment } from '@shared/media'
 
 /**
  * The real-time call with Sign-Speak. Runs in the overlay window, which owns the camera.
@@ -105,6 +105,26 @@ export function sharpFromTheStart(answer: string): string {
   ].join('')
 }
 
+const MOST_KEPT_MS = 30_000
+
+/** Keeps how the hands moved in the last seconds, so a sentence can be compared with ones the user taught. */
+function createKeeper(now: () => number) {
+  let kept: { at: number; hands: HandPoints }[] = []
+  let from = 0
+  const short = (n: number) => Math.round(n * 1000) / 1000
+  return {
+    see(hands: HandPoints): void {
+      const first = kept.findIndex((f) => now() - f.at <= MOST_KEPT_MS)
+      if (first > 0) kept = kept.slice(first)
+      kept.push({ at: now(), hands })
+    },
+    begin(missedMs: number): void {
+      from = now() - missedMs
+    },
+    take: (): HandPoints[] => kept.filter((f) => f.at >= from).map((f) => f.hands.map((h) => h.map((p) => ({ x: short(p.x), y: short(p.y) }))))
+  }
+}
+
 /** Sentences marked by hand, or by the clip itself, share this with the recorder. */
 function clipPlayer(source: VideoSource, isClip: boolean, active: () => boolean, emit: (e: MediaEvent) => void, marks: { start(): void; end(): void }) {
   return () => {
@@ -140,6 +160,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
   let unwatch = (): void => undefined
   const found: (RTCIceCandidate | null)[] = []
   let trickling = false
+  const moves = createKeeper(env.now)
   const auth = { authorization: `Bearer ${c.clientSecret}` }
 
   /** False if it could not be sent. */
@@ -148,6 +169,7 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
     if (started) return false
     startId = send('slr.start', { preroll_frames: Math.round((missedMs / 1000) * c.fps) })
     started = startId !== null
+    if (started) moves.begin(missedMs)
     clearTimeout(byHandLimit)
     if (started && !c.handsFree) byHandLimit = setTimeout(endSentence, BY_HAND_LIMIT_MS)
     return started
@@ -200,7 +222,9 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
     if (now === signing) return
     signing = now
     if (!now) stoppedAt = env.now()
-    emit({ type: now ? 'signing_started' : 'signing_stopped' })
+    if (now) return emit({ type: 'signing_started' })
+    const hands = moves.take()
+    emit({ type: 'signing_stopped', ...(hands.length > 0 && { hands }) })
   }
 
   /** Sends the candidates found so far as SDP fragments (RFC 8840), one request after the other. */
@@ -305,7 +329,10 @@ function openCall(c: Connect, env: MediaEnv, emit: (e: MediaEvent) => void): Act
       return fail(c.clipUrl ? 'clip_failed' : cameraProblem(e))
     }
     env.show('camera', source.stream)
-    unwatch = env.watchHands(source.stream, (hands) => c.handsFree && live && turns.hands(hands, env.now()))
+    unwatch = env.watchHands(source.stream, (hands) => {
+      moves.see(hands.hands)
+      if (c.handsFree && live) turns.hands(hands, env.now())
+    })
     const marks = c.handsFree ? { start: () => turns.begin(env.now()), end: () => void setTimeout(() => open && turns.end(env.now()), VIDEO_LAG_MS) } : { start: () => void startSentence(), end: endSentence }
     play = clipPlayer(source, c.clipUrl !== null, () => open, emit, marks)
 

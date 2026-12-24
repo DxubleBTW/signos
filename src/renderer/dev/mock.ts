@@ -5,12 +5,14 @@
 import type { Action } from '@shared/actions'
 import type { AccessStatus, PanelPage, Result, SignosApi } from '@shared/api'
 import { defaultSettings, type Settings } from '@shared/settings'
+import type { Signs } from '@shared/api'
 import { initialState, type ActionView, type AppState, type HistoryEntry } from '@shared/state'
 
 export interface MockOptions {
   state?: Partial<AppState>
   settings?: Partial<Settings>
   access?: AccessStatus
+  taught?: Signs['taught']
   /** Keep the shown screen: the countdown starts again instead of running. */
   frozen?: boolean
   onOpenPanel?: (page: PanelPage) => void
@@ -87,6 +89,7 @@ export function createMock(opts: MockOptions = {}): SignosApi {
   const settingsListeners = new Set<(s: Settings) => void>()
   let timers: number[] = []
   let lastSentence = ''
+  let taught = opts.taught ?? []
 
   const emit = () => {
     const snapshot = structuredClone(state)
@@ -279,6 +282,20 @@ export function createMock(opts: MockOptions = {}): SignosApi {
     },
     async useCamera() {
       set({ source: 'camera', synthetic: false })
+    },
+    async listSigns() {
+      return { commands: MOCK_CLIPS.map((c) => ({ sentence: c.title, clip: c.id })), taught: structuredClone(taught) }
+    },
+    async teachSign(sentence) {
+      const old = taught.find((x) => x.sentence === sentence)
+      taught = [...taught.filter((x) => x !== old), { sentence, times: Math.min(3, (old?.times ?? 0) + 1) }]
+      return ok('Saved on this PC.')
+    },
+    async matchSign() {
+      return taught.at(-1)?.sentence ?? null
+    },
+    async forgetSigns(sentence) {
+      taught = sentence === null ? [] : taught.filter((x) => x.sentence !== sentence)
     },
     async openCameraSettings() {
       console.info('[mock] openCameraSettings')

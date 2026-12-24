@@ -33,6 +33,8 @@ export interface Transcript {
   final: boolean
   /** True after the user corrected the words by hand. */
   edited: boolean
+  /** What Sign-Speak read, when `text` is a sentence that SignOS knew by its movement instead. */
+  heard?: string
   /** True if a correction for these words can still be sent to Sign-Speak. */
   canSendFeedback: boolean
 }
@@ -80,6 +82,8 @@ export interface AppState {
   autoRunAt: number | null
   /** Position in Sign-Speak's waiting room, 1 is next. Null when unknown. */
   queuePosition: number | null
+  /** Sentences that are signed much like the one SignOS could not use. The user can pick one. */
+  alike: string[]
   /** One plain sentence about the result or the problem. */
   message: string | null
   /** What the user can do about a failure. */
@@ -105,6 +109,7 @@ export const initialState: AppState = {
   action: null,
   autoRunAt: null,
   queuePosition: null,
+  alike: [],
   message: null,
   fix: null,
   targetWindow: null,

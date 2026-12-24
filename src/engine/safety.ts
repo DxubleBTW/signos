@@ -34,6 +34,7 @@ export function assess(action: Action, ctx: SafetyContext): Assessment {
     warnings.push('If text is selected there, this replaces it.')
   }
 
+  if (ctx.by === 'moves') warnings.push('SignOS knew this by how your hands moved. Check that it is what you meant.')
   if (ctx.by === 'claude') warnings.push('This is a best guess from your sentence. Check that it is what you meant.')
 
   return { needsYes: warnings.length > 0, warnings }

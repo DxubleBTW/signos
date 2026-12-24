@@ -12,6 +12,10 @@ let sent: MediaCommand[]
 let ran: string[]
 let prepare: ReturnType<typeof vi.fn>
 let c: ReturnType<typeof createController>
+let learned: string[]
+/** Moves that the fake examples know. */
+let known: string | null
+let alike: string[]
 
 const state = (): AppState => c.getState()
 const settle = () => vi.advanceTimersByTimeAsync(0)
@@ -22,6 +26,9 @@ beforeEach(() => {
   settings = { ...defaultSettings, handsFree: true }
   sent = []
   ran = []
+  learned = []
+  alike = []
+  known = null
   prepare = vi.fn(async (action: Action, target): Promise<Prepared> => ({
     ok: true,
     title: action.type,
@@ -43,6 +50,7 @@ beforeEach(() => {
       feedback: vi.fn(async () => undefined),
       translate: vi.fn(async () => ({ text: 'Open Chrome.', segments: [] }))
     },
+    examples: { match: () => known, alike: () => alike, learn: (sentence) => learned.push(sentence) > 0 },
     captureTarget: () => ({ id: 1n, title: 'Untitled - Notepad' }),
     prepare: prepare as never,
     media: (m) => sent.push(m),
@@ -951,4 +959,91 @@ it.each(['stop', 'camera', 'expiry'])('ignores a pending clip answer after %s', 
   c.onMedia({ type: 'final', itemId: 'old', text: 'yes', segments: [], confidence: 1, delayMs: 900 })
   await settle()
   expect(ran).toEqual([])
+})
+
+describe('how the hands moved', () => {
+  const hands = [[[{ x: 0.5, y: 0.5 }]]]
+  async function signMoving(text: string): Promise<void> {
+    c.onMedia({ type: 'signing_started' })
+    c.onMedia({ type: 'signing_stopped', hands })
+    c.onMedia({ type: 'final', itemId: text, text, segments: [], confidence: 0.6, delayMs: 900 })
+    await settle()
+  }
+  const yes = async () => {
+    await c.confirm(state().action!.id)
+    await settle()
+  }
+
+  it('finds the command that Sign-Speak misread, and always asks', async () => {
+    known = 'Open Chrome.'
+    await listen()
+    await signMoving('Sophomore.')
+    expect(state()).toMatchObject({ phase: 'confirm', autoRunAt: null, action: { by: 'moves', needsYes: true }, transcript: { text: 'Open Chrome.', heard: 'Sophomore.', final: true } })
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(ran).toEqual([])
+    await yes()
+    expect(ran).toEqual(['open_app'])
+    expect(state().history[0]!.sentence).toBe('Open Chrome.')
+  })
+  it('finds it when no words came at all', async () => {
+    known = 'Open Chrome.'
+    await listen()
+    await signMoving('')
+    expect(state()).toMatchObject({ phase: 'confirm', transcript: { text: 'Open Chrome.', heard: '' } })
+  })
+  it('offers the most similar sentences when it is not sure, but not for typed words', async () => {
+    alike = ['Open Netflix.', 'Open YouTube.']
+    await listen()
+    await signMoving('Open the door.')
+    expect(state()).toMatchObject({ phase: 'unclear', alike: ['Open Netflix.', 'Open YouTube.'] })
+    await c.submitText('the door')
+    expect(state()).toMatchObject({ phase: 'unclear', alike: [] })
+  })
+  it('learns from a Yes', async () => {
+    await listen()
+    await signMoving('Open Chrome.')
+    await yes()
+    expect(learned).toEqual(['Open Chrome.'])
+  })
+  it('learns the words the user put right, not the ones that were read', async () => {
+    await listen()
+    await signMoving('Sophomore.')
+    await c.editTranscript('open Chrome')
+    await yes()
+    expect(learned).toEqual(['open Chrome'])
+  })
+  it('learns nothing without a Yes, from a failure, from typing, from a generated clip, or when it is off', async () => {
+    await listen()
+    await signMoving('Open Chrome.')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(ran).toEqual(['open_app'])
+
+    await signMoving('Open Chrome.')
+    c.cancel()
+
+    await c.submitText('open Chrome')
+    await yes()
+
+    settings.learnSigns = false
+    await signMoving('Open Chrome.')
+    await yes()
+    settings.learnSigns = true
+
+    prepare.mockResolvedValueOnce({ ok: true, title: 't', question: 'q?', targetWindow: null, run: async () => ({ ok: false, message: 'no' }) })
+    await signMoving('Open Chrome.')
+    await yes()
+
+    c.useClip({ url: 'signos-clip://sample/x', synthetic: true })
+    await listen()
+    await signMoving('Open Chrome.')
+    await yes()
+    expect(learned).toEqual([])
+  })
+  it('compares nothing with words the user typed or changed', async () => {
+    known = 'Close Chrome.'
+    await listen()
+    await signMoving('Hello there.')
+    await c.editTranscript('blue sky')
+    expect(state().phase).toBe('unclear')
+  })
 })

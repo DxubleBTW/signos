@@ -6,12 +6,14 @@ import { Icon, type IconName } from '../common/Icon'
 import { HistoryPage } from './HistoryPage'
 import { OnboardingPage } from './OnboardingPage'
 import { SettingsPage } from './SettingsPage'
+import { SignsPage } from './SignsPage'
 import { ShortcutsPage } from './ShortcutsPage'
 
 export type SaveFn = (patch: Partial<Settings>) => Promise<Result>
 
 const PAGES: { id: PanelPage; label: string; icon: IconName }[] = [
   { id: 'settings', icon: 'settings', label: 'Settings' },
+  { id: 'signs', icon: 'hand', label: 'Teach' },
   { id: 'shortcuts', icon: 'shortcut', label: 'Shortcuts' },
   { id: 'history', icon: 'history', label: 'History' },
   { id: 'onboarding', icon: 'start', label: 'Getting started' }
@@ -86,6 +88,8 @@ export function PanelApp() {
           <p>Loading.</p>
         ) : page === 'settings' ? (
           <SettingsPage settings={settings} hotkeyTaken={state.hotkeyTaken} save={save} />
+        ) : page === 'signs' ? (
+          <SignsPage settings={settings} />
         ) : page === 'shortcuts' ? (
           <ShortcutsPage settings={settings} save={save} />
         ) : page === 'history' ? (

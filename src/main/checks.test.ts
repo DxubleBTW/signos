@@ -8,6 +8,7 @@ const good: MediaEvent[] = [
   { type: 'admitted' },
   { type: 'signing_started' },
   { type: 'signing_stopped' },
+  { type: 'signing_stopped', hands: [[], [[{ x: 0.5, y: 0.5 }]]] },
   { type: 'signing_refused' },
   { type: 'partial', itemId: 'i', text: 'Open' },
   { type: 'final', itemId: 'i', text: 'Open Chrome.', segments: [{ id: 's', text: 'Open Chrome.', start: 0, end: 1.5 }], confidence: 0.6, delayMs: 900.5 },
@@ -31,7 +32,9 @@ it.each([
   { type: 'final', itemId: 'i', text: 'x'.repeat(20_001), segments: [], confidence: null, delayMs: null },
   { type: 'call_opened', callId: { toString: 'x' } },
   { type: 'recorded', mimeType: 'video/webm', data: 'text' },
-  { type: 'error', code: 'x' }
+  { type: 'error', code: 'x' },
+  { type: 'signing_stopped', hands: [[[{ x: '0', y: 0 }]]] },
+  { type: 'signing_stopped', hands: Array.from({ length: 1501 }, () => []) }
 ])('refuses %j', (e) => expect(MediaEventSchema.safeParse(e).success).toBe(false))
 
 it.each([undefined, null, '1', 1.5, Number.NaN])('an answer without a proper offer number is refused: %s', (id) => expect(OfferId.safeParse(id).success).toBe(false))

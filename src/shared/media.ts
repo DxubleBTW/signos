@@ -36,12 +36,16 @@ export interface Segment {
   end: number
 }
 
+/** The hands in one picture: 21 points each, from 0 to 1 across it. */
+export type HandPoints = { x: number; y: number }[][]
+
 export type MediaEvent =
   | { type: 'call_opened'; callId: string }
   | { type: 'waiting'; position: number | null }
   | { type: 'admitted' }
   | { type: 'signing_started' }
-  | { type: 'signing_stopped' }
+  /** `hands` is how the hands moved in the sentence, when the tracker saw them. It stays on this PC. */
+  | { type: 'signing_stopped'; hands?: HandPoints[] }
   /** The sentence that just started will not be read. No words follow. */
   | { type: 'signing_refused' }
   | { type: 'partial'; itemId: string; text: string }

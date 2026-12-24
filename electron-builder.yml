@@ -16,7 +16,7 @@ files:
   - node_modules/koffi/src/**/*.{js,cjs}
   - node_modules/@koromix/koffi-win32-x64/**
 extraResources:
-  - { from: resources, to: ., filter: ["icon.ico", "icon.png", "tray*.png", "clips/clips.json", "clips/*.mp4"] }
+  - { from: resources, to: ., filter: ["icon.ico", "icon.png", "tray*.png", "clips/clips.json", "clips/signs.json", "clips/*.mp4"] }
   - { from: THIRD-PARTY.txt, to: THIRD-PARTY.txt }
 electronLanguages: [en-US]
 npmRebuild: false

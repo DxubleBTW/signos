@@ -94,6 +94,7 @@ The Sign-Speak and Anthropic API keys stay on the SignOS server. They never reac
 SignOS never opens the microphone. The call has an empty audio section because Sign-Speak needs one.
 
 Stored on the PC: settings and shortcuts, and the access code, encrypted for the current Windows user.
+How the user's hands moved in a taught command, as 21 points for each hand and not as video. It is never sent. The user can delete each one on the Teach page, and turn off learning from a Yes in Settings.
 The history holds the last 100 commands in memory and is gone when SignOS closes. A recorded sentence stays in memory and is never written to disk.
 
 Stored on the server: counters for use per day and for spending. The server logs event names, which access code was used, token counts, costs and status codes. It never logs a sentence.

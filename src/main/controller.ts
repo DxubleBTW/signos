@@ -5,7 +5,7 @@ import { interpret } from '@engine/interpret'
 import { assess } from '@engine/safety'
 import type { Action, InterpretedBy } from '@shared/actions'
 import type { Result } from '@shared/api'
-import type { MediaCommand, MediaEvent, Segment } from '@shared/media'
+import type { HandPoints, MediaCommand, MediaEvent, Segment } from '@shared/media'
 import type { SessionRequest, SessionResponse } from '@shared/protocol'
 import type { Settings } from '@shared/settings'
 import { initialState, type ActionView, type AppState, type HistoryEntry } from '@shared/state'
@@ -56,6 +56,12 @@ export interface ControllerDeps {
     feedback(body: { segmentId: string; rating: 'good' | 'bad'; correction?: string }): Promise<void>
     translate(data: ArrayBuffer, mimeType: string): Promise<{ text: string; segments: Segment[] }>
   }
+  /** Compares and keeps how the hands moved, on this PC. */
+  examples: {
+    match(hands: HandPoints[]): string | null
+    alike(hands: HandPoints[]): string[]
+    learn(sentence: string, hands: HandPoints[]): boolean
+  }
   /** The window the user was working in, never one of ours. */
   captureTarget(): TargetWindow | null
   prepare(action: Action, target: TargetWindow | null): Promise<Prepared>
@@ -86,6 +92,8 @@ export function createController(deps: ControllerDeps) {
   let state: AppState = { ...initialState, mode: deps.hasAccess() ? 'live' : 'practice' }
   let target: TargetWindow | null = null
   let segments: Segment[] = []
+  /** How the hands moved in the sentence on screen. */
+  let hands: HandPoints[] | null = null
   let clip: { url: string; synthetic: boolean } | null = null
   let shown: Extract<Prepared, { ok: true }> | null = null
   let offers = 0
@@ -261,12 +269,13 @@ export function createController(deps: ControllerDeps) {
     }
     turn++
     segments = []
+    hands = null
     set({ phase: 'signing', signing: true, transcript: { text: '', final: false, edited: false, canSendFeedback: false }, action: null, message: null, fix: null })
   }
 
-  function signingStopped(): void {
+  function signingStopped(moved: HandPoints[] | null): void {
     touch()
-    sentences.stop()
+    sentences.stop(moved)
     deps.onEvent('signing_stopped')
     set({ signing: false, ...(state.phase === 'signing' && { phase: 'finishing' as const }) })
   }
@@ -287,7 +296,7 @@ export function createController(deps: ControllerDeps) {
       fix: null
     })
     deps.onEvent('action_shown')
-    if (auto) autoRun = setTimeout(() => void confirm(id), autoRunSeconds * 1000)
+    if (auto) autoRun = setTimeout(() => void confirm(id, true), autoRunSeconds * 1000)
     if (avatarOn && state.listening && state.mode === 'live') deps.media({ type: 'sign', text: view.question })
   }
 
@@ -298,9 +307,9 @@ export function createController(deps: ControllerDeps) {
     shown = null
   }
 
-  function unclear(message: string): void {
+  function unclear(message: string, alike: string[] = []): void {
     shown = null
-    set({ phase: 'unclear', action: null, autoRunAt: null, message, fix: null })
+    set({ phase: 'unclear', action: null, autoRunAt: null, message, fix: null, alike })
   }
 
   async function offer(action: Action, by: InterpretedBy, mine: number): Promise<void> {
@@ -347,13 +356,15 @@ export function createController(deps: ControllerDeps) {
     text: string
     segments: Segment[]
     target: TargetWindow | null
+    hands: HandPoints[] | null
     edited: boolean
   }
 
-  /** The words on screen, the segments a correction would go to, and the window they are about always change together. */
+  /** The words on screen, the segments a correction would go to, the moves and the window they are about always change together. */
   function showWords(said: Said): void {
     segments = said.segments
     target = said.target
+    hands = said.hands
     set({ transcript: { text: said.text, final: true, edited: said.edited, canSendFeedback: canCorrect() } })
   }
 
@@ -370,6 +381,7 @@ export function createController(deps: ControllerDeps) {
     const meaning = await interpret(text, {
       shortcuts,
       questionOpen: asking,
+      signedLike: said.hands && !said.edited ? deps.examples.match(said.hands) : null,
       askClaude: useClaude && deps.hasAccess() && !asking ? (s) => deps.server.interpret(s) : null
     })
     if (mine !== turn) return
@@ -382,13 +394,15 @@ export function createController(deps: ControllerDeps) {
         // The old question must not take an answer while the new one is made ready.
         set({ phase: 'thinking', action: null, autoRunAt: null, message: null })
       }
+      if (meaning.sentence) set({ transcript: { text: meaning.sentence, heard: text, final: true, edited: false, canSendFeedback: false } })
       return offer(meaning.action, meaning.by, mine)
     }
     if (asking) return set({ message: `SignOS read "${text}". Sign yes or no, or use the buttons.` })
     unclear(
       meaning.reason === 'helper_unavailable'
         ? 'SignOS does not know this sentence. Try simpler words, such as "open Chrome".'
-        : 'This does not look like something SignOS can do, so nothing ran.'
+        : 'This does not look like something SignOS can do, so nothing ran.',
+      said.hands && !said.edited ? deps.examples.alike(said.hands) : []
     )
   }
 
@@ -402,7 +416,7 @@ export function createController(deps: ControllerDeps) {
     if (s.dropped || (s.offer !== null && s.offer !== open)) return
     // A line break stays in, so the rules can refuse the sentence.
     const text = raw.trim().replace(/ {2,}/g, ' ')
-    if (!text) {
+    if (!text && !(s.hands && deps.examples.match(s.hands))) {
       if (open !== null) set({ message: 'No words came through. Sign yes or no, or use the buttons.' })
       // The user may be signing the next sentence already.
       else if (!sentences.newest()) set({ phase: 'ready', transcript: null, message: 'No words came through. Check that your hands and face are in view, then sign again.' })
@@ -414,11 +428,11 @@ export function createController(deps: ControllerDeps) {
     if (open !== null && s.unsure && readAnswer(text) !== null) {
       return set({ message: 'That answer may belong to the question before this one. Sign yes or no again, or use the buttons.' })
     }
-    await understand({ text, segments: segs, target: s.target, edited: false }, s.offer !== null)
+    await understand({ text, segments: segs, target: s.target, hands: s.hands, edited: false }, s.offer !== null)
   }
 
   /** Runs the action on screen. An answer that names another offer does nothing. */
-  async function confirm(offerId?: number): Promise<void> {
+  async function confirm(offerId?: number, byItself = false): Promise<void> {
     const prepared = shown
     const view = state.action
     if (!prepared || !view || !questionOpen() || (offerId !== undefined && offerId !== view.id)) return
@@ -430,6 +444,7 @@ export function createController(deps: ControllerDeps) {
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
     set({ phase: 'running', autoRunAt: null, message: null })
     const sentence = state.transcript?.text ?? ''
+    const moved = hands
     const { result, stopped } = await carryOut(prepared.run, 'That did not work. Nothing else was changed.')
     if (order > 0) {
       const newest = order > ended
@@ -441,6 +456,8 @@ export function createController(deps: ControllerDeps) {
         set({ canUndo: lastUndo !== null, history: state.history.map((h) => (h.id === id ? h : { ...h, canUndo: false })) })
       }
     }
+    // Only a Yes proves that these moves mean this sentence. A generated clip is not the user.
+    if (result.ok && !byItself && moved && !state.synthetic && deps.settings().learnSigns) deps.examples.learn(sentence, moved)
     if (mine !== turn) return
     if (stopped) return set({ phase: restPhase(), action: null, message: result.message, fix: null })
     set({ phase: result.ok ? 'done' : 'failed', message: result.message, fix: null })
@@ -469,7 +486,7 @@ export function createController(deps: ControllerDeps) {
     touch()
     // What the user wrote counts, not what they were signing before.
     sentences.drop()
-    await understand({ text: clean, edited, ...(edited ? { segments, target } : { segments: [], target: deps.captureTarget() }) }, false)
+    await understand({ text: clean, edited, ...(edited ? { segments, target, hands } : { segments: [], target: deps.captureTarget(), hands: null }) }, false)
   }
 
   function recordingFailed(message: string, s: Sentence | null): void {
@@ -541,7 +558,7 @@ export function createController(deps: ControllerDeps) {
         signingStarted()
         break
       case 'signing_stopped':
-        signingStopped()
+        signingStopped(e.hands ?? null)
         break
       case 'signing_refused': {
         const s = sentences.refuse()
@@ -600,7 +617,7 @@ export function createController(deps: ControllerDeps) {
     },
     endSentence(): void {
       deps.media({ type: 'end_sentence' })
-      if (state.mode === 'upload' && state.signing) signingStopped()
+      if (state.mode === 'upload' && state.signing) signingStopped(null)
     },
     confirm,
     cancel,

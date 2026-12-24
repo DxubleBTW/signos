@@ -1,3 +1,4 @@
+import type { HandPoints } from '@shared/media'
 import type { TargetWindow } from './controller'
 
 /** One signed sentence, from its first sign until its final words arrive. */
@@ -6,6 +7,8 @@ export interface Sentence {
   readonly offer: number | null
   /** The window that was in use when it began. */
   readonly target: TargetWindow | null
+  /** How the hands moved in it. Null when the tracker did not see them. */
+  hands: HandPoints[] | null
   /** The user answered or typed in the meantime, so its words do not count any more. */
   dropped: boolean
   /** Its words may belong to an older sentence that was about another question, so they must not answer this one. */
@@ -73,9 +76,10 @@ export function createSentences(onLost: (s: Sentence) => void) {
     }
     if (at >= 0) remove(s as Entry)
   }
-  function stop(): void {
+  function stop(hands: HandPoints[] | null = null): void {
     const s = list.at(-1)
     if (!s || s.stoppedAt !== null) return
+    s.hands = hands
     s.stoppedAt = Date.now()
     s.timer = setTimeout(() => {
       giveUp(s)
@@ -87,7 +91,7 @@ export function createSentences(onLost: (s: Sentence) => void) {
   return {
     start(offer: number | null, target: TargetWindow | null): Sentence {
       stop()
-      const s: Entry = { offer, target, dropped: false, unsure: false, item: null, heardAt: 0, stoppedAt: null, recorded: false }
+      const s: Entry = { offer, target, hands: null, dropped: false, unsure: false, item: null, heardAt: 0, stoppedAt: null, recorded: false }
       list.push(s)
       expected.push(s)
       return s
