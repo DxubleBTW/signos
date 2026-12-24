@@ -91,3 +91,11 @@ describe('closest', () => {
     expect(closest(moves(sign(circle)), many)).toHaveLength(3)
   })
 })
+
+it('compares a long sentence with a full library quickly', () => {
+  const long = moves(Array.from({ length: 600 }, (_, i) => [0, 1].map((h) => hand(0.2 + 0.4 * h + 0.08 * Math.sin(i / 5), 0.4 + 0.05 * Math.cos(i / 7)))))
+  const examples = Array.from({ length: 346 }, (_, i): Example => ({ sentence: String(i), moves: long }))
+  const start = performance.now()
+  nearest(long, examples)
+  expect(performance.now() - start).toBeLessThan(1500)
+}, 200_000)

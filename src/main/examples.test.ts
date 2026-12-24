@@ -56,7 +56,6 @@ it('forgets one sentence, or all of them', async () => {
   expect(e.taught()).toEqual([{ sentence: 'Scroll down', times: 1 }])
   e.forget(null)
   expect(createExamples(dir, none).taught()).toEqual([])
-  expect(await readFile(join(dir, 'signs.json'), 'utf8')).toBe('[]')
 })
 it('uses the examples that came with SignOS, but does not call them taught', async () => {
   const other = await mkdtemp(join(tmpdir(), 'signos-'))
@@ -79,4 +78,19 @@ it('stays small', () => {
   for (let i = 0; i < 105; i++) e.learn(`Type number ${i}`, circle)
   expect(e.taught()).toHaveLength(100)
   expect(e.taught().at(-1)!.sentence).toBe('Type number 104')
+})
+
+it('one IPC-valid 1001-frame take cannot hide all saved signs on restart', () => {
+  const e = createExamples(dir, none)
+  e.learn('Open Notepad', circle)
+  const long = Array.from({ length: 1001 }, (_, i) => line[i % line.length]!)
+  e.learn('Scroll down', long)
+  expect(createExamples(dir, none).taught()).toContainEqual({ sentence: 'Open Notepad', times: 1 })
+})
+
+it('deletes the local signs file when the last sentence is forgotten', async () => {
+  const e = createExamples(dir, none)
+  e.learn('Open Notepad', circle)
+  e.forget('Open Notepad')
+  await expect(readFile(join(dir, 'signs.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
 })

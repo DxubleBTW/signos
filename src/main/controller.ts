@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { readAnswer } from '@engine/answers'
 import { describeAction, detailsOf } from '@engine/describe'
-import { interpret } from '@engine/interpret'
+import { interpret, saysNot } from '@engine/interpret'
 import { assess } from '@engine/safety'
+import { plain } from '@engine/text'
 import type { Action, InterpretedBy } from '@shared/actions'
 import type { Result } from '@shared/api'
 import type { HandPoints, MediaCommand, MediaEvent, Segment } from '@shared/media'
@@ -94,6 +95,7 @@ export function createController(deps: ControllerDeps) {
   let segments: Segment[] = []
   /** How the hands moved in the sentence on screen. */
   let hands: HandPoints[] | null = null
+  let synthetic = false
   let clip: { url: string; synthetic: boolean } | null = null
   let shown: Extract<Prepared, { ok: true }> | null = null
   let offers = 0
@@ -258,7 +260,7 @@ export function createController(deps: ControllerDeps) {
 
   function signingStarted(): void {
     touch()
-    sentences.start(openOffer(), deps.captureTarget())
+    sentences.start(openOffer(), deps.captureTarget(), state.synthetic)
     clearTimeout(backToReady)
     deps.onEvent('signing_started')
     if (state.avatarSigning) deps.media({ type: 'stop_signing' })
@@ -357,7 +359,10 @@ export function createController(deps: ControllerDeps) {
     segments: Segment[]
     target: TargetWindow | null
     hands: HandPoints[] | null
+    synthetic: boolean
     edited: boolean
+    /** The user picked this from the sentences that move alike. */
+    picked?: boolean
   }
 
   /** The words on screen, the segments a correction would go to, the moves and the window they are about always change together. */
@@ -365,6 +370,7 @@ export function createController(deps: ControllerDeps) {
     segments = said.segments
     target = said.target
     hands = said.hands
+    synthetic = said.synthetic
     set({ transcript: { text: said.text, final: true, edited: said.edited, canSendFeedback: canCorrect() } })
   }
 
@@ -395,14 +401,14 @@ export function createController(deps: ControllerDeps) {
         set({ phase: 'thinking', action: null, autoRunAt: null, message: null })
       }
       if (meaning.sentence) set({ transcript: { text: meaning.sentence, heard: text, final: true, edited: false, canSendFeedback: false } })
-      return offer(meaning.action, meaning.by, mine)
+      return offer(meaning.action, said.picked ? 'moves' : meaning.by, mine)
     }
     if (asking) return set({ message: `SignOS read "${text}". Sign yes or no, or use the buttons.` })
     unclear(
       meaning.reason === 'helper_unavailable'
         ? 'SignOS does not know this sentence. Try simpler words, such as "open Chrome".'
         : 'This does not look like something SignOS can do, so nothing ran.',
-      said.hands && !said.edited ? deps.examples.alike(said.hands) : []
+      said.hands && !said.edited && !saysNot(text) ? deps.examples.alike(said.hands) : []
     )
   }
 
@@ -428,7 +434,7 @@ export function createController(deps: ControllerDeps) {
     if (open !== null && s.unsure && readAnswer(text) !== null) {
       return set({ message: 'That answer may belong to the question before this one. Sign yes or no again, or use the buttons.' })
     }
-    await understand({ text, segments: segs, target: s.target, hands: s.hands, edited: false }, s.offer !== null)
+    await understand({ text, segments: segs, target: s.target, hands: s.hands, synthetic: s.synthetic, edited: false }, s.offer !== null)
   }
 
   /** Runs the action on screen. An answer that names another offer does nothing. */
@@ -457,7 +463,7 @@ export function createController(deps: ControllerDeps) {
       }
     }
     // Only a Yes proves that these moves mean this sentence. A generated clip is not the user.
-    if (result.ok && !byItself && moved && !state.synthetic && deps.settings().learnSigns) deps.examples.learn(sentence, moved)
+    if (result.ok && !byItself && moved && !synthetic && deps.settings().learnSigns) deps.examples.learn(sentence, moved)
     if (mine !== turn) return
     if (stopped) return set({ phase: restPhase(), action: null, message: result.message, fix: null })
     set({ phase: result.ok ? 'done' : 'failed', message: result.message, fix: null })
@@ -486,7 +492,8 @@ export function createController(deps: ControllerDeps) {
     touch()
     // What the user wrote counts, not what they were signing before.
     sentences.drop()
-    await understand({ text: clean, edited, ...(edited ? { segments, target, hands } : { segments: [], target: deps.captureTarget(), hands: null }) }, false)
+    const picked = edited && state.phase === 'unclear' && state.alike.some((s) => plain(s) === plain(clean))
+    await understand({ text: clean, edited, picked, ...(edited ? { segments, target, hands, synthetic } : { segments: [], target: deps.captureTarget(), hands: null, synthetic: false }) }, false)
   }
 
   function recordingFailed(message: string, s: Sentence | null): void {

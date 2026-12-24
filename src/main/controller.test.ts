@@ -66,11 +66,14 @@ async function listen(): Promise<void> {
   c.onMedia({ type: 'call_opened', callId: 'call_1' })
   c.onMedia({ type: 'admitted' })
 }
+/** Sign-Speak gives every sentence its own id. */
+let items = 0
 async function sign(text: string, segments = [{ id: 'seg_1', text, start: 0, end: 1 }]): Promise<void> {
+  const itemId = `sentence-${++items}`
   c.onMedia({ type: 'signing_started' })
-  c.onMedia({ type: 'partial', itemId: 'i', text: text.slice(0, 4) })
+  c.onMedia({ type: 'partial', itemId, text: text.slice(0, 4) })
   c.onMedia({ type: 'signing_stopped' })
-  c.onMedia({ type: 'final', itemId: 'i', text, segments, confidence: 0.6, delayMs: 900 })
+  c.onMedia({ type: 'final', itemId, text, segments, confidence: 0.6, delayMs: 900 })
   await settle()
 }
 
@@ -966,7 +969,7 @@ describe('how the hands moved', () => {
   async function signMoving(text: string): Promise<void> {
     c.onMedia({ type: 'signing_started' })
     c.onMedia({ type: 'signing_stopped', hands })
-    c.onMedia({ type: 'final', itemId: text, text, segments: [], confidence: 0.6, delayMs: 900 })
+    c.onMedia({ type: 'final', itemId: `moving-${++items}`, text, segments: [], confidence: 0.6, delayMs: 900 })
     await settle()
   }
   const yes = async () => {
@@ -1045,5 +1048,67 @@ describe('how the hands moved', () => {
     await signMoving('Hello there.')
     await c.editTranscript('blue sky')
     expect(state().phase).toBe('unclear')
+  })
+})
+
+describe('adversarial movement and answer sequences', () => {
+  const hands = [[[{ x: 0.5, y: 0.5 }]]]
+  function stop(moved = hands) {
+    c.onMedia({ type: 'signing_started' })
+    c.onMedia({ type: 'signing_stopped', hands: moved })
+  }
+  async function finish(text: string, itemId = 'item') {
+    c.onMedia({ type: 'final', itemId, text, segments: [], confidence: 1, delayMs: 900 })
+    await settle()
+  }
+
+  it('requires Yes after picking a movement suggestion in DidYouMean', async () => {
+    await listen()
+    alike = ['Open Chrome.']
+    stop()
+    await finish('Sophomore.')
+    await c.editTranscript(state().alike[0]!.replace(/\.$/, ''))
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(ran).toEqual([])
+  })
+
+  it('withholds movement suggestions for negated words', async () => {
+    await listen()
+    alike = ['Open Chrome.']
+    stop()
+    await finish('Never open Chrome.')
+    expect(state().alike).toEqual([])
+  })
+
+  it('retains synthetic provenance when the selected clip changes before Yes', async () => {
+    c.useClip({ url: 'signos-clip://sample/1', synthetic: true })
+    await listen()
+    stop()
+    await finish('Open Chrome.')
+    c.useClip({ url: 'signos-clip://chosen/2', synthetic: false })
+    await c.confirm(state().action!.id)
+    expect(learned).toEqual([])
+  })
+
+  it('does not label the first silent take with the final from the second take', async () => {
+    await listen()
+    const learn = vi.spyOn(deps.examples, 'learn')
+    stop()
+    await vi.advanceTimersByTimeAsync(1500)
+    stop([[[{ x: 0.9, y: 0.1 }]]])
+    await finish('Open Chrome.', 'second')
+    if (state().action) await c.confirm(state().action!.id)
+    expect(learn).not.toHaveBeenCalledWith('Open Chrome.', hands)
+  })
+
+  it('cannot replay a final Yes for a new offer', async () => {
+    await listen()
+    await c.submitText('Open Chrome.')
+    stop()
+    await finish('Yes.', 'answer-one')
+    await c.submitText('Open Notepad.')
+    stop()
+    await finish('Yes.', 'answer-one')
+    expect(ran).toHaveLength(1)
   })
 })

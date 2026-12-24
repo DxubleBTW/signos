@@ -3,7 +3,7 @@ import type { Shortcut } from '@shared/settings'
 import { readAnswer } from './answers'
 import { interpretWithRules } from './rules'
 import { matchShortcut } from './shortcuts'
-import { MAX_SENTENCE } from './text'
+import { MAX_SENTENCE, tidy } from './text'
 
 export interface InterpretDeps {
   shortcuts: Shortcut[]
@@ -15,7 +15,8 @@ export interface InterpretDeps {
   askClaude: ((sentence: string) => Promise<Action | null>) | null
 }
 
-const NOT = /\b(?:do not|not|never)\b|n['’]t\b/i
+/** Words that say "do not" are never turned into doing it. */
+export const saysNot = (sentence: string): boolean => /\b(?:not|never)\b|n't\b/i.test(tidy(sentence))
 
 export async function interpret(sentence: string, deps: InterpretDeps): Promise<Interpretation> {
   const answer = readAnswer(sentence)
@@ -27,8 +28,7 @@ export async function interpret(sentence: string, deps: InterpretDeps): Promise<
   const ruled = answer === null ? interpretWithRules(sentence) : null
   if (ruled && !(ruled.kind === 'unclear' && ruled.reason === 'empty')) return ruled
 
-  // Read words that say "do not" are never turned into doing it.
-  if (deps.signedLike && !NOT.test(sentence)) {
+  if (deps.signedLike && !saysNot(sentence)) {
     const known = await interpret(deps.signedLike, { ...deps, signedLike: null, questionOpen: false })
     if (known.kind === 'action') return { ...known, by: 'moves', sentence: deps.signedLike }
   }

@@ -38,7 +38,11 @@ export class Page {
     return r.result.value
   }
   async shot(name: string): Promise<void> {
-    const { data } = await this.send('Page.captureScreenshot', { format: 'png' })
+    // Windows does not draw a window that is covered or on a sleeping screen, and then no picture ever comes.
+    const late = new Promise<null>((r) => setTimeout(() => r(null), 10_000).unref())
+    const got = await Promise.race([this.send('Page.captureScreenshot', { format: 'png' }), late])
+    if (!got) return console.log(`no picture of ${name}, the window was not drawn`)
+    const { data } = got
     writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, 'base64'))
   }
 }

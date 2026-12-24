@@ -149,3 +149,10 @@ describe('a sentence known by its movement', () => {
     expect((await interpret('Sophomore.', { ...base, signedLike: 'Blue sky' })).kind).toBe('unclear')
   })
 })
+
+it('blocks negation with the modifier apostrophe recognised by tidy', async () => {
+  const result = await interpret('I couldn\u02bct do that', {
+    shortcuts: [], questionOpen: false, askClaude: null, signedLike: 'Open Chrome.'
+  })
+  expect(result.kind).toBe('unclear')
+})

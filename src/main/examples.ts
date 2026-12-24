@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { closest, movesOf, nearest, packMoves, unpackMoves, type Example } from '@engine/moves'
@@ -41,6 +41,7 @@ export function createExamples(dir: string, starters: string) {
 
   function keep(next: Example[]): void {
     mine = next
+    if (!mine.length) return rmSync(file, { force: true })
     writeFileSync(`${file}.new`, JSON.stringify(mine.map((e) => ({ sentence: e.sentence, moves: packMoves(e.moves) }))))
     renameSync(`${file}.new`, file)
   }

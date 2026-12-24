@@ -171,3 +171,15 @@ it('knows that late words of one sentence leave the next one still waiting for i
   expect(s.heard('y')).toBe(c)
   expect(c.unsure).toBe(true)
 })
+
+it('keeps the moves of a sentence whose words come while the next one is signed, but not when they could be of either', () => {
+  const moves = [[[{ x: 0.5, y: 0.5 }]]]
+  s.start(null, null)
+  s.stop(moves)
+  s.start(null, null)
+  expect(s.finish('a')!.hands).toBe(moves)
+  s.stop(moves)
+  s.start(null, null)
+  s.stop(moves)
+  expect(s.finish('b')!.hands).toBeNull()
+})

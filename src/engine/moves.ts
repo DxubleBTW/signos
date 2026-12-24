@@ -15,13 +15,16 @@ const MIDDLE_KNUCKLE = 9
 /** The picture is 4:3, so x is stretched to the unit of y. */
 const WIDE = 4 / 3
 const FEWEST_FRAMES = 5
+/** Longer sentences are thinned out to this many, so that comparing with every example stays quick. A command takes 15 to 60. */
+const MOST_FRAMES = 64
 /** What a hand costs that only one of the two has in view, in hand lengths. The tracker loses a hand now and then. */
 const LOST_HAND = 1
 const PLACE_WEIGHT = 0.6
 /** Slower than this, in hand lengths per frame, at either end of a sentence is resting. */
 const RESTING = 0.06
 
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
+// Math.hypot is several times slower, and this runs millions of times.
+const far = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
 const middle = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]!
 
 interface Pose {
@@ -48,7 +51,8 @@ export function movesOf(frames: Frame[]): Moves | null {
   let to = flat.length
   while (from < to && (!flat[from]!.length || (from + 1 < to && speed(from + 1) < RESTING))) from++
   while (to > from && (!flat[to - 1]!.length || speed(to - 1) < RESTING)) to--
-  const kept = flat.slice(from, to)
+  const all = flat.slice(from, to)
+  const kept = all.length <= MOST_FRAMES ? all : Array.from({ length: MOST_FRAMES }, (_, i) => all[Math.round((i * (all.length - 1)) / (MOST_FRAMES - 1))]!)
   const hands = kept.flat()
   if (kept.length < FEWEST_FRAMES || !hands.length) return null
 
