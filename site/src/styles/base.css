@@ -78,10 +78,67 @@ summary {
   letter-spacing: -0.035em;
   line-height: 0.96;
 }
-.hint {
-  font-size: var(--size-lead);
-  line-height: 1.35;
+.lead {
+  font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  font-weight: var(--weight-text);
+  line-height: 1.3;
 }
+.say-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+}
+.more {
+  width: 100%;
+}
+.more summary {
+  width: fit-content;
+  padding-block: 10px;
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+.more-in {
+  display: grid;
+  gap: 16px;
+  padding-top: 12px;
+}
+.plain {
+  display: grid;
+  gap: 10px;
+  max-width: 68ch;
+}
+.plain ul {
+  margin: 6px 0 0 20px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filter {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line-control);
+  border-radius: var(--corner-button);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-small);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+.filter:hover {
+  border-color: var(--blue-deep);
+}
+.filter[aria-pressed='true'] {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
 .fill {
   position: absolute;
   inset: 0;
@@ -118,7 +175,7 @@ summary {
   padding: 10px 16px;
   border-radius: var(--corner-button);
   background: var(--ink);
-  color: var(--on-blue);
+  color: var(--on-deep);
   translate: 0 -200%;
 }
 .skip:focus {
@@ -128,17 +185,6 @@ summary {
   display: flex;
   align-items: center;
   gap: clamp(4px, 1.6vw, 22px);
-}
-/* On the home page the ribbon runs to the top edge, between the name and the tabs. */
-.page-home .header {
-  background: transparent;
-  pointer-events: none;
-  & > * {
-    pointer-events: auto;
-    height: 64px;
-    background: var(--ground);
-    transition: background-color 0.3s;
-  }
 }
 .header {
   position: fixed;
@@ -150,16 +196,8 @@ summary {
   height: 64px;
   padding-inline: var(--gutter);
   color: var(--ink);
-  background: var(--ground);
-  transition:
-    color 0.3s,
-    translate 0.6s var(--arrive);
-}
-html[data-moving] .page-home .header:not(:focus-within, :hover) {
-  translate: 0 -110%;
-  transition:
-    color 0.3s,
-    translate 0.25s var(--leave);
+  background: color-mix(in srgb, var(--ground) 78%, transparent);
+  backdrop-filter: blur(14px);
 }
 .logo {
   display: flex;
@@ -179,8 +217,8 @@ html[data-moving] .page-home .header:not(:focus-within, :hover) {
   width: 32px;
   height: 32px;
   border-radius: var(--corner-icon);
-  background: var(--blue);
-  color: var(--on-blue);
+  background: var(--blue-deep);
+  color: var(--on-deep);
 }
 .header nav {
   display: flex;
@@ -212,29 +250,7 @@ html[data-moving] .page-home .header:not(:focus-within, :hover) {
   --color-text-primary: currentColor;
   --color-text-secondary: currentColor;
 }
-html[data-over='blue'] .page-home .header {
-  color: var(--on-blue);
-  & > * {
-    background: transparent;
-  }
-  --focus: var(--on-blue);
-  --focus-outline-color: var(--on-blue);
-  --color-accent: var(--ink);
-  --color-track: var(--blue-deep);
-  & .logo-tile {
-    background: var(--on-blue);
-    color: var(--blue);
-  }
-}
-/* The ribbon comes out from under the name, and on phones from under the whole header. */
-.page-home .logo {
-  margin-left: -24px;
-  padding-inline: 24px;
-}
 @media (max-width: 720px) {
-  html[data-over='light'] .page-home .header {
-    background: var(--ground);
-  }
   .header-get,
   .tab-try {
     display: none !important;
@@ -269,12 +285,6 @@ html[data-over='blue'] .page-home .header {
   flex-wrap: wrap;
   margin-inline: -10px;
 }
-.page-home .footer {
-  background: var(--blue-deep);
-  color: var(--on-blue);
-  --focus: var(--on-blue);
-}
-
 /* The motion switch, and the same wish from the system. */
 html[data-motion='off'] {
   & *,
@@ -290,33 +300,19 @@ html[data-motion='off'] {
   }
   .stage,
   .taskbar,
-  .tile-word,
-  .dont,
-  .verdict,
   .smart-box,
-  .live-side,
-  .details-top {
+  .answer,
+  .live-side {
     border: 1px solid;
-  }
-  .trace path {
-    stroke: CanvasText;
-  }
-  .trace circle {
-    fill: CanvasText;
   }
   .card-warning {
     color: CanvasText;
   }
-  .filter[aria-pressed='true'],
-  .verdict[data-right] {
+  .picks [aria-pressed='true'],
+  .filter[aria-pressed='true'] {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
-  }
-  .where::before,
-  .knob-dot {
-    background: CanvasText !important;
-    forced-color-adjust: none;
   }
 }

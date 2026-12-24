@@ -9,7 +9,7 @@ const SNAKE = 'M30 40H890C1010 40 1010 150 890 150H110C-10 150 -10 260 110 260H9
 const RANK = Array.from({ length: tries }, (_, i) => (i * 23 + 11) % tries)
 
 export function Tries() {
-  const [now, setNow] = useState(0)
+  const [now, setNow] = useState(1)
   const way = ways[now]!
   const nothing = tries - way.right - way.wrong
   return (
@@ -23,14 +23,10 @@ export function Tries() {
       </div>
       <div role="status">
         <p className="tries-sum">
-          <strong>
-            {way.right} of {tries} right ({percent(way.right)}%).
-          </strong>{' '}
-          <span className="tries-wrong">{way.wrong} offered a wrong action.</span> <span className="tries-none">{nothing} offered nothing.</span>
+          <strong>{percent(way.right)}% right.</strong> <span className="tries-wrong">{way.wrong} wrong.</span> <span className="tries-none">{nothing} did nothing.</span>
         </p>
-        <p>{way.says}</p>
       </div>
-      <svg viewBox="0 0 1000 300" aria-hidden="true">
+      <svg viewBox="0 0 1000 300" preserveAspectRatio="xMinYMid" aria-hidden="true">
         {RANK.map((rank, i) => (
           <path
             key={i}

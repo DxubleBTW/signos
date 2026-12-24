@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { onFrame } from '../../src/thread/frame'
+import { onFrame } from '../../src/draw/frame'
 
 afterEach(() => vi.unstubAllGlobals())
 

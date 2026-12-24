@@ -25,7 +25,7 @@ export function Shell({ page, children }: { page: Page; children: ReactNode }) {
         </a>
         <div className="header-side">
         <nav aria-label="Pages">
-          <a className="tab-try" href={page === 'home' ? '#drive' : '/#drive'}>
+          <a className="tab-try" href={page === 'home' ? '#try' : '/#try'}>
             Try it
           </a>
           <a href="/details" aria-current={page === 'details' ? 'page' : undefined}>

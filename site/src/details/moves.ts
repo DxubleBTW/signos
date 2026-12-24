@@ -1,9 +1,11 @@
 import { movesOf, nearest, type Moves } from '@engine/moves'
 import traces from '../data/traces.json'
-import { POINTING } from '../thread/hand'
-import type { Point } from '../thread/shape'
+import type { Point } from '../draw/canvas'
 
 /** Compares two drawn lines with the app's own code. The app compares hands, so a pointing hand is moved along each line. */
+
+/** A pointing hand around its fingertip, from the tracker. 1 is the length from the wrist to the middle knuckle. */
+const POINTING: Point[] = [[-0.505, 1.519],[-0.216, 1.308],[-0.012, 0.962],[0.084, 0.683],[0.012, 0.462],[-0.337, 0.471],[-0.325, 0.125],[-0.156, 0.019],[0.0, 0.0],[-0.505, 0.519],[-0.361, 0.212],[-0.168, 0.433],[-0.144, 0.635],[-0.649, 0.625],[-0.493, 0.346],[-0.312, 0.548],[-0.312, 0.731],[-0.805, 0.788],[-0.625, 0.596],[-0.469, 0.721],[-0.481, 0.856]].map(([x, y]) => ({ x: x!, y: y! }))
 
 const STEPS = 40
 /** How large that hand is, next to the shorter side of the pad. It decides how far apart two lines may be. */

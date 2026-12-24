@@ -1,29 +1,26 @@
 import type { Moves } from '@engine/moves'
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '@astryxdesign/core/Button'
 import { yesWords } from '@app/viewModel'
 import { describeAction } from '@engine/describe'
-import { assess } from '@engine/safety'
-import { Bar } from '../desktop/Bar'
 import { motionOn } from '../motion'
-import { run, START } from '../sim/desktop'
-import { clamp, mix, onFrame, smooth } from '../thread/frame'
-import { color, drawHand, drawLine, POINTING, sharpen } from '../thread/hand'
-import { trace, type Point } from '../thread/shape'
+import { clamp, mix, onFrame, smooth } from '../draw/frame'
+import { color, drawLine, sharpen, trace, type Point } from '../draw/canvas'
+import { More } from '../More'
 import { evenly, movesOfLine, OTHER, sameMove, SIGNED } from './moves'
 
 /** Draw a line once and it stands for a command. Draw it again and the app's own comparison knows it, or does not. */
 
 const ACTION = { type: 'press_key', key: 'show_desktop' } as const
 const { question } = describeAction(ACTION, null)
-const { warnings } = assess(ACTION, { by: 'moves', targetWindow: null })
 type Step = 'empty' | 'short' | 'learned' | 'known' | 'other' | 'yes' | 'no'
 const SAYS: Record<Step, string> = {
-  empty: 'Draw any line on the pad. It stands for the movement of your hands.',
-  short: 'That line is too short to know again. Draw a longer one.',
-  learned: 'Learned. The blue line now means “show the desktop”. Draw it again, anywhere on the pad.',
-  known: 'It knew the movement, so it asks.',
-  other: 'That is a different movement, so nothing happens. Follow the blue line.',
-  yes: 'It only ran after your Yes.',
+  empty: 'Draw any line.',
+  short: 'Too short. Draw a longer line.',
+  learned: 'Learned. Now draw it again.',
+  known: 'It knows your line.',
+  other: 'A different line, so nothing runs.',
+  yes: 'It ran after your Yes.',
   no: 'You said No, so nothing ran.'
 }
 
@@ -42,14 +39,25 @@ export function Teach() {
   }
   const taught = step !== 'empty' && !(step === 'short' && !pad.current?.taught())
   return (
-    <div className="teach">
-      <div className="pad">
-        <canvas ref={paper} role="img" aria-label="A pad to draw a line on" />
-        <p aria-hidden="true">Draw here</p>
-      </div>
+    <section id="teach" className="part teach" aria-labelledby="teach-title">
       <div className="teach-side">
-        <h3>Teach it once. It knows the movement again.</h3>
-        <p role="status">{SAYS[step]}</p>
+        <h2 id="teach-title" className="huge">
+          Teach it once.
+        </h2>
+        <p role="status" className="lead">
+          {SAYS[step]}
+        </p>
+        <div ref={box} tabIndex={-1} className="teach-bar" role="group" aria-label="What SignOS does" onKeyDown={(e) => e.key === 'Escape' && step === 'known' && say(false)}>
+          {step === 'known' && (
+            <>
+              <p className="teach-ask">{question}</p>
+              <div className="say-ways">
+                <Button variant="primary" size="lg" label={yesWords(ACTION)} onClick={() => say(true)} />
+                <Button size="lg" label="No" onClick={() => say(false)} />
+              </div>
+            </>
+          )}
+        </div>
         <div className="filters">
           <button type="button" className="filter" onClick={() => pad.current!.play(SIGNED)}>
             {taught ? 'Draw it again for me' : 'Draw one for me'}
@@ -65,25 +73,15 @@ export function Teach() {
             </>
           )}
         </div>
-        <div ref={box} tabIndex={-1} className="misread-bar" role="group" aria-label="What SignOS does" onKeyDown={(e) => e.key === 'Escape' && step === 'known' && say(false)}>
-          {step === 'known' ? (
-            <Bar clip={null} view={{ kind: 'question', words: 'show the desktop', heard: '', question, warnings, left: null, sure: true, yes: yesWords(ACTION) }} onYes={() => say(true)} onNo={() => say(false)} />
-          ) : (
-            <Bar
-              clip={null}
-              view={
-                step === 'yes'
-                  ? { kind: 'result', ok: true, message: run(START, ACTION).message }
-                  : step === 'no'
-                    ? { kind: 'result', ok: true, message: 'Dropped. Nothing ran.' }
-                    : { kind: 'idle', text: taught ? 'Ready.' : 'Nothing taught yet.', small: taught ? 'It knows one movement.' : 'It waits for your line.' }
-              }
-            />
-          )}
-        </div>
-        <p className="soft">SignOS does this with your hands. It keeps the movement as points on your PC, never as video. Here, the same code compares your lines.</p>
+        <More title="How it works in the app">
+          <p>SignOS does this with your hands. It keeps the movement as points on your PC, never as video. Here, the same code compares your lines.</p>
+        </More>
       </div>
-    </div>
+      <div className="pad">
+        <canvas ref={paper} role="img" aria-label="A pad to draw a line on" />
+        <p aria-hidden="true">Draw here</p>
+      </div>
+    </section>
   )
 }
 
@@ -113,8 +111,10 @@ function createPad(paper: HTMLCanvasElement, tell: (s: Step) => void) {
     }
     if (line.length > 1) drawLine(ctx, () => (ctx.beginPath(), trace(ctx, line)), 8, color('trace'), color('panel'))
     if (tip) {
-      const k = clamp(size() * 0.17, 44, 76)
-      drawHand(ctx, POINTING.map((p) => ({ x: tip!.x + p.x * k, y: tip!.y + p.y * k })), { fill: color('blue'), edge: color('panel'), dots: color('trace'), thick: k * 0.3 })
+      ctx.fillStyle = color('trace')
+      ctx.beginPath()
+      ctx.arc(tip.x, tip.y, 15, 0, 7)
+      ctx.fill()
     }
   }
   /** Calls `each` with 0 to 1 over the time, then `after`. Without motion it goes straight to the end. */

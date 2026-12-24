@@ -6,9 +6,9 @@ export function strict(page: Page, allowed: string[] = []): void {
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('INFO: ') && expect.soft(m.text()).toBe(''))
   page.on('request', (r) => !/^(data|blob):/.test(r.url()) && expect.soft(['localhost:5312', ...allowed]).toContain(new URL(r.url()).host))
 }
-/** Opens the first page at one of its scenes, and waits until the camera is there. */
-export async function at(page: Page, scene: string): Promise<void> {
-  await page.goto(`/#${scene}`)
-  await expect(page.locator(`#${scene}`)).toHaveAttribute('data-in', '')
-  await page.waitForTimeout(500)
+/** Opens the first page at one of its parts, and waits until the scene is there. */
+export async function at(page: Page, part: string): Promise<void> {
+  await page.goto(`/#${part}`)
+  await expect(page.locator('.world')).toHaveAttribute('data-ready', 'true', { timeout: 15_000 })
+  await page.waitForTimeout(600)
 }

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { calm, lineOf } from '../../src/desktop/Trace'
+import { calm } from '../../src/draw/calm'
 import traces from '../../src/data/traces.json'
 
 const src = resolve(import.meta.dirname, '../../src')
@@ -26,20 +26,16 @@ describe('the look lives in tokens.css alone', () => {
     if (f.endsWith('.css')) for (const m of text.matchAll(/(font-family|box-shadow):\s*([^;]+);/g)) expect(m[2]).toMatch(/^(var\(--|inherit|none)/)
   })
   it.each([
-    ['ink', 'ground', 4.5], ['ink-soft', 'ground', 4.5], ['ink-soft', 'ground-2', 4.5], ['ink-soft', 'bar', 4.5], ['on-blue', 'blue', 4.5], ['on-blue', 'blue-deep', 4.5],
-    ['ink', 'quiet', 4.5], ['ink', 'blue-pale', 4.5], ['blue', 'blue-pale', 4.5], ['ink', 'sky-1', 4.5], ['ink', 'hill-1', 4.5], ['ink', 'hill-2', 4.5], ['line-control', 'panel', 3], ['trace', 'bar', 3], ['blue', 'ground', 3]
+    ['ink', 'ground', 4.5], ['ink', 'ground-2', 4.5], ['ink-soft', 'ground', 4.5], ['ink-soft', 'ground-2', 4.5], ['ink-soft', 'bar', 4.5], ['on-blue', 'blue', 4.5], ['on-deep', 'blue-deep', 4.5], ['blue-deep', 'ground', 4.5], ['blue-deep', 'ground-2', 4.5], ['blue-deep', 'blue-pale', 4.5],
+    ['ink', 'quiet', 4.5], ['ink', 'sky-1', 4.5], ['line-control', 'panel', 3], ['trace', 'bar', 3], ['ink', 'toy-white', 4.5]
   ])('%s on %s has contrast of at least %s', (a, b, least) => expect(contrast(a, b)).toBeGreaterThanOrEqual(least))
 })
 
-describe('the orange line', () => {
+describe('the line of a movement', () => {
   it('never jumps when the tracker swaps hands', () => {
     for (const { trace } of Object.values(traces)) {
       const c = calm(trace)
       for (let i = 1; i < c.length; i++) expect(Math.hypot(c[i]![0]! - c[i - 1]![0]!, c[i]![1]! - c[i - 1]![1]!)).toBeLessThanOrEqual(0.121)
     }
-  })
-  it('stays inside its box', () => {
-    const numbers = lineOf(calm(traces['close-notepad'].trace)).match(/[\d.]+/g)!.map(Number)
-    numbers.forEach((n, i) => expect(n).toBeLessThanOrEqual(i % 2 ? 40 : 70))
   })
 })

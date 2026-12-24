@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { bindVideo } from '@realtime/streams'
 import type { AppState } from '@shared/state'
-import { clamp } from '../thread/frame'
-import { color, drawLine, sharpen, TIP } from '../thread/hand'
-import { trace, type Point } from '../thread/shape'
+import { clamp } from '../draw/frame'
+import { color, drawLine, sharpen, TIP, trace, type Point } from '../draw/canvas'
 
-/** What goes to Sign-Speak, with the orange line over the fingertip. The line is worked out in this browser. */
+/** What goes to Sign-Speak, with a line over the fingertip. The line is worked out in this browser. */
 export function Picture({ app }: { app: AppState }) {
   const video = useRef<HTMLVideoElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)

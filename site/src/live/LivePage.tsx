@@ -6,6 +6,7 @@ import { defaultSettings } from '@shared/settings'
 import { initialState, type AppState } from '@shared/state'
 import { Bar, type BarView } from '../desktop/Bar'
 import { Stage, WindowFrame } from '../desktop/Stage'
+import { More } from '../More'
 import { Shell } from '../Shell'
 import { START } from '../sim/desktop'
 import { wordsOf } from '../sim/session'
@@ -129,7 +130,7 @@ export function LivePage() {
     <Shell page="live">
       <div className="live" data-running={app.listening || undefined}>
         <div className="live-side">
-          <h1 className="huge">Test it with your own signing.</h1>
+          <h1 className="huge">Test it live.</h1>
           {!unlocked ? (
             <form
               className="live-code"
@@ -154,9 +155,7 @@ export function LivePage() {
                 enterKeyHint="go"
                 {...(wrong && { status: { type: 'error' as const, message: wrong } })}
               />
-              <span className="invert">
-                <Button type="submit" size="lg" label="Check the code" isLoading={busy} isDisabled={!engine} />
-              </span>
+              <Button type="submit" variant="primary" size="lg" label="Check the code" isLoading={busy} isDisabled={!engine} />
             </form>
           ) : (
             <div ref={next} tabIndex={-1} className="live-ways">
@@ -169,23 +168,19 @@ export function LivePage() {
                 <>
                   <Picture app={app} />
                   <div className="live-row">
-                    <span className="invert">
-                      <Button size="lg" label="Stop" onClick={() => engine?.stop()} />
-                    </span>
+                    <Button size="lg" label="Stop" onClick={() => engine?.stop()} />
                     {view.sentenceButton && (
                       <Button size="lg" label={view.sentenceButton === 'start' ? 'Start sentence' : 'End sentence'} onClick={() => (view.sentenceButton === 'start' ? engine?.startSentence() : engine?.endSentence())} />
                     )}
                   </div>
                 </>
               ) : (
-                <span className="invert">
-                  <Button size="lg" label="Start with my camera" onClick={() => void engine?.camera()} />
-                </span>
+                <Button variant="primary" size="lg" label="Start with my camera" onClick={() => void engine?.camera()} />
               )}
               <fieldset className="live-clips">
-                <legend>Do you not sign? Play a synthetic avatar clip.</legend>
+                <legend>Or play a synthetic avatar clip.</legend>
                 {CLIPS.map(([id, says]) => (
-                  <button key={id} type="button" className="clip-button" onClick={() => void engine?.clip(id)}>
+                  <button key={id} type="button" className="filter" onClick={() => void engine?.clip(id)}>
                     {says}
                   </button>
                 ))}
@@ -211,7 +206,6 @@ export function LivePage() {
               ))}
               <Bar
                 view={barOf(app, now, thumb, problem)}
-                clip={null}
                 asker={running && app.mode === 'live' && <Avatar />}
                 thumbs={running}
                 onYes={() => answer(true)}
@@ -223,12 +217,13 @@ export function LivePage() {
               />
             </Stage>
           </div>
-          <ul className="live-facts">
-            <li>Your video goes to Sign-Speak while the test runs. Sign-Speak reads the signs.</li>
-            <li>Nothing on your computer changes. This desktop is pretend.</li>
-            <li>No fluent signer has tested this. Expect wrong readings.</li>
-            <li>The call ends when you leave, or after 3 minutes without signing.</li>
-          </ul>
+          <p>Your video goes to Sign-Speak. Nothing on your computer changes.</p>
+          <More title="Before you start">
+            <ul className="plain">
+              <li>No fluent signer has tested this. Expect wrong readings.</li>
+              <li>The call ends when you leave, or after 3 minutes without signing.</li>
+            </ul>
+          </More>
           {unlocked && (
             <form
               className="live-type"

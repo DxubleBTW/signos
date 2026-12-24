@@ -1,6 +1,10 @@
 import { Button } from '@astryxdesign/core/Button'
 import { useRef, useState } from 'react'
+import { GROUPS } from '../data/sentences'
 import { DOWNLOAD_URL } from '../links'
+import { More } from '../More'
+
+const list = (group: 'runs' | 'asks') => GROUPS[group].map((l) => l.sentence).join('. ') + '.'
 
 function SmartScreen() {
   const [at, setAt] = useState<'warning' | 'more' | 'ran'>('warning')
@@ -48,7 +52,7 @@ function SmartScreen() {
           </>
         )}
       </div>
-      <figcaption>A practice copy. Press “More info” here first.</figcaption>
+      <figcaption>A practice copy. Try it here first.</figcaption>
     </figure>
   )
 }
@@ -57,28 +61,23 @@ export function Install() {
   return (
     <section id="install" className="part install" aria-labelledby="install-title">
       <div>
-        <h2 id="install-title" className="part-title">
-          Windows will warn you when you install it
+        <h2 id="install-title" className="huge">
+          Windows will warn you.
         </h2>
-        <ol className="steps">
-          <li>
-            <h3>Download the installer</h3>
-            <p>126 MB, for Windows 11. You also need a webcam and an internet connection.</p>
-            <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
-          </li>
-          <li>
-            <h3>Press “More info”, then “Run anyway”</h3>
-            <p>Windows warns because SignOS is not signed with a paid certificate.</p>
-          </li>
-          <li>
-            <h3>Practice with your hands</h3>
-            <p>Practice runs nothing on your PC.</p>
-          </li>
-          <li>
-            <h3>Enter your access code</h3>
-            <p>The code is in the hackathon submission. Typed commands work without one.</p>
-          </li>
-        </ol>
+        <p className="lead">SignOS has no paid certificate. Press “More info”, then “Run anyway”.</p>
+        <Button variant="primary" size="lg" label="Download for Windows" href={DOWNLOAD_URL} />
+        <More title="What you need">
+          <ul className="plain">
+            <li>Windows 11, a webcam and an internet connection. The installer is 126 MB.</li>
+            <li>The access code from the hackathon submission. Typed commands work without one.</li>
+          </ul>
+        </More>
+        <More title="What you can sign">
+          <ul className="plain">
+            <li>{list('runs')}</li>
+            <li>SignOS waits for your Yes before these: {list('asks')}</li>
+          </ul>
+        </More>
       </div>
       <SmartScreen />
     </section>

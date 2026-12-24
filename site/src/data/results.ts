@@ -6,9 +6,9 @@ export const RESULTS = {
   tries: 54,
   commands: 27,
   ways: [
-    { id: 'words', name: 'Words only', right: 25, wrong: 8, says: 'SignOS only had the words that Sign-Speak read.' },
-    { id: 'moves', name: 'Words and movement', right: 48, wrong: 4, says: 'It also compared the hands with the examples that come with SignOS.' },
-    { id: 'taught', name: 'After one lesson', right: 49, wrong: 4, says: 'Each command was signed to SignOS once before.' }
+    { id: 'words', name: 'Words only', right: 25, wrong: 8 },
+    { id: 'moves', name: 'Words and movement', right: 48, wrong: 4 },
+    { id: 'taught', name: 'After one lesson', right: 49, wrong: 4 }
   ],
   /** Sentences that ask for nothing. Right in all three ways. */
   ordinary: { alone: 16, of: 16 },

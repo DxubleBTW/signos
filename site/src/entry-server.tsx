@@ -18,7 +18,7 @@ export const shareTags = (title: string, description: string, path = '/'): strin
     ['property', 'og:image', `${SITE_URL}/share.png`],
     ['property', 'og:image:width', '1200'],
     ['property', 'og:image:height', '630'],
-    ['property', 'og:image:alt', 'The first screen of the SignOS website: big white words on blue, and a drawn hand that pulls an orange line'],
+    ['property', 'og:image:alt', 'The first screen of the SignOS website: large words beside a sky-blue 3D laptop, with apps floating around it'],
     ['name', 'twitter:card', 'summary_large_image'],
     ...(SITE_URL ? [['property', 'og:url', SITE_URL + path]] : [])
   ]

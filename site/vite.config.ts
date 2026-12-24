@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
@@ -32,8 +31,6 @@ export default defineConfig(({ isSsrBuild }) => ({
       '@mediapipe/tasks-vision': resolve(import.meta.dirname, 'node_modules/@mediapipe/tasks-vision')
     }
   },
-  /** False when the git-ignored test clips were not copied. The page then shows the drawn hands alone. */
-  define: { __HAS_CLIPS__: JSON.stringify(existsSync(resolve(import.meta.dirname, 'public/media/open-notepad.mp4'))) },
   server: { port: 5312, strictPort: true, fs: { allow: ['..'] } },
   worker: { format: 'es' },
   build: { target: 'es2023', assetsInlineLimit: 0, modulePreload: { polyfill: false }, ...(!isSsrBuild && { rollupOptions: { input: ['index.html', 'details.html', 'live.html'] } }) },

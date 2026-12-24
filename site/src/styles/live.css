@@ -1,17 +1,14 @@
-/* The live test: blue side for the controls, the pretend desktop beside it. */
+/* The live test: the controls, and the pretend desktop beside them. */
 .live {
   display: grid;
   min-height: 100svh;
+  background: linear-gradient(var(--ground-2), var(--ground) 60%);
 }
 .live-side {
   display: grid;
   align-content: start;
   gap: 28px;
   padding: 100px var(--gutter) 40px;
-  background: var(--blue);
-  color: var(--on-blue);
-  --focus: var(--on-blue);
-  --focus-outline-color: var(--on-blue);
 }
 .live-side h1 {
   font-size: clamp(2.75rem, 4.9vw, 5.5rem);
@@ -28,9 +25,6 @@
 }
 .live-code > :first-child {
   width: 100%;
-  --color-text-primary: var(--on-blue);
-  --color-text-secondary: var(--on-blue);
-  --color-text-error: var(--on-blue);
 }
 .live-code input {
   color: var(--ink);
@@ -85,22 +79,6 @@
   margin-bottom: 10px;
   padding: 0;
 }
-.clip-button {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1.5px solid var(--on-blue);
-  border-radius: var(--corner-button);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--size-small);
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-}
-.clip-button:hover {
-  background: var(--on-blue);
-  color: var(--blue);
-}
 .live-main {
   display: grid;
   align-content: start;
@@ -109,11 +87,6 @@
 }
 .live-pc {
   height: 600px;
-}
-.live-facts {
-  display: grid;
-  gap: 8px;
-  max-width: 44rem;
 }
 .live-type {
   display: flex;

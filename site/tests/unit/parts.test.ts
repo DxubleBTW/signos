@@ -61,7 +61,7 @@ it('the pages keep the copy rules', () => {
 it('the first page names the live test last, and never first', () => {
   const html = render('index')
   const nav = /<nav aria-label="Pages">([\s\S]*?)<\/nav>/.exec(html)![1]!
-  expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['#drive', '/details', '/live'])
+  expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['#try', '/details', '/live'])
   expect(html.lastIndexOf('/live')).toBeGreaterThan(html.indexOf('id="end"'))
 })
 
@@ -85,4 +85,9 @@ it('a sentence that is known by its movement keeps its wrong words on show and w
   expect(step(s, { type: 'answer', yes: true }).desktop.bare).toBe(true)
   // The next sentence starts clean.
   expect(step(s, { type: 'sign', sentence: 'Open Notepad', atOnce: true }).heard).toBeNull()
+})
+
+it('the first page says little', () => {
+  const words = textOf(/<main[\s\S]*<\/main>/.exec(render('index'))![0]).split(/\s+/).filter(Boolean)
+  expect(words.length).toBeLessThanOrEqual(75)
 })

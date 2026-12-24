@@ -83,7 +83,7 @@
   width: 26px;
   height: 26px;
   border-radius: var(--corner-icon);
-  color: var(--on-blue);
+  color: var(--on-deep);
   background: var(--icon-other);
 }
 .tile[data-size='18'] {
@@ -203,7 +203,7 @@ button.window-x {
 }
 button.window-x:hover {
   background: var(--bad);
-  color: var(--on-blue);
+  color: var(--on-deep);
 }
 .note,
 .mail {
@@ -364,20 +364,6 @@ button.window-x:hover {
     transform: translateY(16px);
   }
 }
-.trace {
-  flex: none;
-  overflow: visible;
-}
-.trace circle {
-  fill: var(--trace);
-}
-.trace path {
-  fill: none;
-  stroke: var(--trace);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .stop > * {
   background-color: var(--stop);
   color: var(--on-stop);
@@ -460,7 +446,7 @@ button.window-x:hover {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--blue);
+  color: var(--blue-deep);
   font: inherit;
   font-size: var(--size-small);
   text-decoration: underline;
@@ -553,7 +539,7 @@ kbd {
 }
 .clip-thumb {
   background: var(--blue-pale);
-  color: var(--blue);
+  color: var(--blue-deep);
 }
 .clip-thumb .icon {
   animation: thumb-in 0.34s var(--spring);

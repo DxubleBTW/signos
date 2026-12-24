@@ -1,37 +1,22 @@
 import { expect, test } from '@playwright/test'
 import { strict } from './watch'
 
-test('details: finding a command and running it', async ({ page }) => {
-  strict(page)
-  await page.goto('/details')
-  await page.getByLabel('Find a command').fill('volume')
-  await expect(page.locator('.line')).toHaveCount(2)
-  await page.getByRole('button', { name: /Set the volume to 30/ }).press('Enter')
-  await expect(page.locator('.bar[data-kind=question]').first()).toContainText('Set the volume to 30 percent?', { timeout: 6000 })
-  await page.locator('.commands').getByRole('button', { name: /^Yes/ }).click()
-  await expect(page.locator('.commands .bar')).toContainText('Volume is 30 percent.')
-  await page.getByLabel('Find a command').fill('dance')
-  await expect(page.locator('.nothing')).toContainText('No sample matches')
-  await page.getByRole('button', { name: 'Show all' }).click()
-  await page.getByRole('button', { name: 'Never runs' }).click()
-  await expect(page.locator('.line')).toHaveCount(2)
-  await page.locator('.line').first().click()
-  await expect(page.locator('.commands .bar')).toContainText('nothing ran', { timeout: 6000 })
-})
-
 test('details: every try, and a movement that is taught once', async ({ page }) => {
   strict(page)
   await page.goto('/details')
   const kinds = (was: string) => page.locator(`.tries path[data-was=${was}]`)
+  const says = page.locator('.tries [role=status]')
+  await expect(kinds('right')).toHaveCount(48)
+  await expect(kinds('wrong')).toHaveCount(4)
+  await expect(says).toContainText('89% right. 4 wrong. 2 did nothing.')
+  await page.getByRole('button', { name: 'Words only' }).click()
   await expect(kinds('right')).toHaveCount(25)
   await expect(kinds('wrong')).toHaveCount(8)
-  await page.getByRole('button', { name: 'Words and movement' }).click()
-  await expect(kinds('right')).toHaveCount(48)
   await page.getByRole('button', { name: 'After one lesson' }).press('Enter')
-  await expect(page.locator('.tries [role=status]')).toContainText('49 of 54 right (91%). 4 offered a wrong action. 1 offered nothing.')
+  await expect(says).toContainText('91% right. 4 wrong. 1 did nothing.')
 
   const teach = page.locator('.teach')
-  /** A big Z, `x` and `y` away from the corner of the pad. */
+  /** A line, `x` and `y` away from the corner of the pad. */
   const draw = async (x: number, y: number, points: [number, number][]) => {
     await page.locator('.pad').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
     const b = (await page.locator('.pad').boundingBox())!
@@ -42,16 +27,17 @@ test('details: every try, and a movement that is taught once', async ({ page }) 
   }
   const z: [number, number][] = [[0, 0], [220, 0], [0, 180], [220, 180]]
   await draw(40, 40, [[0, 0], [8, 0]])
-  await expect(teach).toContainText('too short')
+  await expect(teach).toContainText('Too short.')
   await draw(40, 40, z)
   await expect(teach).toContainText('Learned.')
   await draw(200, 90, z)
-  await expect(teach.locator('.bar')).toContainText('Show the desktop?')
+  await expect(teach).toContainText('It knows your line.')
+  await expect(teach).toContainText('Show the desktop?')
   await teach.getByRole('button', { name: /^Yes/ }).click()
-  await expect(teach.locator('.bar')).toContainText('Your desktop is showing.')
+  await expect(teach).toContainText('It ran after your Yes.')
   await draw(100, 60, [[0, 90], [260, 90]])
-  await expect(teach).toContainText('a different movement')
-  await expect(teach.locator('.bar')).not.toContainText('?')
+  await expect(teach).toContainText('A different line, so nothing runs.')
+  await expect(teach.getByRole('button', { name: /^Yes/ })).toHaveCount(0)
 })
 
 test('details: the same with the keyboard, with and without motion', async ({ browser }) => {
@@ -63,32 +49,29 @@ test('details: the same with the keyboard, with and without motion', async ({ br
     await teach.getByRole('button', { name: 'Draw one for me' }).press('Enter')
     await expect(teach).toContainText('Learned.')
     await teach.getByRole('button', { name: 'Draw something else' }).press('Enter')
-    await expect(teach).toContainText('a different movement')
+    await expect(teach).toContainText('A different line, so nothing runs.')
     await teach.getByRole('button', { name: 'Draw it again for me' }).press('Enter')
     await teach.getByRole('button', { name: 'No', exact: true }).focus()
     await page.keyboard.press('Escape')
-    await expect(teach.locator('.bar')).toContainText('Dropped. Nothing ran.')
+    await expect(teach).toContainText('You said No, so nothing ran.')
     await teach.getByRole('button', { name: 'Forget it' }).press('Enter')
     await expect(teach.getByRole('button', { name: 'Draw one for me' })).toBeVisible()
     await page.close()
   }
 })
 
-test('details: stopping a wrong reading, waiting, privacy filter, practice install', async ({ page }) => {
+test('details: the full story folds out, and the install practice works', async ({ page }) => {
   strict(page)
   await page.goto('/details')
-  await expect(page.getByRole('heading', { name: /^The words alone miss half/ })).toBeVisible()
-  await page.locator('.misread').getByRole('button', { name: 'No', exact: true }).click()
-  await expect(page.locator('.misread')).toContainText('You caught it.')
-  await page.getByRole('button', { name: 'Try again' }).click()
-  await page.locator('.misread').getByRole('button', { name: /^Yes/ }).click()
-  await expect(page.locator('.misread')).toContainText('It would have searched for the airport.')
-  await page.getByRole('button', { name: 'Wait with me' }).click()
-  await expect(page.locator('.wait')).toHaveAttribute('data-at', 'signing', { timeout: 3500 })
-  await expect(page.locator('.wait')).toHaveAttribute('data-at', 'done', { timeout: 4000 })
-  await expect(page.locator('.wait-clock')).toHaveText('4.5 s')
-  await page.getByRole('button', { name: 'Stays on your PC' }).click()
-  await expect(page.locator('.privacy tbody tr:visible')).toHaveCount(4)
+  await expect(page.getByRole('heading', { name: '48 of 54 commands right.' })).toBeVisible()
+  await expect(page.getByText('No Deaf person or signer has tested SignOS yet.')).toBeVisible()
+  for (const [title, holds] of [['How we tested', '16 of 19 commands'], ['Everything that is stored or sent', 'Live camera picture'], ['What you need', 'Windows 11'], ['What you can sign', 'Open Notepad']] as const) {
+    const more = page.locator('details', { has: page.getByText(title, { exact: true }) })
+    await expect(more.getByText(holds).first()).toBeHidden()
+    await more.locator('summary').press('Enter')
+    await expect(more.getByText(holds).first()).toBeVisible()
+  }
+  await expect(page.locator('.privacy tbody tr:visible')).toHaveCount(9)
   await page.getByRole('button', { name: 'More info' }).click()
   await page.getByRole('button', { name: 'Run anyway' }).click()
   await expect(page.locator('.smart')).toContainText('the SignOS installer opens now')
@@ -98,7 +81,7 @@ test('without scripts the words are there on every page', async ({ browser }) =>
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/')
-  for (const name of ['Use your computer in your own language', 'Sign to your webcam.', 'It can misread, so it asks first.', 'Now you drive.', 'Your turn.', 'Your hands. Your line.']) await expect(page.getByRole('heading', { name })).toBeVisible()
+  for (const name of ['Use your computer in your own language', 'Sign it.', 'Check it.', 'Done.', 'Now you. Pick one.', 'Try it on your PC.']) await expect(page.getByRole('heading', { name })).toBeVisible()
   await page.goto('/details')
   await expect(page.locator('.tries path')).toHaveCount(54)
   await expect(page.locator('.privacy tbody tr')).toHaveCount(9)

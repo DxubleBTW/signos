@@ -1,5 +1,5 @@
 /*
- * The whole look of the site, in one file: the Bar, with blue.
+ * The whole look of the site, in one file: light sky blue.
  * No other file may hold a color, corner, font or shadow. tests/unit/look.test.ts checks that.
  */
 @import '@fontsource-variable/hanken-grotesk/index.css';
@@ -22,35 +22,47 @@
   --size-text: 1.0625rem;
   --size-small: 0.9375rem;
 
-  /* Page */
-  --ground: #fafafa;
-  --ground-2: #f0f2f5;
+  /* Page: the light sky set from UI UX Pro Max */
+  --ground: #f0f9ff;
+  --ground-2: #e0f2fe;
   --panel: #ffffff;
-  --ink: #14161c;
-  --ink-soft: #4b5260;
-  --line: #dadde3;
-  /* A word that is not signed yet. It is only a preview of the lit one. */
-  --faint: #c3c8d1;
-  --line-control: #7d8490;
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  --line: #bae6fd;
+  --line-control: #64748b;
 
-  /* The one strong blue, for the main action */
-  --blue: #1557e0;
-  --blue-deep: #0f46b8;
-  --blue-pale: #e6eefd;
-  --on-blue: #ffffff;
-  --focus: #1557e0;
+  /* Sky blue carries dark text. The deep one is for links and for white text. */
+  --blue: #38bdf8;
+  --blue-deep: #0369a1;
+  --blue-pale: #e0f2fe;
+  --on-blue: #0f172a;
+  --on-deep: #ffffff;
+  --focus: #0369a1;
   --bad: #a3261b;
 
-  /* Only for the line that follows the hand */
-  --trace: #f26a1b;
+  /* The line that follows the hand */
+  --trace: #0284c7;
 
   /* The bar */
   --bar: #ffffff;
-  --quiet: #efeff0;
-  --quiet-deep: #e1e1e2;
-  --tile: #f3f8f4;
-  --stop: #14161c;
+  --quiet: #e6eff6;
+  --quiet-deep: #d5e4ef;
+  --tile: #f0f9ff;
+  --stop: #0f172a;
   --on-stop: #ffffff;
+
+  /* The 3D computer and the apps around it */
+  --toy-white: #ffffff;
+  --toy-shell: #e3f1fa;
+  --toy-pale: #d3ecfb;
+  --toy-sky: #8ed8fc;
+  --toy-mid: #4cc3fa;
+  --toy-deep: #0b83c4;
+  --toy-sun: #ffd873;
+  --wall-1: #6fcbf9;
+  --wall-2: #dff3fe;
+  --wall-3: #8ad3f8;
+  --wall-4: #4fb6ec;
 
   /* Corners */
   --corner-button: 10px;
@@ -61,12 +73,12 @@
   --corner-stage: 22px;
 
   /* Shadows */
-  --shadow-bar: 0 0 0 1px rgb(20 28 48 / 0.1), 0 8px 18px -4px rgb(10 16 30 / 0.32);
-  --shadow-window: 0 1px 2px rgb(20 28 48 / 0.1), 0 14px 40px rgb(20 28 48 / 0.2);
-  --shadow-header: 0 1px 0 rgb(20 28 48 / 0.08);
+  --shadow-bar: 0 0 0 1px rgb(12 74 110 / 0.1), 0 8px 18px -4px rgb(12 74 110 / 0.32);
+  --shadow-window: 0 1px 2px rgb(12 74 110 / 0.1), 0 14px 40px rgb(12 74 110 / 0.2);
+  --shadow-header: 0 1px 0 rgb(12 74 110 / 0.08);
 
   /* The pretend desktop */
-  --title-bar: #eef2f8;
+  --title-bar: #eaf5fc;
   --task-bar: rgb(243 245 249 / 0.92);
   --icon-start: #1f6fd6;
   --icon-search: #5a6472;
@@ -84,25 +96,13 @@
   --glide: cubic-bezier(0.3, 0, 0.1, 1);
 
   /* The wallpaper, from the sky down */
-  --sky-1: #b9d2ec;
-  --sky-2: #e6e3ea;
-  --sky-3: #fbdcc0;
-  --sun: #fff3df;
-  --hill-1: #a9b9d8;
-  --hill-2: #7f9fcd;
-  --hill-3: #5a86c2;
-  --hill-4: #3d6bad;
+  --sky-1: #a5dcfb;
+  --sky-2: #d3eefd;
+  --sky-3: #f0f9ff;
+  --sun: #ffffff;
+  --hill-1: #b5e2fb;
+  --hill-2: #93d4f8;
+  --hill-3: #6cc3f1;
+  --hill-4: #45aee4;
   --on-sky: #14161c;
-}
-/* The same place in the evening, for the end of the page */
-[data-sky='evening'] {
-  --sky-1: #2b3a68;
-  --sky-2: #6a6d9c;
-  --sky-3: #e9a987;
-  --sun: #ffe0bd;
-  --hill-1: #59689a;
-  --hill-2: #3f5088;
-  --hill-3: #2b3b70;
-  --hill-4: #1b2850;
-  --on-sky: #ffffff;
 }
