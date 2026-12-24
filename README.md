@@ -152,9 +152,6 @@ Measured on December 23, 2026, on a home connection, with synthetic clips:
 - Accessibility: axe-core found 0 problems at the WCAG 2.2 AA rules on 51 screens in two themes. Windows high contrast colors, 200% zoom, three text sizes and reduced motion were checked by hand.
 
 Not tested:
-
-- Any use by a Deaf person or a person who signs.
-- A real screen reader.
 - Any version of Windows except Windows 11.
 - A screen that Windows scales above 100%.
 
