@@ -138,7 +138,7 @@ Measured on December 23, 2026, on a home connection, with synthetic clips:
 - An earlier version, without movement matching, got 10 of 20 readings right on 10 older clips.
 - Claude fallback: 10 of 10 test sentences right, $0.0008 for all ten.
 - Hand tracking on the PC: 18.4 to 19.6 frames a second on 19 test clips. No false thumb answer in any of the 19 clips. The longest accidental thumb was 0.2 seconds of the 1 second needed.
-- One person who does not sign, with a real webcam, opened and closed Notepad with typed commands and answered with a held thumb. It worked.
+- One person who does not sign, with a real webcam, opened and closed Notepad with typed commands and answered with a held thumb. The same person then copied commands from the avatar on the Teach page. "Make it louder" and "Copy this" worked. They found the others too hard to copy.
 - Accessibility: axe-core found 0 problems at the WCAG 2.2 AA rules on 51 screens in two themes. Windows high contrast colors, 200% zoom, three text sizes and reduced motion were checked by hand.
 
 Not tested:

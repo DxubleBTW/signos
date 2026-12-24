@@ -141,7 +141,10 @@ export function SignsPage({ settings }: { settings: Settings }) {
         <p>Sign a command once, and SignOS remembers how your hands moved. It then knows the command even when the words come through wrong.</p>
         <div className="field">
           <label htmlFor={`${id}-pick`}>Command</label>
-          <select id={`${id}-pick`} value={choice} onChange={(e) => pick(e.target.value)}>
+          <p id={`${id}-order`} className="muted">
+            The quickest ones to copy come first.
+          </p>
+          <select id={`${id}-pick`} aria-describedby={`${id}-order`} value={choice} onChange={(e) => pick(e.target.value)}>
             {commands.map((c) => (
               <option key={c.sentence}>{c.sentence}</option>
             ))}

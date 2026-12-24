@@ -26,6 +26,9 @@ const label = "scale=720:-2,pad=iw:ih+48:0:0:color=white,drawtext=fontfile='C\\:
 await pool(commands.filter((c) => !existsSync(join(to, `teach-${c.id}.mp4`))), 4, (c) =>
   promisify(execFile)('ffmpeg', ['-y', '-loglevel', 'error', '-threads', '2', '-i', join(from, 'clips', `${c.id}.default-female.mp4`), '-an', '-vf', label, '-r', '30', '-c:v', 'libx264', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(to, `teach-${c.id}.mp4`)])
 )
-const teach = commands.map((c) => ({ id: `teach-${c.id}`, title: c.text, teach: true }))
+/** A person who does not sign copied these two from the avatar, and SignOS knew them. */
+const EASY = ['Copy this.', 'Make it louder.']
+const length = (sentence: string) => (EASY.includes(sentence) ? 0 : (signs.find((s) => s.sentence === sentence)?.moves.length ?? Infinity))
+const teach = commands.toSorted((a, b) => length(a.text) - length(b.text)).map((c) => ({ id: `teach-${c.id}`, title: c.text, teach: true }))
 writeFileSync(join(to, 'clips.json'), `${JSON.stringify([...listed, ...teach], null, 2)}\n`)
 console.log(`${signs.length} examples, ${teach.length} clips`)

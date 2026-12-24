@@ -38,7 +38,8 @@ A sentence counts as right when the app offers the right action. `tools/accuracy
 - We read this set twice. The first time, with stricter limits, the last two rows were 45 and 49. The limits were then widened on the tuning set, because live tracking gives fewer pictures a second than a file does.
 - Live through the real app and the real service, 24 held-back clips: 16 of 19 commands right (84%), 5 of 5 ordinary sentences left alone. The first 8 of these clips were also run before the limits were widened, and gave 2 of 6 commands. The other 16 were picked at random and run once (11 of 13).
 - In a copy of the tuning set made as rough as live tracking, movement alone was sure and right in 115 of 152, sure and wrong in 1, and had the right command among its three suggestions in 22 more.
-- Limits of these numbers: every signer is an avatar from the same generator, so they sign more alike than people do. No person who signs has tried it.
+- One person who does not sign, with a real webcam, Dec 23: they copied commands from the avatar on the Teach page. "Make it louder" and "Copy this" worked. They found the other commands too hard to copy. This shows that teaching works with real hands and a real camera. It says nothing about someone who signs ASL.
+- Limits of these numbers: every signer in them is an avatar from the same generator, so they sign more alike than people do. No person who signs has tried it.
 
 ## Live checks before movement matching (synthetic clips, they test the plumbing only)
 - Dec 23, the same 10 clips twice (once with a local server, once with the hosted one): 10 of 20 right.

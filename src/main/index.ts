@@ -331,7 +331,7 @@ function main(): void {
     },
     useCamera: controller.useCamera,
     listSigns: async () => {
-      const clips = sampleClips().filter((c) => existsSync(samplePath(c.id)))
+      const clips = sampleClips().filter((c) => c.teach && existsSync(samplePath(c.id)))
       const known = await Promise.all(clips.map((c) => isCommand(c.title)))
       return { commands: clips.filter((_, i) => known[i]).map((c) => ({ sentence: c.title, clip: c.id })), taught: examples.taught() }
     },
